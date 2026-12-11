@@ -48,7 +48,7 @@ export default function Plus() {
         <Item icon="document-text-outline" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.xl }}>
-        <Logo size={84} />
+        <Logo width={150} />
         <T variant="small" style={{ color: C.muted }}>
           {SLOGAN} · v{Constants.expoConfig?.version ?? '1.0.0'}
         </T>

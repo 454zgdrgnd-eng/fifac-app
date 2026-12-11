@@ -24,8 +24,9 @@ export default function Home() {
 
   return (
     <Screen topInset refreshing={refreshing} onRefresh={refresh}>
-      <View style={{ alignItems: 'center', gap: 4, paddingTop: S.sm }}>
-        <Logo size={132} />
+      <View style={{ alignItems: 'center', gap: 6, paddingVertical: S.md }}>
+        <Logo width={230} />
+        <Text style={styles.tagline}>FOOT SANS FILTRE</Text>
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
@@ -119,5 +120,6 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  tagline: { color: C.gold, fontSize: 11, fontWeight: '700', letterSpacing: 3.5 },
   countdown: { color: C.gold, fontSize: 44, fontWeight: '900', letterSpacing: -1 },
 });

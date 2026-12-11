@@ -245,12 +245,14 @@ export function TeamDot({ color, size = 10 }: { color?: string | null; size?: nu
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? C.muted }} />;
 }
 
-export function Logo({ size = 120 }: { size?: number }) {
+/** Logo FIFAC (wordmark crème et or). */
+export function Logo({ width = 220 }: { width?: number }) {
   return (
     <Image
       source={require('@/assets/images/logo.png')}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-      accessibilityLabel="FIFAC — Foot Sans Filtre"
+      style={{ width, height: (width * 132) / 490 }}
+      resizeMode="contain"
+      accessibilityLabel="FIFAC"
     />
   );
 }
@@ -265,7 +267,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: C.muted },
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
   card: { backgroundColor: C.card, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
-  cardGold: { borderColor: C.gold, backgroundColor: '#3A0C18' },
+  cardGold: { borderColor: C.gold, backgroundColor: '#1E1910' },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -S.sm },
   btn: {
     height: 50,

@@ -105,8 +105,8 @@ Pour Android, c'est la même chose avec `--platform android` (compte Google Play
 
 ## À personnaliser
 
-- **Logo** : l'icône et le logo (`assets/images/icon.png`, `logo.png`, `splash-icon.png`) sont redessinés en haute définition d'après le logo FIFAC. Si tu as le fichier original en HD, remplace-les (icône : 1024×1024, sans transparence).
-- **Couleurs** : `src/constants/theme.ts` (bordeaux, crème et or, comme le logo).
+- **Logo** : icône de l'appli = version « icône » noir et doré (le C + le ballon) ; dans l'appli = logo FIFAC complet. Redessinés en haute définition (`assets/images/icon.png`, `logo.png`, `splash-icon.png`). Si tu as les originaux en HD (le PDF), remplace-les (icône : 1024×1024, sans transparence).
+- **Couleurs** : `src/constants/theme.ts` (noir, doré, crème).
 - **Données démo** : `src/lib/demo-data.ts`.
 
 ## Structure

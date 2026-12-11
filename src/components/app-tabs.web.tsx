@@ -47,7 +47,7 @@ function TabButton({ children, isFocused, icon, ...props }: Props) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(26,5,9,0.96)',
+    backgroundColor: 'rgba(14,13,12,0.96)',
     borderTopWidth: 1,
     borderTopColor: C.border,
     paddingTop: 8,

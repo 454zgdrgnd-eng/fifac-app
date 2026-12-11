@@ -1,19 +1,19 @@
 import { Platform } from 'react-native';
 
 export const C = {
-  bg: '#1A0509',
-  card: '#2A0A12',
-  cardAlt: '#35101A',
-  border: '#4D1A27',
-  wine: '#601124',
+  bg: '#0E0D0C',
+  card: '#181614',
+  cardAlt: '#211E1A',
+  border: '#2F2A23',
+  wine: '#1F1B15', // fond des cartes joueur
   gold: '#D6A65E',
   goldLight: '#EBC98C',
-  goldSoft: 'rgba(214,166,94,0.15)',
-  text: '#F1EBD0',
-  muted: '#BBA3A0',
-  faint: '#7E5D63',
-  live: '#FF6B6B',
-  green: '#6BD69C',
+  goldSoft: 'rgba(214,166,94,0.14)',
+  text: '#EEE5CC',
+  muted: '#A79F92',
+  faint: '#6B645A',
+  live: '#FF5A52',
+  green: '#5FD49A',
 } as const;
 
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -71,7 +72,7 @@ export function TournamentCard({ t }: { t: Tournament }) {
   );
 }
 
-export function ArticleCard({ a, big }: { a: Article; big?: boolean }) {
+export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; counts?: { likes: number; comments: number } }) {
   return (
     <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -85,6 +86,22 @@ export function ArticleCard({ a, big }: { a: Article; big?: boolean }) {
         <T variant="small" style={{ color: C.muted }} numberOfLines={big ? 3 : 2}>
           {a.subtitle}
         </T>
+      )}
+      {counts && (
+        <Row style={{ gap: S.lg, marginTop: 2 }}>
+          <Row style={{ gap: 4 }}>
+            <Ionicons name="heart-outline" size={15} color={C.muted} />
+            <T variant="small" style={{ color: C.muted }}>
+              {counts.likes}
+            </T>
+          </Row>
+          <Row style={{ gap: 4 }}>
+            <Ionicons name="chatbubble-outline" size={14} color={C.muted} />
+            <T variant="small" style={{ color: C.muted }}>
+              {counts.comments}
+            </T>
+          </Row>
+        </Row>
       )}
     </Card>
   );

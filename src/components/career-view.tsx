@@ -64,7 +64,7 @@ function PlayerCard({ c }: { c: Career }) {
           </View>
         )}
       </View>
-      <Text style={styles.initials}>{c.profile.pseudo.slice(0, 2).toUpperCase()}</Text>
+      <Text style={styles.initials}>{(c.profile.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.profile.pseudo).slice(0, 2).toUpperCase()}</Text>
       <View style={styles.nameBar}>
         <Text numberOfLines={1} style={styles.pseudo}>
           {c.profile.pseudo}

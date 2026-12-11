@@ -4,7 +4,10 @@
  */
 import type {
   Article,
+  ArticleComment,
+  ArticleLike,
   Award,
+  CommentReport,
   Goal,
   Identity,
   Legacy,
@@ -32,6 +35,9 @@ export interface DemoDb {
   profiles: Profile[];
   profile_identities: Identity[];
   profile_legacy: Legacy[];
+  article_likes: ArticleLike[];
+  article_comments: ArticleComment[];
+  comment_reports: CommentReport[];
 }
 
 const FIRST = [
@@ -245,6 +251,15 @@ export function createDemoDb(): DemoDb {
     motm_votes,
     profiles,
     profile_identities,
+    article_likes: ['prof-karim', 'prof-yassine', 'prof-moussa', 'prof-hadi', 'prof-rayane']
+      .map((u, i) => ({ id: `l-${i}`, article_id: 'art-3', user_id: u }))
+      .concat([{ id: 'l-9', article_id: 'art-2', user_id: 'prof-karim' }]),
+    article_comments: [
+      { id: 'c-1', article_id: 'art-3', user_id: 'prof-karim', body: 'Le boss ne lâche rien 🔥', created_at: '2026-12-11T15:12:00+01:00' },
+      { id: 'c-2', article_id: 'art-3', user_id: 'prof-yassine', body: 'On savait qu’il allait rester 😂', created_at: '2026-12-11T15:20:00+01:00' },
+      { id: 'c-3', article_id: 'art-2', user_id: 'prof-hadi', body: 'Inscrit direct pour la Copa Karim !', created_at: '2026-12-07T19:02:00+01:00' },
+    ],
+    comment_reports: [],
     profile_legacy: [
       { id: 'prof-ali', titles: 3, awards: 3 },
       { id: 'prof-karim', titles: 2, awards: 1 },

@@ -222,3 +222,48 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- =====================================================================
+--  Likes et commentaires du Journal (+ signalements pour la modération)
+-- =====================================================================
+
+create table public.article_likes (
+  id uuid primary key default gen_random_uuid(),
+  article_id uuid not null references public.articles(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (article_id, user_id)
+);
+
+create table public.article_comments (
+  id uuid primary key default gen_random_uuid(),
+  article_id uuid not null references public.articles(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index on public.article_comments (article_id);
+
+create table public.comment_reports (
+  id uuid primary key default gen_random_uuid(),
+  comment_id uuid not null references public.article_comments(id) on delete cascade,
+  reporter_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (comment_id, reporter_id)
+);
+
+alter table public.article_likes    enable row level security;
+alter table public.article_comments enable row level security;
+alter table public.comment_reports  enable row level security;
+
+create policy "lecture publique" on public.article_likes for select using (true);
+create policy "liker" on public.article_likes for insert with check (user_id = auth.uid());
+create policy "retirer son like" on public.article_likes for delete using (user_id = auth.uid());
+
+create policy "lecture publique" on public.article_comments for select using (true);
+create policy "commenter" on public.article_comments for insert with check (user_id = auth.uid());
+create policy "supprimer" on public.article_comments for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "signaler" on public.comment_reports for insert with check (reporter_id = auth.uid());
+create policy "admin lit" on public.comment_reports for select using (public.is_admin());
+create policy "admin traite" on public.comment_reports for delete using (public.is_admin());

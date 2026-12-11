@@ -1,0 +1,177 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { C, R, S } from '@/constants/theme';
+import { toast } from '@/hooks/use-admin';
+import { useLoad } from '@/hooks/use-load';
+import { getMe } from '@/lib/api';
+import { backend } from '@/lib/backend';
+import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, type CommentView } from '@/lib/social';
+import { Button, Row, T } from './ui';
+
+function timeAgo(iso: string) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `il y a ${h} h`;
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+/** Likes + commentaires sous un article du Journal. */
+export function ArticleSocialBlock({ articleId }: { articleId: string }) {
+  const social = useLoad(() => getArticleSocial(articleId), [articleId]);
+  const me = useLoad(getMe);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const s = social.data;
+  const canPost = !!me.data?.profile;
+
+  const like = async () => {
+    if (!me.data?.userId) return router.push('/profil');
+    try {
+      await toggleLike(articleId);
+      social.reload();
+    } catch (e) {
+      toast('Oups', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      await addComment(articleId, text);
+      setText('');
+      social.reload();
+    } catch (e) {
+      toast('Commentaire refusé', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actions = (c: CommentView) => {
+    const mine = c.user_id === me.data?.userId;
+    const canDelete = mine || !!me.data?.isAdmin;
+    const del = async () => {
+      await backend.remove('article_comments', c.id);
+      social.reload();
+    };
+    const report = async () => {
+      try {
+        await reportComment(c.id);
+        toast('Merci', 'Le commentaire a été signalé à la FIFAC.');
+      } catch (e) {
+        toast('Oups', e instanceof Error ? e.message : String(e));
+      }
+    };
+    const hide = async () => {
+      await hideUser(c.user_id);
+      social.reload();
+    };
+    const opts: { label: string; run: () => void; destructive?: boolean }[] = [];
+    if (canDelete) opts.push({ label: 'Supprimer', run: del, destructive: true });
+    if (!mine) {
+      opts.push({ label: 'Signaler', run: report, destructive: true });
+      opts.push({ label: `Masquer les commentaires de ${c.pseudo}`, run: hide });
+    }
+    if (Platform.OS === 'web') {
+      const choice = window.prompt(opts.map((o, i) => `${i + 1}. ${o.label}`).join('\n'), '');
+      const o = opts[Number(choice) - 1];
+      if (o) o.run();
+      return;
+    }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [...opts.map((o) => o.label), 'Annuler'],
+          cancelButtonIndex: opts.length,
+          destructiveButtonIndex: opts.findIndex((o) => o.destructive),
+        },
+        (i) => opts[i]?.run(),
+      );
+      return;
+    }
+    Alert.alert(c.pseudo, undefined, [...opts.map((o) => ({ text: o.label, onPress: o.run })), { text: 'Annuler', style: 'cancel' as const }]);
+  };
+
+  return (
+    <View style={{ gap: S.md }}>
+      <View style={styles.bar}>
+        <Pressable onPress={like} hitSlop={8} style={styles.action}>
+          <Ionicons name={s?.likedByMe ? 'heart' : 'heart-outline'} size={24} color={s?.likedByMe ? C.live : C.text} />
+          <Text style={styles.count}>{s?.likes ?? 0}</Text>
+        </Pressable>
+        <View style={styles.action}>
+          <Ionicons name="chatbubble-outline" size={22} color={C.text} />
+          <Text style={styles.count}>{s?.comments.length ?? 0}</Text>
+        </View>
+      </View>
+
+      {s?.comments.map((c) => (
+        <View key={c.id} style={styles.comment}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(c.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.pseudo).slice(0, 2).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text style={styles.pseudo}>
+                {c.pseudo} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
+              </Text>
+              <Pressable hitSlop={12} onPress={() => actions(c)}>
+                <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
+              </Pressable>
+            </Row>
+            <T>{c.body}</T>
+          </View>
+        </View>
+      ))}
+
+      {canPost ? (
+        <View style={styles.inputRow}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder="Ajouter un commentaire…"
+            placeholderTextColor={C.faint}
+            style={styles.input}
+            multiline
+            maxLength={500}
+          />
+          <Pressable onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+            <Ionicons name="arrow-up" size={20} color={C.bg} />
+          </Pressable>
+        </View>
+      ) : (
+        <Button title="Connecte-toi pour commenter" variant="ghost" icon="person-circle-outline" onPress={() => router.push('/profil')} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', gap: S.xl, paddingVertical: S.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.border },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  count: { color: C.text, fontSize: 15, fontWeight: '700' },
+  comment: { flexDirection: 'row', gap: S.md },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.wine, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: C.gold, fontWeight: '900', fontSize: 12 },
+  pseudo: { color: C.text, fontWeight: '800', fontSize: 14 },
+  time: { color: C.faint, fontWeight: '400' },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: S.sm },
+  input: {
+    flex: 1,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: R.md,
+    color: C.text,
+    paddingHorizontal: S.md,
+    paddingVertical: 10,
+    fontSize: 16,
+    maxHeight: 120,
+  },
+  send: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+});

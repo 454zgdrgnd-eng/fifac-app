@@ -5,9 +5,11 @@ import { DemoBanner, Empty, ErrorBox, Loading, Screen } from '@/components/ui';
 import { C, Fonts } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getArticles } from '@/lib/api';
+import { getCounts } from '@/lib/social';
 
 export default function Journal() {
   const { data, error, loading, refreshing, refresh } = useLoad(() => getArticles());
+  const counts = useLoad(getCounts);
   if (loading && !data) return <Loading />;
 
   return (
@@ -20,7 +22,7 @@ export default function Journal() {
       {error && <ErrorBox message={error} />}
       {!data?.length && <Empty icon="newspaper-outline" title="Aucune une pour l'instant" />}
       {data?.map((a, i) => (
-        <ArticleCard key={a.id} a={a} big={i === 0} />
+        <ArticleCard key={a.id} a={a} big={i === 0} counts={counts.data?.get(a.id) ?? { likes: 0, comments: 0 }} />
       ))}
     </Screen>
   );

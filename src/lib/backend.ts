@@ -18,7 +18,10 @@ export type TableName =
   | 'weekly_teams'
   | 'profiles'
   | 'profile_identities'
-  | 'profile_legacy';
+  | 'profile_legacy'
+  | 'article_likes'
+  | 'article_comments'
+  | 'comment_reports';
 
 type Row = Record<string, unknown>;
 
@@ -145,7 +148,18 @@ export const DEMO_EMAIL = 'demo@fifac.fr';
 
 function demoBackend(): Backend {
   const db: DemoDb = createDemoDb();
-  let user: string | null = null;
+  // Session démo gardée sur le téléphone (comme une vraie session)
+  const USER_KEY = 'fifac.demo_user';
+  let user: string | null | undefined;
+  const loadUser = async () => {
+    if (user === undefined) user = (await AsyncStorage.getItem(USER_KEY)) ?? null;
+    return user;
+  };
+  const setUser = async (u: string | null) => {
+    user = u;
+    if (u) await AsyncStorage.setItem(USER_KEY, u);
+    else await AsyncStorage.removeItem(USER_KEY);
+  };
   let n = 1000;
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const tbl = (t: TableName) => db[t] as unknown as Row[];
@@ -187,7 +201,12 @@ function demoBackend(): Backend {
         if (dup) throw new FriendlyError('Déjà enregistré.');
       }
       const full: Row = { id: `demo-${n++}`, ...row };
-      if (table === 'registrations') full.created_at = new Date().toISOString();
+      if (table === 'registrations' || table === 'article_comments' || table === 'comment_reports') {
+        full.created_at = new Date().toISOString();
+      }
+      if (table === 'article_likes' && db.article_likes.some((l) => l.article_id === row.article_id && l.user_id === row.user_id)) {
+        throw new FriendlyError('Déjà enregistré.');
+      }
       if (table === 'articles' && !full.published_at) full.published_at = new Date().toISOString();
       tbl(table).push(full);
     },
@@ -215,27 +234,27 @@ function demoBackend(): Backend {
     async verifyCode(email, code) {
       await wait();
       if (code !== DEMO_CODE) throw new FriendlyError(`Mode démo : le code est ${DEMO_CODE}.`);
-      user = email.trim().toLowerCase() === DEMO_EMAIL ? 'prof-ali' : `user-${email.trim().toLowerCase()}`;
+      await setUser(email.trim().toLowerCase() === DEMO_EMAIL ? 'prof-ali' : `user-${email.trim().toLowerCase()}`);
     },
     async userId() {
-      return user;
+      return loadUser();
     },
     async signOut() {
-      user = null;
+      await setUser(null);
     },
     async isAdmin() {
-      return !!user; // en démo, tout compte connecté a accès à l'espace président
+      return !!(await loadUser()); // en démo, tout compte connecté a accès à l'espace président
     },
     async deleteAccount() {
-      if (!user) return;
-      const uid = user;
+      const uid = await loadUser();
+      if (!uid) return;
       (['profiles', 'profile_identities', 'profile_legacy'] as TableName[]).forEach((t) => {
         const rows = tbl(t);
         const i = rows.findIndex((x) => x.id === uid);
         if (i >= 0) rows.splice(i, 1);
       });
       db.players.forEach((p) => p.profile_id === uid && (p.profile_id = null));
-      user = null;
+      await setUser(null);
     },
   };
 }

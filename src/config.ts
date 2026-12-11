@@ -23,3 +23,6 @@ export const HALL_OF_FAME = {
   awards: 5, // récompenses individuelles (Soulier d'or, MVP de la finale, meilleur gardien, meilleur défenseur)
   weekly: 12, // sélections dans l'équipe de la semaine
 };
+
+/** Mots refusés dans les commentaires (filtre simple, à compléter). */
+export const BANNED_WORDS = ['connard', 'connasse', 'pute', 'salope', 'enculé', 'encule', 'fdp', 'ntm', 'nique', 'batard', 'bâtard', 'pd'];

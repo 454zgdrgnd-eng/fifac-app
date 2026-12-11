@@ -69,9 +69,10 @@ function Dashboard() {
         <Button title="Inscriptions" icon="create-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
       </Row>
 
+      <Button title="Équipe de la semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} />
       <Row style={{ gap: S.md }}>
-        <Button title="Équipe semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
         <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
+        <Button title="Signalements" icon="flag-outline" variant="ghost" onPress={() => router.push('/admin/moderation')} style={{ flex: 1 }} />
       </Row>
 
       <SectionTitle action={showNew ? 'Fermer' : '+ Nouveau'} onAction={() => setShowNew(!showNew)}>

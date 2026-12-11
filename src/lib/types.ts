@@ -149,3 +149,24 @@ export interface Legacy {
   titles: number;
   awards: number;
 }
+
+export interface ArticleLike {
+  id: string;
+  article_id: string;
+  user_id: string;
+}
+
+export interface ArticleComment {
+  id: string;
+  article_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface CommentReport {
+  id: string;
+  comment_id: string;
+  reporter_id: string;
+  created_at: string;
+}

@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
+import { ArticleSocialBlock } from '@/components/article-social';
 import { Empty, Loading, Screen, T } from '@/components/ui';
 import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -29,6 +30,7 @@ export default function ArticleScreen() {
           {para.trim()}
         </T>
       ))}
+      <ArticleSocialBlock articleId={a.id} />
     </Screen>
   );
 }

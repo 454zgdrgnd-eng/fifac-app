@@ -10,7 +10,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 | **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes, récompenses et buteurs (le Soulier d'or se calcule tout seul) |
 | **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, vote du public (1 vote par téléphone) |
 | **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
-| **Journal** | Les unes FIFAC : communiqués, unes, satire |
+| **Journal** | Les unes FIFAC (communiqués, unes, satire) avec **likes et commentaires** (réservés aux joueurs connectés) |
 | **Profil** | Connexion par email + code. Carte joueur (pseudo, poste, note /99), matchs, buts, hommes du match, palmarès, **progression vers le Hall of Fame** (« il te manque… »). Le vrai nom n'est visible que par le joueur et la FIFAC. Bouton « Supprimer mon compte » (obligatoire pour Apple) |
 | **Hall of Fame** | Critères (5 compétitions remportées + 5 récompenses individuelles + 12 sélections dans l'équipe de la semaine), membres, et les joueurs les plus proches |
 | **Plus** | Équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
@@ -26,9 +26,12 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - publier une une ;
 - consulter les inscriptions et appeler les inscrits ;
 - **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
+- **Signalements** : les commentaires signalés par les joueurs, à supprimer ou à garder ;
 - **Joueurs** : liste des comptes avec les vrais noms, et saisie du **palmarès d'avant l'appli** (titres et récompenses déjà gagnés), pour que le Hall of Fame tienne compte de l'histoire de la FIFAC.
 
 Les critères du Hall of Fame se changent dans `src/config.ts` (`HALL_OF_FAME`).
+
+**Commentaires et règles d'Apple** : dès que les utilisateurs peuvent publier, Apple exige un filtre, un signalement, le blocage des utilisateurs abusifs et une modération. Tout est en place : liste de mots interdits (`BANNED_WORDS` dans `src/config.ts`), bouton « … » sur chaque commentaire (Signaler / Masquer les commentaires de ce joueur / Supprimer), et la page Signalements pour les admins. Dans App Store Connect, indique aussi une adresse de contact.
 
 > Tant que Supabase n'est pas branché, l'appli tourne en **mode démo** (données fictives, bandeau « Mode démo »).
 > En mode démo, le code de connexion est `000000`. Avec `demo@fifac.fr`, tu ouvres un profil déjà rempli. En démo, tout compte connecté a accès à l'espace président.

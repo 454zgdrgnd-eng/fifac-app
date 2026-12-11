@@ -1,37 +1,70 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Button, Card, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { PhotoImage } from '@/components/photo-ui';
+import { Button, Card, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { deletePhoto, dismissPhotoReports, getPhotoReports } from '@/lib/photos';
 import { dismissReports, getReports } from '@/lib/social';
 
-/** Commentaires signalés : supprimer ou garder. */
+/** Commentaires et photos signalés : supprimer ou garder. */
 export default function Moderation() {
   const ok = useAdminGuard();
-  const { data, reload, refresh, refreshing } = useLoad(getReports);
-  if (!ok || !data) return <Loading />;
-  if (!data.length) return <Empty icon="shield-checkmark-outline" title="Aucun signalement" text="Tout est propre 👌" />;
+  const comments = useLoad(getReports);
+  const photos = useLoad(getPhotoReports);
+  if (!ok || !comments.data || !photos.data) return <Loading />;
+  if (!comments.data.length && !photos.data.length) return <Empty icon="shield-checkmark-outline" title="Aucun signalement" text="Tout est propre 👌" />;
 
   const run = async (fn: () => Promise<void>) => {
     try {
       await fn();
-      reload();
+      comments.reload();
+      photos.reload();
     } catch (e) {
       toast('Erreur', String(e));
     }
   };
+  const count = (n: number) => `${n} signalement${n > 1 ? 's' : ''}`;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      {data.map(({ comment: c, reports }) => (
+    <Screen
+      refreshing={comments.refreshing}
+      onRefresh={() => {
+        comments.refresh();
+        photos.refresh();
+      }}>
+      {!!photos.data.length && <SectionTitle>Photos</SectionTitle>}
+      {photos.data.map(({ photo: p, reports }) => (
+        <Card key={p.id} style={{ gap: S.md }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T style={{ fontWeight: '800' }}>{p.pseudo}</T>
+            <T variant="small" style={{ color: C.live }}>
+              {count(reports)}
+            </T>
+          </Row>
+          <PhotoImage url={p.image_url} />
+          {!!p.caption && <T>« {p.caption} »</T>}
+          <Row style={{ gap: S.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button title="Supprimer" variant="danger" icon="trash-outline" onPress={() => run(() => deletePhoto(p.id))} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Garder" variant="ghost" onPress={() => run(() => dismissPhotoReports(p.id))} />
+            </View>
+          </Row>
+        </Card>
+      ))}
+
+      {!!comments.data.length && <SectionTitle>Commentaires</SectionTitle>}
+      {comments.data.map(({ comment: c, reports }) => (
         <Card key={c.id} style={{ gap: S.md }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T style={{ fontWeight: '800' }}>{c.pseudo}</T>
             <T variant="small" style={{ color: C.live }}>
-              {reports} signalement{reports > 1 ? 's' : ''}
+              {count(reports)}
             </T>
           </Row>
           <T>« {c.body} »</T>

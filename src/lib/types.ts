@@ -287,3 +287,49 @@ export interface SeasonAward {
   player_name: string;
   profile_id?: string | null;
 }
+
+/** Stats individuelles saisies par tournoi (quand les buteurs match par match ne sont pas saisis). */
+export interface PlayerStat {
+  id: string;
+  tournament_id: string;
+  player_id: string;
+  goals: number;
+  defender_motm: number; // défenseur du match
+  keeper_motm: number; // gardien du match
+  keeper_clean_sheets: number; // clean sheets en tant que gardien
+}
+
+/** Désignations privées d'un match (jamais affichées) : défenseur et gardien du match. */
+export interface MatchPrivate {
+  id: string; // = id du match
+  defender_id: string | null;
+  keeper_id: string | null;
+}
+
+/** Fil photos */
+export interface Photo {
+  id: string;
+  user_id: string;
+  image_url: string;
+  caption: string | null;
+  tournament_id: string | null;
+  five_id: string | null;
+  created_at: string;
+}
+export interface PhotoLike {
+  id: string;
+  photo_id: string;
+  user_id: string;
+}
+export interface PhotoComment {
+  id: string;
+  photo_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+}
+export interface PhotoReport {
+  id: string;
+  photo_id: string;
+  reporter_id: string;
+}

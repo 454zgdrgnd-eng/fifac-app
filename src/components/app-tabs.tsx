@@ -24,8 +24,8 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon sf={{ default: 'gamecontroller', selected: 'gamecontroller.fill' }} md="sports_esports" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="journal">
-        <NativeTabs.Trigger.Label>Journal</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="newspaper.fill" md="newspaper" />
+        <NativeTabs.Trigger.Label>Actu</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'camera', selected: 'camera.fill' }} md="photo_camera" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="plus">
         <NativeTabs.Trigger.Label>Plus</NativeTabs.Trigger.Label>

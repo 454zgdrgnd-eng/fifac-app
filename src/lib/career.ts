@@ -1,5 +1,6 @@
-import { HALL_OF_FAME } from '@/config';
+import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
+import { displayName, normName } from './names';
 import { isFinal } from './api';
 import type { Award, Goal, Legacy, Match, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
@@ -16,15 +17,11 @@ export interface Career {
   awards: { label: string; past?: boolean }[]; // récompenses individuelles
   podiums: string[]; // 2e / 3e du Ballon d'Or (ne comptent pas comme récompense)
   rating: number; // note /99
+  allTime: number; // points du classement général (jamais affichés)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
 }
 
-export const normName = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/g, '');
+export { normName };
 
 /** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
@@ -79,7 +76,7 @@ export async function getCareers(): Promise<Career[]> {
     const prof = pl.profile_id ? profiles.find((p) => p.id === pl.profile_id) : null;
     const entry = prof
       ? get(keyOfProfile(prof.id), prof, true)
-      : get(keyOfName(pl.name), { id: keyOfName(pl.name), pseudo: pl.name, position: pl.position }, false);
+      : get(keyOfName(pl.name), { id: keyOfName(pl.name), pseudo: displayName(pl.name), position: pl.position }, false);
     entry.playerIds.add(pl.id);
     entry.teamIds.add(pl.team_id);
   });
@@ -87,12 +84,12 @@ export async function getCareers(): Promise<Career[]> {
   weekly.forEach((w) =>
     w.players.forEach((wp) => {
       if (!wp.name || wp.name === '—') return;
-      if (!byKey.has(weeklyKey(wp)) && !wp.profile_id) get(keyOfName(wp.name), { id: keyOfName(wp.name), pseudo: wp.name, position: null }, false);
+      if (!byKey.has(weeklyKey(wp)) && !wp.profile_id) get(keyOfName(wp.name), { id: keyOfName(wp.name), pseudo: displayName(wp.name), position: null }, false);
     }),
   );
   seasonAwards.forEach((s) => {
     const key = s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name);
-    if (!byKey.has(key) && !s.profile_id) get(key, { id: key, pseudo: s.player_name, position: null }, false);
+    if (!byKey.has(key) && !s.profile_id) get(key, { id: key, pseudo: displayName(s.player_name), position: null }, false);
   });
 
   return [...byKey.entries()].map(([key, e]) => {
@@ -100,23 +97,39 @@ export async function getCareers(): Promise<Career[]> {
     const titles: Career['titles'] = [];
     const awardsList: Career['awards'] = [];
     const podiums: string[] = [];
+    let allTime = 0;
+    const titlePoints = (tid: string) => {
+      const n = tournaments.find((t) => t.id === tid)?.name ?? '';
+      return /coupe du monde/i.test(n) ? ALL_TIME_POINTS.cdm : /ligue des champions/i.test(n) ? ALL_TIME_POINTS.ldc : ALL_TIME_POINTS.other;
+    };
 
     players
       .filter((p) => ids.has(p.id))
       .forEach((p) => {
         const team = teamById.get(p.team_id);
         if (!team) return;
-        if (champions.get(team.tournament_id) === team.id) titles.push({ label: tName(team.tournament_id) });
-        if (souliers.get(team.tournament_id)?.has(p.id)) awardsList.push({ label: `${AWARD_LABELS.soulier_or} · ${tName(team.tournament_id)}` });
+        if (champions.get(team.tournament_id) === team.id) {
+          titles.push({ label: tName(team.tournament_id) });
+          allTime += titlePoints(team.tournament_id);
+        }
+        if (souliers.get(team.tournament_id)?.has(p.id)) {
+          awardsList.push({ label: `${AWARD_LABELS.soulier_or} · ${tName(team.tournament_id)}` });
+          allTime += ALL_TIME_POINTS.award;
+        }
       });
     awards
       .filter((a) => ids.has(a.player_id))
-      .forEach((a) => awardsList.push({ label: `${AWARD_LABELS[a.category]} · ${tName(a.tournament_id)}` }));
+      .forEach((a) => {
+        awardsList.push({ label: `${AWARD_LABELS[a.category]} · ${tName(a.tournament_id)}` });
+        allTime += a.category === 'mvp_finale' ? ALL_TIME_POINTS.mvpFinal : a.category === 'meilleur_coach' ? ALL_TIME_POINTS.coach : ALL_TIME_POINTS.award;
+      });
     seasonAwards
       .filter((s) => (s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name)) === key)
       .forEach((s) => {
         if (s.rank && s.rank > 1) podiums.push(`${s.rank}e du ${s.title} ${s.season}`);
         else awardsList.push({ label: `${s.title} ${s.season}` });
+        if (/ballon/i.test(s.title)) allTime += ALL_TIME_POINTS.ballonDor[(s.rank ?? 1) - 1] ?? 0;
+        else allTime += ALL_TIME_POINTS.seasonAward;
       });
 
     const past = e.hasAccount ? legacy.find((l) => l.id === e.profile.id) : undefined;
@@ -146,6 +159,7 @@ export async function getCareers(): Promise<Career[]> {
       awards: awardsList,
       podiums,
       rating,
+      allTime,
       hof: {
         titles: Math.min(titles.length, HALL_OF_FAME.titles),
         awards: Math.min(awardsList.length, HALL_OF_FAME.awards),
@@ -160,4 +174,10 @@ export async function getCareers(): Promise<Career[]> {
 /** Avancement global vers le Hall of Fame (0 → 1). */
 export function hofProgress(c: Career) {
   return (c.hof.titles / HALL_OF_FAME.titles + c.hof.awards / HALL_OF_FAME.awards + c.hof.weekly / HALL_OF_FAME.weekly) / 3;
+}
+
+/** Classement général toutes saisons (barème du site FIFAC ; points jamais affichés). */
+export async function getAllTime() {
+  const careers = await getCareers();
+  return careers.filter((c) => c.allTime > 0).sort((a, b) => b.allTime - a.allTime || b.titles.length - a.titles.length);
 }

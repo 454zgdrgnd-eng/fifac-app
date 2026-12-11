@@ -19,6 +19,12 @@ import type {
   ManagerMember,
   ManagerSquad,
   Prediction,
+  MatchPrivate,
+  Photo,
+  PhotoComment,
+  PhotoLike,
+  PhotoReport,
+  PlayerStat,
   SeasonAward,
   TournamentReferee,
   Vote,
@@ -65,6 +71,12 @@ export interface DemoDb {
   manager_squads: ManagerSquad[];
   manager_lineups: ManagerLineup[];
   season_awards: SeasonAward[];
+  player_stats: PlayerStat[];
+  match_private: MatchPrivate[];
+  photos: Photo[];
+  photo_likes: PhotoLike[];
+  photo_comments: PhotoComment[];
+  photo_reports: PhotoReport[];
 }
 
 const FIRST = [
@@ -76,6 +88,13 @@ const FIRST = [
 ];
 const LAST = ['H.', 'B.', 'K.', 'M.', 'S.', 'D.', 'R.', 'A.', 'T.', 'Z.', 'F.', 'N.'];
 const POS: Position[] = ['Gardien', 'Défenseur', 'Défenseur', 'Milieu', 'Milieu', 'Attaquant', 'Attaquant'];
+
+/** Fil photos de démo (illustrations, pas de vraies photos). */
+const DEMO_PHOTOS: Photo[] = [
+  { id: 'ph-1', user_id: 'prof-karim', image_url: 'demo:photo1', caption: 'Five de jeudi soir sous les projecteurs 🔥', tournament_id: null, five_id: 'f-b', created_at: '2026-12-10T22:40:00+01:00' },
+  { id: 'ph-2', user_id: 'prof-yassine', image_url: 'demo:photo2', caption: 'Échauffement avant la demi-finale', tournament_id: 't-cdm6', five_id: null, created_at: '2026-12-06T15:10:00+01:00' },
+  { id: 'ph-3', user_id: 'prof-moussa', image_url: 'demo:photo3', caption: 'Le terrain avant le coup d’envoi', tournament_id: null, five_id: 'f-a', created_at: '2026-12-03T21:05:00+01:00' },
+];
 
 export function createDemoDb(): DemoDb {
   const cdm: Tournament = {
@@ -386,6 +405,20 @@ export function createDemoDb(): DemoDb {
 
   return {
     season_awards: [],
+    player_stats: [],
+    match_private: [],
+    photos: DEMO_PHOTOS,
+    photo_likes: [
+      { id: 'pl-1', photo_id: 'ph-1', user_id: 'prof-ali' },
+      { id: 'pl-2', photo_id: 'ph-1', user_id: 'prof-moussa' },
+      { id: 'pl-3', photo_id: 'ph-1', user_id: 'prof-hadi' },
+      { id: 'pl-4', photo_id: 'ph-2', user_id: 'prof-karim' },
+    ],
+    photo_comments: [
+      { id: 'pc-1', photo_id: 'ph-1', user_id: 'prof-ali', body: 'Quel match 👏', created_at: '2026-12-10T22:55:00+01:00' },
+      { id: 'pc-2', photo_id: 'ph-1', user_id: 'prof-hadi', body: 'Revanche la semaine pro', created_at: '2026-12-10T23:02:00+01:00' },
+    ],
+    photo_reports: [],
     five_ratings,
     predictions,
     manager_leagues,

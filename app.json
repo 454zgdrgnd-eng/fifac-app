@@ -50,7 +50,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "La FIFAC a besoin de tes vidéos pour publier les meilleurs moments."
+          "photosPermission": "La FIFAC a besoin d'accéder à tes photos pour que tu puisses publier tes photos de foot et les meilleurs moments.",
+          "cameraPermission": "La FIFAC a besoin de l'appareil photo pour que tu puisses prendre et publier des photos de foot."
         }
       ]
     ],

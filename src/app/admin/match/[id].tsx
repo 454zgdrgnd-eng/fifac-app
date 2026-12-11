@@ -9,7 +9,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { castOrganizerVote, getMatchBundle, getMe, isFinal, tallyVotes } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import type { MatchStatus } from '@/lib/types';
+import type { MatchPrivate, MatchStatus, Player } from '@/lib/types';
 
 export default function AdminMatch() {
   const me = useLoad(getMe);
@@ -200,6 +200,8 @@ export default function AdminMatch() {
         </Card>
       )}
 
+      <PrivatePicks matchId={m.id} players={ranked} />
+
       {isAdmin && (
       <Button
         title="Supprimer le match"
@@ -209,6 +211,56 @@ export default function AdminMatch() {
       />
       )}
     </Screen>
+  );
+}
+
+/** Défenseur et gardien du match : comptent dans les classements, jamais affichés aux joueurs. */
+function PrivatePicks({ matchId, players }: { matchId: string; players: Player[] }) {
+  const { data, reload } = useLoad(() => backend.get<MatchPrivate>('match_private', matchId), [matchId]);
+  const save = async (field: 'defender_id' | 'keeper_id', playerId: string) => {
+    try {
+      const next = data?.[field] === playerId ? null : playerId;
+      await backend.upsert('match_private', { id: matchId, defender_id: data?.defender_id ?? null, keeper_id: data?.keeper_id ?? null, [field]: next });
+      reload();
+    } catch (e) {
+      toast('Erreur', e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <>
+      <SectionTitle>Défenseur et gardien du match</SectionTitle>
+      <Card style={{ gap: S.md }}>
+        <Row>
+          <Ionicons name="lock-closed" size={14} color={C.gold} />
+          <T variant="small" style={{ color: C.gold, flex: 1 }}>
+            Privé : compte dans les classements, jamais affiché aux joueurs.
+          </T>
+        </Row>
+        {(
+          [
+            ['defender_id', 'Défenseur du match', 'shield-outline'],
+            ['keeper_id', 'Gardien du match', 'hand-left-outline'],
+          ] as const
+        ).map(([field, label, icon]) => (
+          <View key={field} style={{ gap: S.sm }}>
+            <Row>
+              <Ionicons name={icon} size={16} color={C.muted} />
+              <T style={{ fontWeight: '700' }}>{label}</T>
+            </Row>
+            <View style={styles.wrap}>
+              {players.map((p) => {
+                const on = data?.[field] === p.id;
+                return (
+                  <Pressable key={p.id} onPress={() => save(field, p.id)} style={[styles.chip, on && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                    <Text style={{ color: on ? C.gold : C.text, fontWeight: on ? '800' : '500', fontSize: 13 }}>{p.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </Card>
+    </>
   );
 }
 
@@ -223,5 +275,7 @@ function Stepper({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => voi
 const styles = StyleSheet.create({
   score: { color: C.text, fontSize: 56, fontWeight: '900', fontVariant: ['tabular-nums'] },
   stepper: { width: 48, height: 44, borderRadius: R.sm, borderWidth: 1, borderColor: C.border, backgroundColor: C.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: C.cardAlt },
   pick: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md, backgroundColor: C.cardAlt },
 });

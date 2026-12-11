@@ -628,3 +628,128 @@ create table public.season_awards (
 alter table public.season_awards enable row level security;
 create policy "lecture publique" on public.season_awards for select using (true);
 create policy "admin écrit" on public.season_awards for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  Stats privées par tournoi : défenseur du match, gardien du match,
+--  clean sheets des gardiens. Elles comptent dans les classements de la
+--  saison mais ne sont lisibles que par les admins.
+-- =====================================================================
+create table public.player_stats (
+  id uuid primary key default gen_random_uuid(),
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  goals int not null default 0,
+  defender_motm int not null default 0,
+  keeper_motm int not null default 0,
+  keeper_clean_sheets int not null default 0,
+  unique (tournament_id, player_id)
+);
+alter table public.player_stats enable row level security;
+create policy "admin lit et écrit" on public.player_stats for all using (public.is_admin()) with check (public.is_admin());
+
+-- Désignations privées de chaque match : défenseur et gardien du match.
+create table public.match_private (
+  id uuid primary key references public.matches(id) on delete cascade,
+  defender_id uuid references public.players(id) on delete set null,
+  keeper_id uuid references public.players(id) on delete set null
+);
+alter table public.match_private enable row level security;
+create policy "admin ou arbitre" on public.match_private for all
+  using (public.is_admin() or public.is_referee((select m.tournament_id from public.matches m where m.id = match_private.id)))
+  with check (public.is_admin() or public.is_referee((select m.tournament_id from public.matches m where m.id = match_private.id)));
+
+-- Un total de points par joueur, sans le détail (barème : src/config.ts).
+-- Clean sheets des gardiens : importées (player_stats) ou calculées depuis les scores.
+create or replace function public.season_bonus()
+returns table (player_id uuid, ballon int, glove int)
+language sql stable security definer set search_path = public as $$
+  with rows as (
+    select s.player_id,
+           s.defender_motm * 1 + s.keeper_motm * 1 + s.keeper_clean_sheets * 2 as ballon,
+           s.keeper_motm * 2 + s.keeper_clean_sheets * 3 as glove
+    from public.player_stats s
+    union all
+    select mp.defender_id, 1, 0 from public.match_private mp where mp.defender_id is not null
+    union all
+    select mp.keeper_id, 1, 2 from public.match_private mp where mp.keeper_id is not null
+    union all
+    select p.id, 2, 3
+    from public.matches m
+    join public.players p on p.position = 'Gardien'
+      and ((p.team_id = m.home_team_id and m.away_score = 0) or (p.team_id = m.away_team_id and m.home_score = 0))
+    where m.status = 'termine'
+      and not exists (select 1 from public.player_stats s where s.tournament_id = m.tournament_id)
+  )
+  select player_id, sum(ballon)::int, sum(glove)::int from rows group by player_id;
+$$;
+grant execute on function public.season_bonus() to anon, authenticated;
+
+-- =====================================================================
+--  Fil photos : les joueurs publient leurs photos de foot (événements,
+--  fives), avec likes, commentaires, signalements et modération.
+-- =====================================================================
+create table public.photos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  image_url text not null,
+  caption text check (char_length(caption) <= 300),
+  tournament_id uuid references public.tournaments(id) on delete set null,
+  five_id uuid references public.fives(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index on public.photos (created_at desc);
+
+create table public.photo_likes (
+  id uuid primary key default gen_random_uuid(),
+  photo_id uuid not null references public.photos(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (photo_id, user_id)
+);
+
+create table public.photo_comments (
+  id uuid primary key default gen_random_uuid(),
+  photo_id uuid not null references public.photos(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index on public.photo_comments (photo_id);
+
+create table public.photo_reports (
+  id uuid primary key default gen_random_uuid(),
+  photo_id uuid not null references public.photos(id) on delete cascade,
+  reporter_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (photo_id, reporter_id)
+);
+
+alter table public.photos         enable row level security;
+alter table public.photo_likes    enable row level security;
+alter table public.photo_comments enable row level security;
+alter table public.photo_reports  enable row level security;
+
+create policy "lecture publique" on public.photos for select using (true);
+create policy "auteur publie" on public.photos for insert to authenticated with check (user_id = auth.uid());
+create policy "auteur ou admin supprime" on public.photos for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "lecture publique" on public.photo_likes for select using (true);
+create policy "chacun like" on public.photo_likes for insert to authenticated with check (user_id = auth.uid());
+create policy "chacun retire son like" on public.photo_likes for delete using (user_id = auth.uid());
+
+create policy "lecture publique" on public.photo_comments for select using (true);
+create policy "chacun commente" on public.photo_comments for insert to authenticated with check (user_id = auth.uid());
+create policy "auteur ou admin supprime" on public.photo_comments for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "chacun signale" on public.photo_reports for insert to authenticated with check (reporter_id = auth.uid());
+create policy "admin lit les signalements" on public.photo_reports for select using (public.is_admin());
+create policy "admin traite les signalements" on public.photo_reports for delete using (public.is_admin());
+
+-- Photos : 10 Mo max, chacun dans son dossier (photos/<son id>/...)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', true, 10485760, array['image/jpeg','image/png','image/heic','image/webp'])
+on conflict (id) do nothing;
+create policy "joueur envoie ses photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "joueur ou admin supprime une photo" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));

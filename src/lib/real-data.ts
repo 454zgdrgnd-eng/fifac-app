@@ -1,11 +1,12 @@
 /**
  * VRAIES données FIFAC : palmarès repris du site FIFAC (CDM 1 à 6, LDC 1, 8 contre 8,
  * Ballon d'Or 2025) + événements et communiqués connus (déc. 2026).
- * Les matchs détaillés (scores de poule, buteurs) ne sont pas connus : seuls les vainqueurs,
- * les joueurs vainqueurs, la finale de la CDM 6 et les récompenses sont saisis.
+ * La CDM 6 est complète (17 matchs, buteurs, hommes du match) grâce à la feuille « CDM 6 Live ».
+ * Pour les éditions précédentes, seuls les vainqueurs, leurs joueurs et les récompenses sont connus.
  */
+import { buildCdm6 } from './cdm6-data';
 import type { DemoDb } from './demo-data';
-import type { Article, Award, AwardCategory, Match, Player, SeasonAward, Team, Tournament } from './types';
+import type { Article, Award, AwardCategory, Goal, Match, Player, SeasonAward, Team, Tournament } from './types';
 
 interface Edition {
   id: string;
@@ -90,7 +91,31 @@ export function createRealDb(): DemoDb {
   const matches: Match[] = [];
   const awards: Award[] = [];
 
+  const goals: Goal[] = [];
+  const cdm6 = buildCdm6();
+
   EDITIONS.forEach((ed) => {
+    if (ed.id === 'cdm6') {
+      tournaments.push({
+        id: 't-cdm6',
+        name: ed.name,
+        edition: ed.edition,
+        date: `${ed.date}T21:00:00+01:00`,
+        location: ed.location ?? null,
+        referees: 'Bilal Reda, Alexandre Wehbi',
+        description: CDM6_DESC,
+        status: 'termine',
+        registrations_open: false,
+        price: ed.price ?? null,
+        winner_team_id: cdm6.winnerTeamId,
+      });
+      teams.push(...cdm6.teams);
+      players.push(...cdm6.players);
+      matches.push(...cdm6.matches);
+      goals.push(...cdm6.goals);
+      awards.push(...cdm6.awards);
+      return;
+    }
     const winnerId = `${ed.id}-winner`;
     tournaments.push({
       id: `t-${ed.id}`,
@@ -244,7 +269,7 @@ export function createRealDb(): DemoDb {
     teams,
     players,
     matches,
-    goals: [],
+    goals,
     awards,
     articles,
     registrations: [],
@@ -269,5 +294,11 @@ export function createRealDb(): DemoDb {
     manager_squads: [],
     manager_lineups: [],
     season_awards: SEASON_AWARDS.map((s, i) => ({ id: `sa-${i}`, ...s })),
+    player_stats: cdm6.player_stats,
+    match_private: [],
+    photos: [],
+    photo_likes: [],
+    photo_comments: [],
+    photo_reports: [],
   };
 }

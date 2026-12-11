@@ -11,7 +11,7 @@ import { backend } from '@/lib/backend';
 import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, type CommentView } from '@/lib/social';
 import { Button, Row, T } from './ui';
 
-function timeAgo(iso: string) {
+export function timeAgo(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (min < 1) return "à l'instant";
   if (min < 60) return `il y a ${min} min`;

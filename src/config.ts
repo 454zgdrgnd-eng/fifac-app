@@ -37,14 +37,49 @@ export const BANNED_WORDS = ['connard', 'connasse', 'pute', 'salope', 'enculé',
 export const SEASON = { label: '2026-2027', start: '2026-09-01', end: '2027-08-31' };
 
 /** Barème des points de la course au Ballon d'Or (modifiable). */
+/**
+ * Barème du classement de la saison (Ballon d'Or), repris de la feuille « Classement FIFAC ».
+ * Les points servent au classement mais ne sont jamais affichés dans l'appli.
+ */
 export const BALLON_DOR_POINTS = {
-  title: 10, // compétition remportée
-  mvpFinal: 10, // MVP de la finale
-  award: 8, // autre récompense individuelle (Soulier d'or du tournoi, meilleur gardien, meilleur défenseur)
-  motm: 3, // homme du match
-  goal: 1, // but en tournoi
-  weekly: 3, // sélection dans l'équipe de la semaine
+  participation: 1, // par tournoi joué
+  win: 3, // victoire de l'équipe
+  draw: 1, // nul (tirs au but compris)
+  cleanSheet: 1, // clean sheet de toute l'équipe
+  goal: 1, // but marqué
+  motm: 2, // homme du match
+  defenderMotm: 1, // défenseur du match (privé)
+  keeperMotm: 1, // gardien du match (privé)
+  keeperCleanSheet: 2, // clean sheet du gardien, en plus du +1 d'équipe (privé)
+  semi: 3, // demi-finaliste
+  finalist: 6, // finaliste
+  champion: 10, // champion
+  award: 4, // Soulier d'or, meilleur gardien, meilleur défenseur…
+  mvpFinal: 5, // MVP de la finale
+  groupWinner: 3, // 1er de poule (qualifié direct)
+  weekly: 3, // sélection dans l'équipe de la semaine (fives)
   weeklyStar: 4, // homme du five (en plus)
+};
+
+/** Main d'or : classement des gardiens de la saison (points jamais affichés). */
+export const MAIN_DOR_POINTS = {
+  keeperCleanSheet: 3, // clean sheet en tant que gardien
+  keeperMotm: 2, // gardien du match (privé)
+  keeperAward: 5, // meilleur gardien d'un tournoi
+  weeklyKeeper: 2, // gardien de l'équipe de la semaine
+  champion: 2, // titre
+};
+
+/** Classement général toutes saisons, barème du site FIFAC (points jamais affichés). */
+export const ALL_TIME_POINTS = {
+  cdm: 100, // Coupe du Monde remportée
+  ldc: 90, // Ligue des Champions remportée
+  other: 15, // autre tournoi remporté (8 contre 8…)
+  ballonDor: [100, 90, 80], // Ballon d'Or : 1er, 2e, 3e
+  seasonAward: 60, // Soulier d'or ou meilleur gardien de la saison
+  award: 40, // récompense de tournoi (Soulier d'or, meilleur gardien, défenseur, passeur)
+  mvpFinal: 25,
+  coach: 15,
 };
 
 /** FIFAC Manager */

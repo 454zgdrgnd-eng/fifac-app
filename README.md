@@ -9,9 +9,9 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 | **Accueil** | Prochain tournoi avec compte à rebours, **prochain five (places, Je viens)**, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
 | **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes, récompenses et buteurs (le Soulier d'or se calcule tout seul) |
 | **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, MVP **voté par les organisateurs** (vote secret, 1 voix par admin) |
-| **Classements de la saison** | **Course au Ballon d'Or** (points + % de chances de gagner à l'instant T), **Soulier d'or** de la saison (buts, matchs, moyenne), **Main d'or** (clean sheets, buts encaissés…) |
+| **Classements** | **Ballon d'Or** : course de la saison (% de chances à l'instant T), **années passées** (podiums, Soulier d'or et meilleur gardien de chaque saison) et **classement général** de tous les temps. **Soulier d'or** de la saison (buts, matchs, moyenne), **Main d'or** des gardiens. **Les points ne sont jamais affichés** : seulement les rangs et les % |
 | **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
-| **Journal** | Deux rubriques : **Le Journal** (communiqués, unes, satire) et **Foot Sans Filtre** (vidéos et clips des meilleurs moments des lives). Likes et commentaires partout (joueurs connectés) |
+| **Actu** | Trois rubriques : **📸 Photos** (le fil façon Instagram : les joueurs publient leurs photos de fives et d'événements, double-tap pour liker, commentaires, signalement, masquer quelqu'un), **Le Journal** (communiqués, unes, satire) et **Foot Sans Filtre** (vidéos et clips des lives). Likes et commentaires partout (joueurs connectés) |
 | **Five** | Date, lieu, prix, places (au choix de l'admin), bouton « Je viens », **liste d'attente automatique** (si quelqu'un se désiste, le premier en attente prend sa place) |
 | **Espace arbitre** | Visible dans le profil des arbitres désignés : les feuilles de match de **leur** compétition uniquement (statut, score, buts, homme du match) |
 | **Profil** | Connexion par email + code. Carte joueur (pseudo, poste, note /99), matchs, buts, hommes du match, palmarès, **progression vers le Hall of Fame** (« il te manque… »). Le vrai nom n'est visible que par le joueur et la FIFAC. Bouton « Supprimer mon compte » (obligatoire pour Apple) |
@@ -120,6 +120,20 @@ Pas besoin de Mac : la compilation se fait dans le cloud d'Expo (EAS).
    - envoie l'appli en validation.
 
 Pour Android, c'est la même chose avec `--platform android` (compte Google Play, 25 $ une fois).
+
+## Barème des classements (privé)
+
+Le classement de la saison reprend la feuille « Classement FIFAC » : participation 1, victoire 3, nul (tirs au but compris) 1, clean sheet d'équipe 1, but 1, homme du match 2, défenseur du match 1, gardien du match 1, clean sheet du gardien +2, 1er de poule 3, demi-finale 3, finale 6, titre 10, Soulier d'or / meilleur gardien / meilleur défenseur 4, MVP de la finale 5, sélection dans l'équipe de la semaine 3 (+4 pour l'homme du five). Réglable dans `src/config.ts` (et dans la fonction SQL `season_bonus` pour la partie privée).
+
+- **Défenseur du match** et **gardien du match** : l'arbitre ou l'admin les choisit en bas de la feuille de match (cadenas « Privé »). Ils comptent dans les classements, mais **aucun joueur ne voit combien de fois quelqu'un l'a été**. Côté base, la table `match_private` et les stats importées `player_stats` ne sont lisibles que par les admins ; l'appli ne reçoit qu'un total par joueur.
+- **Homme du match** : reste visible (fiche match et profil).
+- **Classement général** : barème du site FIFAC (Coupe du Monde 100, Ligue des Champions 90, autre tournoi 15, Ballon d'Or 100/90/80, Soulier d'or ou meilleur gardien de la saison 60, récompense de tournoi 40, MVP 25, coach 15).
+
+## Photos (fil Actu)
+
+- Bucket Supabase `photos` (créé par `schema.sql`) : 10 Mo max par photo, chaque joueur ne peut envoyer que dans son propre dossier.
+- Signalements dans **Espace président → Signalements** (photos et commentaires) : supprimer ou garder.
+- Apple exige pour ce type de contenu : filtre de mots, signalement, masquage d'un utilisateur et modération. Tout y est.
 
 ## À personnaliser
 

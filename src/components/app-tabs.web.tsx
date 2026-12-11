@@ -22,7 +22,7 @@ export default function AppTabs() {
           <TabButton icon="game-controller">Jeux</TabButton>
         </TabTrigger>
         <TabTrigger name="journal" href="/journal" asChild>
-          <TabButton icon="newspaper">Journal</TabButton>
+          <TabButton icon="camera">Actu</TabButton>
         </TabTrigger>
         <TabTrigger name="plus" href="/plus" asChild>
           <TabButton icon="ellipsis-horizontal-circle">Plus</TabButton>

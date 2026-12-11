@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-import { DATASET, DEMO_MODE, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
+import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
 import { createRealDb } from './real-data';
 
@@ -35,7 +35,13 @@ export type TableName =
   | 'manager_bids'
   | 'manager_squads'
   | 'manager_lineups'
-  | 'season_awards';
+  | 'season_awards'
+  | 'player_stats'
+  | 'match_private'
+  | 'photos'
+  | 'photo_likes'
+  | 'photo_comments'
+  | 'photo_reports';
 
 type Row = Record<string, unknown>;
 
@@ -68,6 +74,8 @@ export interface Backend {
   deleteAccount(): Promise<void>;
   /** Appelle une fonction de la base (notifications…). */
   rpc(name: string, args?: Row): Promise<void>;
+  /** Fonction serveur qui renvoie des lignes (ex. bonus privés de la saison). */
+  rpcRows<T>(name: string, args?: Row): Promise<T[]>;
   /** Envoie un fichier (vidéo) et renvoie son adresse publique. */
   upload(bucket: string, path: string, uri: string, contentType: string): Promise<string>;
 }
@@ -150,6 +158,11 @@ function supabaseBackend(): Backend {
       const { error } = await sb.rpc(name, args ?? {});
       fail(error);
     },
+    async rpcRows<T>(name: string, args?: Row) {
+      const { data, error } = await sb.rpc(name, args ?? {});
+      fail(error);
+      return (data ?? []) as T[];
+    },
     async upload(bucket, path, uri, contentType) {
       const body = await (await fetch(uri)).arrayBuffer();
       const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
@@ -209,6 +222,7 @@ function demoBackend(): Backend {
         rows.sort((a, b) => {
           const x = a[column] as string | number | null;
           const y = b[column] as string | number | null;
+          if (x == null && y == null) return 0;
           if (x == null) return 1;
           if (y == null) return -1;
           return (x < y ? -1 : x > y ? 1 : 0) * (ascending ? 1 : -1);
@@ -286,6 +300,46 @@ function demoBackend(): Backend {
     },
     async rpc() {
       await wait();
+    },
+    async rpcRows<T>(name: string) {
+      await wait();
+      if (name !== 'season_bonus') return [] as T[];
+      // Même calcul que la fonction SQL season_bonus : un total par joueur, sans le détail.
+      const BP = BALLON_DOR_POINTS;
+      const MP = MAIN_DOR_POINTS;
+      const tot = new Map<string, { player_id: string; ballon: number; glove: number }>();
+      const row = (id: string) => tot.get(id) ?? (tot.set(id, { player_id: id, ballon: 0, glove: 0 }), tot.get(id)!);
+      db.player_stats.forEach((st) => {
+        const r = row(st.player_id);
+        r.ballon += st.defender_motm * BP.defenderMotm + st.keeper_motm * BP.keeperMotm + st.keeper_clean_sheets * BP.keeperCleanSheet;
+        r.glove += st.keeper_motm * MP.keeperMotm + st.keeper_clean_sheets * MP.keeperCleanSheet;
+      });
+      db.match_private.forEach((mp) => {
+        if (mp.defender_id) row(mp.defender_id).ballon += BP.defenderMotm;
+        if (mp.keeper_id) {
+          row(mp.keeper_id).ballon += BP.keeperMotm;
+          row(mp.keeper_id).glove += MP.keeperMotm;
+        }
+      });
+      // Clean sheets des gardiens, calculées depuis les scores (tournois sans stats importées)
+      const imported = new Set(db.player_stats.map((st) => st.tournament_id));
+      db.matches
+        .filter((m) => m.status === 'termine' && !imported.has(m.tournament_id))
+        .forEach((m) => {
+          [
+            [m.home_team_id, m.away_score],
+            [m.away_team_id, m.home_score],
+          ].forEach(([team, against]) => {
+            if (against !== 0) return;
+            db.players
+              .filter((p) => p.team_id === team && p.position === 'Gardien')
+              .forEach((p) => {
+                row(p.id).ballon += BP.keeperCleanSheet;
+                row(p.id).glove += MP.keeperCleanSheet;
+              });
+          });
+        });
+      return [...tot.values()] as T[];
     },
     async upload(_bucket, _path, uri) {
       await wait();

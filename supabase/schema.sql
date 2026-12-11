@@ -167,3 +167,58 @@ create table public.weekly_teams (
 alter table public.weekly_teams enable row level security;
 create policy "lecture publique" on public.weekly_teams for select using (true);
 create policy "admin écrit" on public.weekly_teams for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  Comptes joueurs, profils et Hall of Fame
+-- =====================================================================
+
+-- Profil public (pseudo) — 1 par compte
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  pseudo text not null unique check (char_length(pseudo) between 2 and 20),
+  position text check (position in ('Gardien','Défenseur','Milieu','Attaquant')),
+  created_at timestamptz not null default now()
+);
+
+-- Vrai nom : visible uniquement par le joueur et les admins
+create table public.profile_identities (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  first_name text not null,
+  last_name text not null
+);
+
+-- Palmarès d'avant l'appli (saisi par les admins)
+create table public.profile_legacy (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  titles int not null default 0 check (titles >= 0),
+  awards int not null default 0 check (awards >= 0)
+);
+
+alter table public.players add column profile_id uuid references public.profiles(id) on delete set null;
+create index on public.players (profile_id);
+
+alter table public.profiles           enable row level security;
+alter table public.profile_identities enable row level security;
+alter table public.profile_legacy     enable row level security;
+
+create policy "lecture publique" on public.profiles for select using (true);
+create policy "créer son profil" on public.profiles for insert with check (id = auth.uid());
+create policy "modifier son profil" on public.profiles for update using (id = auth.uid() or public.is_admin());
+create policy "admin supprime" on public.profiles for delete using (public.is_admin());
+
+create policy "voir son nom" on public.profile_identities for select using (id = auth.uid() or public.is_admin());
+create policy "créer son nom" on public.profile_identities for insert with check (id = auth.uid());
+create policy "modifier son nom" on public.profile_identities for update using (id = auth.uid() or public.is_admin());
+
+create policy "lecture publique" on public.profile_legacy for select using (true);
+create policy "admin écrit" on public.profile_legacy for all using (public.is_admin()) with check (public.is_admin());
+
+-- Suppression de compte depuis l'appli (exigée par Apple)
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'non connecté'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

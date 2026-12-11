@@ -1,0 +1,159 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { HALL_OF_FAME } from '@/config';
+import { C, R, S } from '@/constants/theme';
+import type { Career } from '@/lib/career';
+import { Card, Row, T } from './ui';
+
+export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+const POS_SHORT: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' };
+
+/** Carte joueur + stats + progression Hall of Fame + palmarès. */
+export function CareerView({ c, own }: { c: Career; own?: boolean }) {
+  return (
+    <>
+      <PlayerCard c={c} />
+
+      <Row style={{ gap: S.sm, alignItems: 'stretch' }}>
+        <Stat n={c.matches} label="Matchs" />
+        <Stat n={c.goals} label="Buts" />
+        <Stat n={c.motm} label="Hommes du match" />
+      </Row>
+
+      <HallOfFameProgress c={c} own={own} />
+
+      {(c.titles.length > 0 || c.awards.length > 0) && (
+        <Card style={{ gap: S.sm }}>
+          <T variant="label">Palmarès</T>
+          {[
+            ...c.titles.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'trophy' as const, past: false })),
+            ...c.awards.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'medal' as const, past: false })),
+            ...(c.titles.some((x) => x.past)
+              ? [{ label: plural(c.titles.filter((x) => x.past).length, 'titre') + ' avant l’appli', icon: 'trophy' as const, past: true }]
+              : []),
+            ...(c.awards.some((x) => x.past)
+              ? [{ label: plural(c.awards.filter((x) => x.past).length, 'récompense') + ' avant l’appli', icon: 'medal' as const, past: true }]
+              : []),
+          ].map((x, i) => (
+            <Row key={i}>
+              <Ionicons name={x.icon} size={16} color={x.past ? C.faint : C.gold} />
+              <T style={[{ flex: 1 }, x.past && { color: C.muted }]}>{x.label}</T>
+            </Row>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
+function PlayerCard({ c }: { c: Career }) {
+  const inducted = c.hof.inducted;
+  return (
+    <View style={[styles.card, inducted && { borderColor: C.goldLight }]}>
+      <View style={styles.cardTop}>
+        <View>
+          <Text style={styles.rating}>{c.rating}</Text>
+          <Text style={styles.pos}>{c.profile.position ? POS_SHORT[c.profile.position] : '—'}</Text>
+        </View>
+        {inducted && (
+          <View style={styles.hofBadge}>
+            <Ionicons name="star" size={12} color={C.bg} />
+            <Text style={styles.hofBadgeText}>HALL OF FAME</Text>
+          </View>
+        )}
+      </View>
+      <Text style={styles.initials}>{c.profile.pseudo.slice(0, 2).toUpperCase()}</Text>
+      <View style={styles.nameBar}>
+        <Text numberOfLines={1} style={styles.pseudo}>
+          {c.profile.pseudo}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <Card style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: S.md, paddingHorizontal: S.sm }}>
+      <Text style={styles.statN}>{n}</Text>
+      <T variant="small" numberOfLines={2} style={{ color: C.muted, textAlign: 'center' }}>
+        {label}
+      </T>
+    </Card>
+  );
+}
+
+export function HallOfFameProgress({ c, compact, own }: { c: Career; compact?: boolean; own?: boolean }) {
+  const rows = [
+    { label: 'Compétitions remportées', word: 'titre', n: c.titles.length, max: HALL_OF_FAME.titles },
+    { label: 'Récompenses individuelles', word: 'récompense', n: c.awards.length, max: HALL_OF_FAME.awards },
+    { label: 'Équipe de la semaine', word: 'sélection', n: c.weekly, max: HALL_OF_FAME.weekly },
+  ];
+  const missing = rows.filter((r) => r.n < r.max).map((r) => plural(r.max - r.n, r.word));
+  return (
+    <Card gold={c.hof.inducted} style={{ gap: S.md }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="label" style={{ color: C.gold }}>
+          Hall of Fame
+        </T>
+        <T variant="small" style={{ color: C.muted }}>
+          {c.hof.met}/3 critères
+        </T>
+      </Row>
+      {rows.map((r) => (
+        <View key={r.label} style={{ gap: 6 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T variant="small">{r.label}</T>
+            <T variant="small" style={{ color: r.n >= r.max ? C.gold : C.muted, fontWeight: '700' }}>
+              {Math.min(r.n, r.max)}/{r.max}
+            </T>
+          </Row>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${Math.min(1, r.n / r.max) * 100}%` }]} />
+          </View>
+        </View>
+      ))}
+      {!compact && (
+        <T variant="small" style={{ color: c.hof.inducted ? C.gold : C.muted }}>
+          {c.hof.inducted ? 'Légende de la FIFAC. Bienvenue au Hall of Fame.' : `Il ${own ? 'te' : 'lui'} manque : ${missing.join(', ')}.`}
+        </T>
+      )}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    alignSelf: 'center',
+    width: 200,
+    height: 260,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: C.gold,
+    backgroundColor: C.wine,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardTop: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', padding: S.md },
+  rating: { color: C.gold, fontSize: 40, fontWeight: '900', lineHeight: 42 },
+  pos: { color: C.text, fontSize: 14, fontWeight: '800', letterSpacing: 1 },
+  hofBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: C.gold,
+    borderRadius: R.pill,
+    paddingHorizontal: 7,
+    height: 22,
+  },
+  hofBadgeText: { color: C.bg, fontSize: 9, fontWeight: '900' },
+  initials: { color: C.text, fontSize: 64, fontWeight: '900', letterSpacing: -2, marginTop: -S.lg },
+  nameBar: { alignSelf: 'stretch', backgroundColor: C.gold, paddingVertical: 10, paddingHorizontal: S.sm },
+  pseudo: { color: C.bg, fontSize: 18, fontWeight: '900', textAlign: 'center' },
+  statN: { color: C.text, fontSize: 26, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.cardAlt, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: C.gold, borderRadius: 4 },
+});

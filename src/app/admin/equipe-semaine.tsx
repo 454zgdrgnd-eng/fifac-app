@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { PlayerNameInput } from '@/components/profile-picker';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
@@ -11,7 +12,8 @@ import { getWeeklyTeams } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { FIVE_SLOTS, type WeeklyTeam } from '@/lib/types';
 
-const emptyPlayers = () => FIVE_SLOTS.map(() => ({ name: '', note: '' }));
+type Slot = { name: string; note: string; profile_id: string | null };
+const emptyPlayers = (): Slot[] => FIVE_SLOTS.map(() => ({ name: '', note: '', profile_id: null }));
 
 export default function AdminEquipeSemaine() {
   const ok = useAdminGuard();
@@ -26,7 +28,7 @@ export default function AdminEquipeSemaine() {
 
   if (!ok) return <Loading />;
 
-  const setP = (i: number, key: 'name' | 'note', v: string) =>
+  const setP = (i: number, key: 'name' | 'note' | 'profile_id', v: string | null) =>
     setPlayers((ps) => ps.map((p, j) => (j === i ? { ...p, [key]: v } : p)));
 
   const load = (w: WeeklyTeam) => {
@@ -34,7 +36,9 @@ export default function AdminEquipeSemaine() {
     setDate(toLocalInput(w.date));
     setTitle(w.title ?? '');
     setLocation(w.location ?? '');
-    setPlayers(FIVE_SLOTS.map((_, i) => ({ name: w.players[i]?.name ?? '', note: w.players[i]?.note ?? '' })));
+    setPlayers(
+      FIVE_SLOTS.map((_, i) => ({ name: w.players[i]?.name ?? '', note: w.players[i]?.note ?? '', profile_id: w.players[i]?.profile_id ?? null })),
+    );
     setStar(w.star_index != null ? String(w.star_index) : null);
   };
 
@@ -51,7 +55,7 @@ export default function AdminEquipeSemaine() {
     date: parseLocalDateTime(date) ?? new Date().toISOString(),
     title: title.trim() || null,
     location: location.trim() || null,
-    players: players.map((p) => ({ name: p.name.trim() || '—', note: p.note.trim() || null })),
+    players: players.map((p) => ({ name: p.name.trim() || '—', note: p.note.trim() || null, profile_id: p.profile_id })),
     star_index: star != null ? Number(star) : null,
   };
 
@@ -94,14 +98,15 @@ export default function AdminEquipeSemaine() {
             </View>
           </Row>
           {FIVE_SLOTS.map((slot, i) => (
-            <Row key={i} style={{ alignItems: 'flex-end' }}>
-              <View style={{ flex: 1.2 }}>
-                <Field label={slot.label} value={players[i].name} onChangeText={(v) => setP(i, 'name', v)} placeholder="Prénom N." />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field label="Petit mot" value={players[i].note} onChangeText={(v) => setP(i, 'note', v)} placeholder="Doublé…" />
-              </View>
-            </Row>
+            <View key={i} style={{ gap: 6 }}>
+              <PlayerNameInput
+                label={slot.label}
+                name={players[i].name}
+                profileId={players[i].profile_id}
+                onChange={(name, pid) => setPlayers((ps) => ps.map((p, j) => (j === i ? { ...p, name, profile_id: pid } : p)))}
+              />
+              <Field label="" value={players[i].note} onChangeText={(v) => setP(i, 'note', v)} placeholder="Petit mot (optionnel)" />
+            </View>
           ))}
           <T variant="small" style={{ color: C.muted }}>
             Homme du five

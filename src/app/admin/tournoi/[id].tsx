@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { MatchCard } from '@/components/cards';
+import { PlayerNameInput, ProfilePicker } from '@/components/profile-picker';
 import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
@@ -138,6 +139,8 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
   const [pName, setPName] = useState('');
   const [pNum, setPNum] = useState('');
   const [pPos, setPPos] = useState<Position | null>(null);
+  const [pProfile, setPProfile] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
 
   const addPlayer = (teamId: string) =>
     run(async () => {
@@ -146,9 +149,11 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
         name: pName.trim(),
         number: pNum ? parseInt(pNum, 10) : null,
         position: pPos,
+        profile_id: pProfile,
       });
       setPName('');
       setPNum('');
+      setPProfile(null);
     });
 
   return (
@@ -206,30 +211,43 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
             {open && (
               <View style={{ gap: S.sm, marginTop: S.sm }}>
                 {ps.map((p) => (
-                  <Row key={p.id} style={{ justifyContent: 'space-between' }}>
-                    <T>
+                  <View key={p.id} style={{ gap: 6 }}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <T style={{ flex: 1 }}>
                       {p.number != null ? `#${p.number} ` : ''}
                       {p.name}
                       <T variant="small" style={{ color: C.muted }}>
                         {p.position ? `  ${p.position}` : ''}
                       </T>
                     </T>
+                    <Pressable hitSlop={10} onPress={() => setLinking(linking === p.id ? null : p.id)} style={{ marginRight: 14 }}>
+                      <Ionicons name={p.profile_id ? 'link' : 'link-outline'} size={20} color={p.profile_id ? C.gold : C.faint} />
+                    </Pressable>
                     <Pressable
                       hitSlop={10}
                       onPress={() => confirm(`Retirer ${p.name} ?`, '', () => run(() => backend.remove('players', p.id)))}>
                       <Ionicons name="close-circle-outline" size={20} color={C.live} />
                     </Pressable>
                   </Row>
+                  {linking === p.id && (
+                    <ProfilePicker
+                      value={p.profile_id}
+                      onChange={(pr) => run(() => backend.update('players', p.id, { profile_id: pr?.id ?? null }))}
+                    />
+                  )}
+                  </View>
                 ))}
                 <View style={{ gap: S.sm, borderTopWidth: 1, borderTopColor: C.border, paddingTop: S.md }}>
-                  <Row>
-                    <View style={{ flex: 1 }}>
-                      <Field label="Joueur" value={pName} onChangeText={setPName} placeholder="Prénom N." />
-                    </View>
-                    <View style={{ width: 70 }}>
-                      <Field label="N°" value={pNum} onChangeText={setPNum} keyboardType="number-pad" />
-                    </View>
-                  </Row>
+                  <PlayerNameInput
+                    label="Nouveau joueur"
+                    name={pName}
+                    profileId={pProfile}
+                    onChange={(name, pid) => {
+                      setPName(name);
+                      setPProfile(pid);
+                    }}
+                  />
+                  <Field label="" value={pNum} onChangeText={setPNum} keyboardType="number-pad" placeholder="Numéro (optionnel)" />
                   <Chips value={pPos} onChange={setPPos} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
                   <Button title="Ajouter le joueur" icon="person-add-outline" disabled={pName.trim().length < 2} onPress={() => addPlayer(t.id)} />
                   <Button

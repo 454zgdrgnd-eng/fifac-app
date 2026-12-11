@@ -5,8 +5,10 @@ import type {
   Article,
   Award,
   Goal,
+  Identity,
   Match,
   Player,
+  Profile,
   Registration,
   Team,
   Tournament,
@@ -99,6 +101,26 @@ export async function getHome(): Promise<HomeData> {
   const teamIds = [...new Set([...live, ...recent].flatMap((m) => [m.home_team_id, m.away_team_id]))];
   const teams = teamIds.length ? await backend.list<Team>('teams', { in: { column: 'id', values: teamIds } }) : [];
   return { weekly: weekly[0] ?? null, tournaments, live, recent, teams, article: articles[0] ?? null };
+}
+
+/* ---------- Compte connecté ---------- */
+
+export interface Me {
+  userId: string | null;
+  profile: Profile | null;
+  identity: Identity | null;
+  isAdmin: boolean;
+}
+
+export async function getMe(): Promise<Me> {
+  const userId = await backend.userId();
+  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false };
+  const [profile, identity, isAdmin] = await Promise.all([
+    backend.get<Profile>('profiles', userId),
+    backend.get<Identity>('profile_identities', userId),
+    backend.isAdmin(),
+  ]);
+  return { userId, profile, identity, isAdmin };
 }
 
 /* ---------- Vote homme du match (1 vote par téléphone) ---------- */

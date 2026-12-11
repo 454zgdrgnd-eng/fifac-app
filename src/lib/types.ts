@@ -31,6 +31,7 @@ export interface Team {
 export interface Player {
   id: string;
   team_id: string;
+  profile_id?: string | null; // compte joueur lié
   name: string;
   number: number | null;
   position: Position | null;
@@ -86,6 +87,7 @@ export interface Registration {
 
 export interface WeeklyPlayer {
   name: string;
+  profile_id?: string | null;
   note?: string | null; // ex. « Doublé », « Arrêts décisifs »
 }
 
@@ -126,3 +128,24 @@ export const CATEGORY_LABELS: Record<ArticleCategory, string> = {
 };
 
 export const POSITIONS: Position[] = ['Gardien', 'Défenseur', 'Milieu', 'Attaquant'];
+
+/** Profil public d'un joueur (pseudo). */
+export interface Profile {
+  id: string; // = id du compte
+  pseudo: string;
+  position: Position | null;
+}
+
+/** Identité réelle : visible uniquement par le joueur lui-même et les admins. */
+export interface Identity {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
+/** Palmarès d'avant l'appli, saisi par les admins. */
+export interface Legacy {
+  id: string; // = id du profil
+  titles: number;
+  awards: number;
+}

@@ -4,66 +4,34 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { TournamentStatusPill } from '@/components/cards';
-import { Button, Card, DemoBanner, ErrorBox, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
-import { DEMO_MODE } from '@/config';
+import { Button, Card, DemoBanner, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { parseLocalDateTime, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getTournaments } from '@/lib/api';
-import { backend, DEMO_ADMIN_PASSWORD } from '@/lib/backend';
+import { fmtDate, getMe, getTournaments } from '@/lib/api';
+import { backend } from '@/lib/backend';
 
 export default function AdminHome() {
-  const auth = useLoad(() => backend.isAdmin());
-  if (auth.loading && auth.data === null) return <Loading />;
-  return auth.data ? <Dashboard onLogout={auth.reload} /> : <Login onLogin={auth.reload} />;
-}
-
-function Login({ onLogin }: { onLogin: () => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await backend.signIn(email.trim(), password);
-      if (!(await backend.isAdmin())) {
-        await backend.signOut();
-        throw new Error("Ce compte n'a pas les droits président.");
-      }
-      onLogin();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Connexion impossible');
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const me = useLoad(getMe);
+  if (me.loading && !me.data) return <Loading />;
+  if (me.data?.isAdmin) return <Dashboard />;
   return (
     <Screen>
       <View style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
         <Ionicons name="shield-checkmark" size={48} color={C.gold} />
         <T variant="h2">Accès réservé</T>
-        <T style={{ color: C.muted, textAlign: 'center' }}>Le président et l&apos;équipe FIFAC uniquement.</T>
+        <T style={{ color: C.muted, textAlign: 'center' }}>
+          {me.data?.userId
+            ? "Ton compte n'a pas les droits président. Demande à la FIFAC de te les donner."
+            : "Connecte-toi d'abord avec ton compte dans l'onglet Profil."}
+        </T>
       </View>
-      {DEMO_MODE && (
-        <Card gold>
-          <T variant="small">
-            Mode démo : n&apos;importe quel email, mot de passe « {DEMO_ADMIN_PASSWORD} ».
-          </T>
-        </Card>
-      )}
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-      <Field label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={submit} />
-      {error && <ErrorBox message={error} />}
-      <Button title="Se connecter" onPress={submit} loading={busy} disabled={!password} />
+      {!me.data?.userId && <Button title="Aller au profil" onPress={() => router.replace('/profil')} />}
     </Screen>
   );
 }
 
-function Dashboard({ onLogout }: { onLogout: () => void }) {
+function Dashboard() {
   const { data, refreshing, refresh, reload } = useLoad(getTournaments);
   const [showNew, setShowNew] = useState(false);
   const [name, setName] = useState('');
@@ -101,7 +69,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <Button title="Inscriptions" icon="create-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
       </Row>
 
-      <Button title="Équipe de la semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} />
+      <Row style={{ gap: S.md }}>
+        <Button title="Équipe semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
+        <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
+      </Row>
 
       <SectionTitle action={showNew ? 'Fermer' : '+ Nouveau'} onAction={() => setShowNew(!showNew)}>
         Tournois
@@ -132,15 +103,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         </Card>
       ))}
 
-      <Button
-        title="Se déconnecter"
-        icon="log-out-outline"
-        variant="danger"
-        onPress={async () => {
-          await backend.signOut();
-          onLogout();
-        }}
-      />
     </Screen>
   );
 }

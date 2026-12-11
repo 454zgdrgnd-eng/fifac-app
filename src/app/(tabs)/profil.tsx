@@ -1,0 +1,240 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+
+import { CareerView } from '@/components/career-view';
+import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { DEMO_MODE } from '@/config';
+import { C, S } from '@/constants/theme';
+import { confirm, toast } from '@/hooks/use-admin';
+import { useLoad } from '@/hooks/use-load';
+import { getMe, type Me } from '@/lib/api';
+import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
+import { getCareers } from '@/lib/career';
+import { POSITIONS, type Position } from '@/lib/types';
+
+export default function ProfilTab() {
+  const me = useLoad(getMe);
+  if (me.loading && !me.data) return <Loading />;
+  const m = me.data;
+  if (!m?.userId) return <Login onDone={me.reload} />;
+  if (!m.profile) return <Onboarding me={m} onDone={me.reload} />;
+  return <MyProfile me={m} onChange={me.reload} />;
+}
+
+/* ---------------- Connexion : email puis code ---------------- */
+
+function Login({ onDone }: { onDone: () => void }) {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erreur');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen topInset>
+        <T variant="h1">Mon profil</T>
+        <View style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.lg }}>
+          <Ionicons name="person-circle-outline" size={64} color={C.gold} />
+          <T style={{ color: C.muted, textAlign: 'center' }}>
+            Connecte-toi pour suivre tes stats, ton palmarès et ta route vers le Hall of Fame.
+          </T>
+        </View>
+        {DEMO_MODE && (
+          <Card gold>
+            <T variant="small">
+              Mode démo : code {DEMO_CODE}. Avec {DEMO_EMAIL}, tu ouvres un profil déjà rempli.
+            </T>
+          </Card>
+        )}
+        <Field
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          autoComplete="email"
+          editable={!sent}
+          placeholder="toi@email.fr"
+        />
+        {sent && (
+          <Field
+            label="Code reçu par email"
+            value={code}
+            onChangeText={setCode}
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            maxLength={6}
+          />
+        )}
+        {error && <ErrorBox message={error} />}
+        {!sent ? (
+          <Button
+            title="Recevoir mon code"
+            loading={busy}
+            disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
+            onPress={() =>
+              run(async () => {
+                await backend.sendCode(email.trim());
+                setSent(true);
+              })
+            }
+          />
+        ) : (
+          <>
+            <Button
+              title="Se connecter"
+              loading={busy}
+              disabled={code.trim().length < 6}
+              onPress={() =>
+                run(async () => {
+                  await backend.verifyCode(email.trim(), code.trim());
+                  onDone();
+                })
+              }
+            />
+            <Button title="Changer d'email" variant="ghost" onPress={() => setSent(false)} />
+          </>
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
+  );
+}
+
+/* ---------------- Création du profil ---------------- */
+
+function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
+  const [first, setFirst] = useState('');
+  const [last, setLast] = useState('');
+  const [pseudo, setPseudo] = useState('');
+  const [position, setPosition] = useState<Position | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2;
+
+  const save = async () => {
+    if (!me.userId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await backend.upsert('profiles', { id: me.userId, pseudo: pseudo.trim(), position });
+      await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error && e.message.includes('Déjà') ? 'Ce pseudo est déjà pris.' : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen topInset>
+        <T variant="h1">Bienvenue !</T>
+        <T style={{ color: C.muted }}>Crée ton profil joueur.</T>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Field label="Prénom" value={first} onChangeText={setFirst} autoComplete="given-name" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field label="Nom" value={last} onChangeText={setLast} autoComplete="family-name" />
+          </View>
+        </Row>
+        <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+          Ton vrai nom n&apos;est visible que par toi et l&apos;équipe FIFAC.
+        </T>
+        <Field label="Pseudo (visible par tous)" value={pseudo} onChangeText={setPseudo} maxLength={20} placeholder="Ex. ElMago" />
+        <View style={{ gap: S.sm }}>
+          <T variant="small" style={{ color: C.muted }}>
+            Poste
+          </T>
+          <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
+        </View>
+        {error && <ErrorBox message={error} />}
+        <Button title="Créer mon profil" onPress={save} loading={busy} disabled={!valid} />
+      </Screen>
+    </KeyboardAvoidingView>
+  );
+}
+
+/* ---------------- Mon profil ---------------- */
+
+function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
+  const careers = useLoad(getCareers);
+  const [editing, setEditing] = useState(false);
+  const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
+  const [position, setPosition] = useState<Position | null>(me.profile?.position ?? null);
+  const c = careers.data?.find((x) => x.profile.id === me.userId);
+
+  const save = async () => {
+    try {
+      await backend.update('profiles', me.userId!, { pseudo: pseudo.trim(), position });
+      setEditing(false);
+      onChange();
+      careers.reload();
+    } catch (e) {
+      toast('Erreur', e instanceof Error && e.message.includes('Déjà') ? 'Ce pseudo est déjà pris.' : String(e));
+    }
+  };
+
+  return (
+    <Screen topInset refreshing={careers.refreshing} onRefresh={careers.refresh}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="h1">Mon profil</T>
+        <Button title={editing ? 'Fermer' : 'Modifier'} variant="ghost" onPress={() => setEditing(!editing)} style={{ height: 38 }} />
+      </Row>
+      <DemoBanner />
+      {me.identity && (
+        <T style={{ color: C.muted, marginTop: -S.sm }}>
+          {me.identity.first_name} {me.identity.last_name}
+        </T>
+      )}
+
+      {editing && (
+        <Card style={{ gap: S.md }}>
+          <Field label="Pseudo" value={pseudo} onChangeText={setPseudo} maxLength={20} />
+          <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
+          <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2} />
+          <Button
+            title="Se déconnecter"
+            variant="ghost"
+            icon="log-out-outline"
+            onPress={async () => {
+              await backend.signOut();
+              onChange();
+            }}
+          />
+          <Button
+            title="Supprimer mon compte"
+            variant="danger"
+            icon="trash-outline"
+            onPress={() =>
+              confirm('Supprimer ton compte ?', 'Ton profil et ton nom seront effacés. Les résultats des matchs restent.', async () => {
+                await backend.deleteAccount();
+                onChange();
+              })
+            }
+          />
+        </Card>
+      )}
+
+      {c ? <CareerView c={c} own /> : <Loading />}
+
+      <Button title="Voir le Hall of Fame" icon="star-outline" variant="ghost" onPress={() => router.push('/hall-of-fame')} />
+    </Screen>
+  );
+}

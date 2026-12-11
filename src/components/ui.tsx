@@ -185,9 +185,11 @@ export function Chips<V extends string>({
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <T variant="small" style={{ color: C.muted }}>
-        {label}
-      </T>
+      {!!label && (
+        <T variant="small" style={{ color: C.muted }}>
+          {label}
+        </T>
+      )}
       <TextInput placeholderTextColor={C.faint} {...props} style={[styles.input, props.multiline && { minHeight: 110, textAlignVertical: 'top' }, props.style]} />
     </View>
   );

@@ -16,3 +16,10 @@ export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL || 'https://www.twi
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 
 export const SLOGAN = 'Foot Sans Filtre';
+
+/** Critères du Hall of Fame FIFAC (il faut remplir les trois). */
+export const HALL_OF_FAME = {
+  titles: 5, // compétitions remportées (Coupe du Monde, Ligue des Champions, Copa Karim…)
+  awards: 5, // récompenses individuelles (Soulier d'or, MVP de la finale, meilleur gardien, meilleur défenseur)
+  weekly: 12, // sélections dans l'équipe de la semaine
+};

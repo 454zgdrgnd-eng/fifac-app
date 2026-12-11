@@ -7,12 +7,13 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 | Onglet | Contenu |
 |---|---|
 | **Accueil** | Prochain tournoi avec compte à rebours, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
-| **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes et récompenses |
+| **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes, récompenses et buteurs (le Soulier d'or se calcule tout seul) |
 | **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, vote du public (1 vote par téléphone) |
 | **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
-| **Stats** | Soulier d'or (calculé tout seul à partir des buts), MVP de la finale, meilleur gardien, meilleur défenseur, classement des buteurs |
 | **Journal** | Les unes FIFAC : communiqués, unes, satire |
-| **Plus** | Équipe de la semaine, inscriptions (nom, téléphone, poste), Twitch, **Espace président** |
+| **Profil** | Connexion par email + code. Carte joueur (pseudo, poste, note /99), matchs, buts, hommes du match, palmarès, **progression vers le Hall of Fame** (« il te manque… »). Le vrai nom n'est visible que par le joueur et la FIFAC. Bouton « Supprimer mon compte » (obligatoire pour Apple) |
+| **Hall of Fame** | Critères (5 compétitions remportées + 5 récompenses individuelles + 12 sélections dans l'équipe de la semaine), membres, et les joueurs les plus proches |
+| **Plus** | Équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
 
 **Espace président** (réservé aux comptes admin) :
 
@@ -23,10 +24,14 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **publier l'équipe de la semaine** de chaque five (avec aperçu), la modifier ou la supprimer ;
 - attribuer les récompenses ;
 - publier une une ;
-- consulter les inscriptions et appeler les inscrits.
+- consulter les inscriptions et appeler les inscrits ;
+- **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
+- **Joueurs** : liste des comptes avec les vrais noms, et saisie du **palmarès d'avant l'appli** (titres et récompenses déjà gagnés), pour que le Hall of Fame tienne compte de l'histoire de la FIFAC.
+
+Les critères du Hall of Fame se changent dans `src/config.ts` (`HALL_OF_FAME`).
 
 > Tant que Supabase n'est pas branché, l'appli tourne en **mode démo** (données fictives, bandeau « Mode démo »).
-> En mode démo, le mot de passe de l'espace président est `fifac`.
+> En mode démo, le code de connexion est `000000`. Avec `demo@fifac.fr`, tu ouvres un profil déjà rempli. En démo, tout compte connecté a accès à l'espace président.
 
 ---
 
@@ -46,8 +51,9 @@ Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans l
 
 1. Crée un compte sur [supabase.com](https://supabase.com), puis un projet (région : Europe/Paris).
 2. Va dans **SQL Editor**, crée une nouvelle requête, colle tout le contenu de `supabase/schema.sql` et clique sur **Run**.
-3. Va dans **Authentication > Users > Add user** et crée ton compte (email et mot de passe). Fais pareil pour Farhat, Nadir et Ahmad si tu veux qu'ils aient l'accès.
-4. Dans **SQL Editor**, donne-leur les droits président :
+3. Pour que l'email contienne un **code à 6 chiffres**, va dans **Authentication > Email Templates > Magic Link** et mets `{{ .Token }}` dans le message (ex. « Ton code FIFAC : {{ .Token }} »).
+   Avant le lancement, branche un vrai service d'envoi d'emails (**Authentication > SMTP**, par exemple Brevo ou Resend) : celui de Supabase n'envoie que quelques emails par heure.
+4. Crée ton compte depuis l'appli (onglet Profil). Fais pareil pour Farhat, Nadir et Ahmad. Puis, dans **SQL Editor**, donne-leur les droits président :
    ```sql
    insert into public.admins (user_id)
    select id from auth.users where email in ('ton@email.fr');
@@ -88,7 +94,8 @@ Pas besoin de Mac : la compilation se fait dans le cloud d'Expo (EAS).
    - teste d'abord avec **TestFlight** (toi et l'équipe) ;
    - remplis la fiche : description, captures d'écran iPhone, catégorie Sports ;
    - **URL de politique de confidentialité** (obligatoire) ;
-   - **Confidentialité de l'app** : déclare « Nom » et « Numéro de téléphone », collectés pour les inscriptions et non utilisés pour du suivi ;
+   - **Confidentialité de l'app** : déclare « Nom », « Adresse e-mail » et « Numéro de téléphone » (compte et inscriptions), non utilisés pour du suivi ;
+   - **Compte pour la validation** : Apple doit pouvoir se connecter. Comme la connexion se fait par code email, indique dans les notes que le profil est facultatif (tout le reste marche sans compte). Si Apple demande quand même un compte de test, il faudra ajouter une connexion par mot de passe pour ce compte précis ;
    - envoie l'appli en validation.
 
 Pour Android, c'est la même chose avec `--platform android` (compte Google Play, 25 $ une fois).
@@ -103,9 +110,9 @@ Pour Android, c'est la même chose avec `--platform android` (compte Google Play
 
 ```
 src/app/           écrans (1 fichier = 1 écran)
-  (tabs)/          Accueil, Tournois, Stats, Journal, Plus
+  (tabs)/          Accueil, Tournois, Journal, Profil, Plus
   admin/           Espace président
 src/components/    éléments d'interface
-src/lib/           données (Supabase ou démo), calculs (classements, buteurs, votes)
+src/lib/           données (Supabase ou démo), calculs (classements, buteurs, votes, carrières, Hall of Fame)
 supabase/          schéma de la base
 ```

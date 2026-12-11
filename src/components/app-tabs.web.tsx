@@ -18,11 +18,11 @@ export default function AppTabs() {
         <TabTrigger name="tournois" href="/tournois" asChild>
           <TabButton icon="trophy">Tournois</TabButton>
         </TabTrigger>
-        <TabTrigger name="stats" href="/stats" asChild>
-          <TabButton icon="stats-chart">Stats</TabButton>
-        </TabTrigger>
         <TabTrigger name="journal" href="/journal" asChild>
           <TabButton icon="newspaper">Journal</TabButton>
+        </TabTrigger>
+        <TabTrigger name="profil" href="/profil" asChild>
+          <TabButton icon="person-circle">Profil</TabButton>
         </TabTrigger>
         <TabTrigger name="plus" href="/plus" asChild>
           <TabButton icon="ellipsis-horizontal-circle">Plus</TabButton>

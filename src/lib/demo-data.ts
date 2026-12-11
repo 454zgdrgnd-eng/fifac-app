@@ -6,9 +6,12 @@ import type {
   Article,
   Award,
   Goal,
+  Identity,
+  Legacy,
   Match,
   Player,
   Position,
+  Profile,
   Registration,
   Team,
   Tournament,
@@ -26,6 +29,9 @@ export interface DemoDb {
   registrations: Registration[];
   motm_votes: { id: string; match_id: string; player_id: string; device_id: string }[];
   weekly_teams: WeeklyTeam[];
+  profiles: Profile[];
+  profile_identities: Identity[];
+  profile_legacy: Legacy[];
 }
 
 const FIRST = [
@@ -102,6 +108,23 @@ export function createDemoDb(): DemoDb {
       });
       k++;
     });
+  });
+
+  // Comptes joueurs fictifs liés à certains joueurs
+  const demoProfiles: [string, string, Position, string, string][] = [
+    // id, pseudo, poste, prénom, nom
+    ['prof-ali', 'AliGoal', 'Attaquant', 'Ali', 'Nassar'],
+    ['prof-karim', 'K.Benz', 'Attaquant', 'Karim', 'Amrani'],
+    ['prof-yassine', 'Le Mur', 'Gardien', 'Yassine', 'Haddad'],
+    ['prof-moussa', 'Moussa10', 'Défenseur', 'Moussa', 'Nour'],
+    ['prof-hadi', 'HadiStop', 'Gardien', 'Hadi', 'Kassem'],
+    ['prof-rayane', 'RayRay', 'Attaquant', 'Rayane', 'Bazzi'],
+  ];
+  const profiles: Profile[] = demoProfiles.map(([id, pseudo, position]) => ({ id, pseudo, position }));
+  const profile_identities: Identity[] = demoProfiles.map(([id, , , first_name, last_name]) => ({ id, first_name, last_name }));
+  const linkByName: Record<string, string> = { 'Ali N.': 'prof-ali', 'Karim A.': 'prof-karim', 'Yassine H.': 'prof-yassine', 'Moussa N.': 'prof-moussa' };
+  players.forEach((p) => {
+    if (linkByName[p.name]) p.profile_id = linkByName[p.name];
   });
 
   const T = (name: string) => teams.find((t) => t.name === name)!.id;
@@ -220,6 +243,13 @@ export function createDemoDb(): DemoDb {
     articles,
     registrations: [],
     motm_votes,
+    profiles,
+    profile_identities,
+    profile_legacy: [
+      { id: 'prof-ali', titles: 3, awards: 3 },
+      { id: 'prof-karim', titles: 2, awards: 1 },
+      { id: 'prof-yassine', titles: 1, awards: 2 },
+    ],
     weekly_teams: [
       {
         id: 'w-3',
@@ -227,10 +257,10 @@ export function createDemoDb(): DemoDb {
         title: 'Five du jeudi',
         location: 'Five Paris 18',
         players: [
-          { name: 'Hadi K.', note: '3 arrêts décisifs' },
+          { name: 'Hadi K.', note: '3 arrêts décisifs', profile_id: 'prof-hadi' },
           { name: 'Walid S.', note: 'Impassable' },
           { name: 'Jad M.', note: null },
-          { name: 'Rayane B.', note: 'Triplé' },
+          { name: 'Rayane B.', note: 'Triplé', profile_id: 'prof-rayane' },
           { name: 'Selim T.', note: '2 passes D' },
         ],
         star_index: 3,
@@ -244,7 +274,7 @@ export function createDemoDb(): DemoDb {
           { name: 'Ilyes D.', note: null },
           { name: 'Omar R.', note: 'Tacle de la soirée' },
           { name: 'Nabil A.', note: null },
-          { name: 'Ziad F.', note: 'Doublé' },
+          { name: 'Ali N.', note: 'Doublé', profile_id: 'prof-ali' },
           { name: 'Kais H.', note: 'Lucarne' },
         ],
         star_index: 4,
@@ -255,11 +285,11 @@ export function createDemoDb(): DemoDb {
         title: 'Five du jeudi',
         location: 'Five Paris 18',
         players: [
-          { name: 'Hadi K.', note: null },
+          { name: 'Hadi K.', note: null, profile_id: 'prof-hadi' },
           { name: 'Bassel Z.', note: null },
           { name: 'Hamza N.', note: 'Sauvetage sur la ligne' },
-          { name: 'Rayane B.', note: 'Doublé' },
-          { name: 'Fares M.', note: null },
+          { name: 'Ali N.', note: 'Doublé', profile_id: 'prof-ali' },
+          { name: 'Rayane B.', note: null, profile_id: 'prof-rayane' },
         ],
         star_index: 2,
       },

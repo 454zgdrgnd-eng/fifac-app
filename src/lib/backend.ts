@@ -15,7 +15,10 @@ export type TableName =
   | 'articles'
   | 'registrations'
   | 'motm_votes'
-  | 'weekly_teams';
+  | 'weekly_teams'
+  | 'profiles'
+  | 'profile_identities'
+  | 'profile_legacy';
 
 type Row = Record<string, unknown>;
 
@@ -34,9 +37,18 @@ export interface Backend {
   insert(table: TableName, row: Row): Promise<void>;
   update(table: TableName, id: string, patch: Row): Promise<void>;
   remove(table: TableName, id: string): Promise<void>;
-  signIn(email: string, password: string): Promise<void>;
+  /** Crée ou remplace la ligne ayant cet `id`. */
+  upsert(table: TableName, row: Row & { id: string }): Promise<void>;
+
+  /** Envoie un code de connexion par email. */
+  sendCode(email: string): Promise<void>;
+  /** Vérifie le code ; crée le compte s'il n'existe pas. */
+  verifyCode(email: string, code: string): Promise<void>;
+  userId(): Promise<string | null>;
   signOut(): Promise<void>;
   isAdmin(): Promise<boolean>;
+  /** Supprime définitivement le compte (exigé par Apple). */
+  deleteAccount(): Promise<void>;
 }
 
 export class FriendlyError extends Error {}
@@ -89,11 +101,28 @@ function supabaseBackend(): Backend {
       const { error } = await sb.from(table).delete().eq('id', id);
       fail(error);
     },
-    async signIn(email, password) {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw new FriendlyError('Email ou mot de passe incorrect.');
+    async upsert(table, row) {
+      const { error } = await sb.from(table).upsert(row);
+      fail(error);
+    },
+    async sendCode(email) {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw new FriendlyError("Impossible d'envoyer le code. Vérifie l'email.");
+    },
+    async verifyCode(email, code) {
+      const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
+      if (error) throw new FriendlyError('Code incorrect ou expiré.');
+    },
+    async userId() {
+      const { data } = await sb.auth.getSession();
+      return data.session?.user.id ?? null;
     },
     async signOut() {
+      await sb.auth.signOut();
+    },
+    async deleteAccount() {
+      const { error } = await sb.rpc('delete_my_account');
+      fail(error);
       await sb.auth.signOut();
     },
     async isAdmin() {
@@ -110,11 +139,13 @@ function supabaseBackend(): Backend {
 /* Démo (en mémoire)                                                  */
 /* ------------------------------------------------------------------ */
 
-export const DEMO_ADMIN_PASSWORD = 'fifac';
+export const DEMO_CODE = '000000';
+/** En démo, cet email ouvre un profil déjà rempli. */
+export const DEMO_EMAIL = 'demo@fifac.fr';
 
 function demoBackend(): Backend {
   const db: DemoDb = createDemoDb();
-  let admin = false;
+  let user: string | null = null;
   let n = 1000;
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const tbl = (t: TableName) => db[t] as unknown as Row[];
@@ -171,18 +202,40 @@ function demoBackend(): Backend {
       const i = rows.findIndex((x) => x.id === id);
       if (i >= 0) rows.splice(i, 1);
     },
-    async signIn(_email, password) {
+    async upsert(table, row) {
       await wait();
-      if (password !== DEMO_ADMIN_PASSWORD) {
-        throw new FriendlyError(`Mode démo : le mot de passe est « ${DEMO_ADMIN_PASSWORD} ».`);
-      }
-      admin = true;
+      const rows = tbl(table);
+      const i = rows.findIndex((x) => x.id === row.id);
+      if (i >= 0) rows[i] = { ...rows[i], ...row };
+      else rows.push({ ...row });
+    },
+    async sendCode() {
+      await wait();
+    },
+    async verifyCode(email, code) {
+      await wait();
+      if (code !== DEMO_CODE) throw new FriendlyError(`Mode démo : le code est ${DEMO_CODE}.`);
+      user = email.trim().toLowerCase() === DEMO_EMAIL ? 'prof-ali' : `user-${email.trim().toLowerCase()}`;
+    },
+    async userId() {
+      return user;
     },
     async signOut() {
-      admin = false;
+      user = null;
     },
     async isAdmin() {
-      return admin;
+      return !!user; // en démo, tout compte connecté a accès à l'espace président
+    },
+    async deleteAccount() {
+      if (!user) return;
+      const uid = user;
+      (['profiles', 'profile_identities', 'profile_legacy'] as TableName[]).forEach((t) => {
+        const rows = tbl(t);
+        const i = rows.findIndex((x) => x.id === uid);
+        if (i >= 0) rows.splice(i, 1);
+      });
+      db.players.forEach((p) => p.profile_id === uid && (p.profile_id = null));
+      user = null;
     },
   };
 }

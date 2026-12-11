@@ -442,3 +442,156 @@ begin
   return new;
 end $$;
 create trigger five_created after insert on public.fives for each row execute function public.trg_five();
+
+-- =====================================================================
+--  Notes des joueurs après chaque five (par les organisateurs)
+-- =====================================================================
+
+create table public.five_ratings (
+  id uuid primary key default gen_random_uuid(),
+  five_id uuid not null references public.fives(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  rating numeric(3,1) not null check (rating between 0 and 10),
+  unique (five_id, user_id)
+);
+alter table public.five_ratings enable row level security;
+create policy "lecture publique" on public.five_ratings for select using (true);
+create policy "admin note" on public.five_ratings for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  Jeu : Pronos FIFAC
+-- =====================================================================
+
+create table public.predictions (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  home int not null check (home between 0 and 30),
+  away int not null check (away between 0 and 30),
+  created_at timestamptz not null default now(),
+  unique (match_id, user_id)
+);
+alter table public.predictions enable row level security;
+
+create or replace function public.match_open(m uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.matches where id = m and status = 'a_venir' and (kickoff is null or kickoff > now()));
+$$;
+
+-- Ses propres pronos à tout moment ; ceux des autres une fois le match commencé
+create policy "voir les pronos" on public.predictions for select
+  using (user_id = auth.uid() or not public.match_open(match_id));
+create policy "pronostiquer" on public.predictions for insert
+  with check (user_id = auth.uid() and public.match_open(match_id));
+create policy "changer son prono" on public.predictions for update
+  using (user_id = auth.uid() and public.match_open(match_id));
+
+-- =====================================================================
+--  Jeu : FIFAC Manager
+-- =====================================================================
+
+create table public.manager_leagues (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 3 and 40),
+  code text not null unique,
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'mercato' check (status in ('mercato','en_cours','termine')),
+  budget int not null default 500,
+  max_managers int not null default 10 check (max_managers between 5 and 10),
+  started_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.manager_members (
+  id uuid primary key default gen_random_uuid(),
+  league_id uuid not null references public.manager_leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  team_name text not null check (char_length(team_name) between 2 and 24),
+  unique (league_id, user_id)
+);
+
+create table public.manager_bids (
+  id uuid primary key default gen_random_uuid(),
+  league_id uuid not null references public.manager_leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  player_id uuid not null references public.profiles(id) on delete cascade,
+  amount int not null check (amount > 0),
+  unique (league_id, user_id, player_id)
+);
+
+create table public.manager_squads (
+  id uuid primary key default gen_random_uuid(),
+  league_id uuid not null references public.manager_leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  player_id uuid not null references public.profiles(id) on delete cascade,
+  price int not null default 1,
+  unique (league_id, player_id) -- un joueur = une seule équipe par ligue
+);
+
+create table public.manager_lineups (
+  id uuid primary key default gen_random_uuid(),
+  league_id uuid not null references public.manager_leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  five_id uuid not null references public.fives(id) on delete cascade,
+  players uuid[] not null,
+  unique (league_id, user_id, five_id)
+);
+
+alter table public.manager_leagues enable row level security;
+alter table public.manager_members enable row level security;
+alter table public.manager_bids    enable row level security;
+alter table public.manager_squads  enable row level security;
+alter table public.manager_lineups enable row level security;
+
+create or replace function public.league_status(l uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select status from public.manager_leagues where id = l;
+$$;
+create or replace function public.is_league_creator(l uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.manager_leagues where id = l and created_by = auth.uid());
+$$;
+create or replace function public.is_league_member(l uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.manager_members where league_id = l and user_id = auth.uid());
+$$;
+create or replace function public.league_has_room(l uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (select count(*) from public.manager_members where league_id = l)
+       < (select max_managers from public.manager_leagues where id = l);
+$$;
+
+create policy "voir les ligues" on public.manager_leagues for select using (auth.uid() is not null);
+create policy "créer une ligue" on public.manager_leagues for insert with check (created_by = auth.uid());
+create policy "le créateur gère" on public.manager_leagues for update using (created_by = auth.uid());
+create policy "le créateur supprime" on public.manager_leagues for delete using (created_by = auth.uid() or public.is_admin());
+
+create policy "voir les managers" on public.manager_members for select using (auth.uid() is not null);
+create policy "rejoindre" on public.manager_members for insert with check (
+  user_id = auth.uid() and public.league_status(league_id) = 'mercato' and public.league_has_room(league_id)
+);
+create policy "quitter pendant le mercato" on public.manager_members for delete
+  using (user_id = auth.uid() and public.league_status(league_id) = 'mercato');
+
+-- Enchères secrètes : chacun voit les siennes ; tout est dévoilé une fois le mercato clos
+create policy "voir les offres" on public.manager_bids for select
+  using (user_id = auth.uid() or public.league_status(league_id) <> 'mercato');
+create policy "faire une offre" on public.manager_bids for insert
+  with check (user_id = auth.uid() and public.is_league_member(league_id) and public.league_status(league_id) = 'mercato');
+create policy "changer son offre" on public.manager_bids for update
+  using (user_id = auth.uid() and public.league_status(league_id) = 'mercato');
+create policy "retirer son offre" on public.manager_bids for delete
+  using (user_id = auth.uid() and public.league_status(league_id) = 'mercato');
+
+create policy "voir les effectifs" on public.manager_squads for select using (auth.uid() is not null);
+create policy "attribuer (créateur) ou recruter un joueur libre" on public.manager_squads for insert with check (
+  public.is_league_creator(league_id)
+  or (user_id = auth.uid() and public.is_league_member(league_id) and public.league_status(league_id) = 'en_cours' and price = 1)
+);
+create policy "libérer un joueur" on public.manager_squads for delete using (user_id = auth.uid());
+
+create policy "voir les compos" on public.manager_lineups for select using (auth.uid() is not null);
+create policy "faire sa compo" on public.manager_lineups for insert
+  with check (user_id = auth.uid() and public.is_league_member(league_id));
+create policy "changer sa compo" on public.manager_lineups for update
+  using (user_id = auth.uid() and not exists (select 1 from public.five_ratings r where r.five_id = manager_lineups.five_id));

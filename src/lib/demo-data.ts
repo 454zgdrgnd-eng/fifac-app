@@ -12,6 +12,13 @@ import type {
   Five,
   FivePayment,
   FiveSignup,
+  FiveRating,
+  ManagerBid,
+  ManagerLeague,
+  ManagerLineup,
+  ManagerMember,
+  ManagerSquad,
+  Prediction,
   TournamentReferee,
   Vote,
   Goal,
@@ -49,6 +56,13 @@ export interface DemoDb {
   fives: Five[];
   five_signups: FiveSignup[];
   five_payments: FivePayment[];
+  five_ratings: FiveRating[];
+  predictions: Prediction[];
+  manager_leagues: ManagerLeague[];
+  manager_members: ManagerMember[];
+  manager_bids: ManagerBid[];
+  manager_squads: ManagerSquad[];
+  manager_lineups: ManagerLineup[];
 }
 
 const FIRST = [
@@ -140,11 +154,40 @@ export function createDemoDb(): DemoDb {
   const profiles: Profile[] = demoProfiles.map(([id, pseudo, position]) => ({ id, pseudo, position }));
   const profile_identities: Identity[] = demoProfiles.map(([id, , , first_name, last_name]) => ({ id, first_name, last_name }));
   const linkByName: Record<string, string> = { 'Ali N.': 'prof-ali', 'Karim A.': 'prof-karim', 'Yassine H.': 'prof-yassine', 'Moussa N.': 'prof-moussa' };
-  players.forEach((p) => {
-    if (linkByName[p.name]) p.profile_id = linkByName[p.name];
+  players.forEach((p, i) => {
+    if (linkByName[p.name]) {
+      p.profile_id = linkByName[p.name];
+      return;
+    }
+    const id = `prof-p${i}`;
+    p.profile_id = id;
+    profiles.push({ id, pseudo: p.name, position: p.position });
+    profile_identities.push({ id, first_name: p.name.split(' ')[0], last_name: p.name.split(' ')[1] ?? '' });
   });
 
   const T = (name: string) => teams.find((t) => t.name === name)!.id;
+  const copaTeams: Team[] = [
+    ['Al-Quds', '#F76B15'],
+    ['Cèdres', '#30A46C'],
+    ['Atlas', '#E5484D'],
+    ['Beyrouth FC', '#3E63DD'],
+  ].map(([name, color], i) => ({ id: `ct-${i}`, tournament_id: 't-copa1', name, group_name: 'Poule A', color }));
+  const copaMatches: Match[] = [
+    ['ct-0', 'ct-1', '21:00'],
+    ['ct-2', 'ct-3', '21:20'],
+    ['ct-0', 'ct-2', '21:40'],
+  ].map(([h, a, time], i) => ({
+    id: `cm-${i}`,
+    tournament_id: 't-copa1',
+    home_team_id: h,
+    away_team_id: a,
+    stage: 'Poule A',
+    kickoff: `2027-02-20T${time}:00+01:00`,
+    home_score: 0,
+    away_score: 0,
+    status: 'a_venir',
+    motm_player_id: null,
+  }));
   const md: [string, string, number, number, string, string][] = [
     ['Liban', 'Brésil', 3, 1, 'Poule A', '21:00'],
     ['France', 'Algérie', 2, 0, 'Poule B', '21:20'],
@@ -267,11 +310,89 @@ export function createDemoDb(): DemoDb {
     },
   ];
 
+  /* ---------- Fives passés + notes ---------- */
+  const pool = profiles.filter((p) => p.position !== 'Gardien');
+  const keepers = profiles.filter((p) => p.position === 'Gardien');
+  const pastFives = [
+    { id: 'f-a', date: '2026-12-03T21:00:00+01:00' },
+    { id: 'f-b', date: '2026-12-10T21:00:00+01:00' },
+  ];
+  const five_ratings: FiveRating[] = [];
+  const pastSignups: { id: string; five_id: string; user_id: string; created_at: string }[] = [];
+  pastFives.forEach((f, fi) => {
+    const present = [...keepers, ...pool.filter((_, i) => (i + fi) % 5 !== 0)];
+    present.forEach((p, i) => {
+      pastSignups.push({ id: `ps-${fi}-${i}`, five_id: f.id, user_id: p.id, created_at: f.date });
+      five_ratings.push({ id: `fr-${fi}-${i}`, five_id: f.id, user_id: p.id, rating: Math.round((4 + rnd() * 5) * 2) / 2 });
+    });
+  });
+
+  /* ---------- FIFAC Manager : une ligue en cours, une au mercato ---------- */
+  const managers: [string, string][] = [
+    ['prof-ali', 'AliGoal FC'],
+    ['prof-karim', 'Real Benz'],
+    ['prof-yassine', 'Le Mur United'],
+    ['prof-moussa', 'Moussa Galacticos'],
+    ['prof-hadi', 'Hadi Stop City'],
+    ['prof-rayane', 'RayRay Academy'],
+  ];
+  const manager_leagues: ManagerLeague[] = [
+    { id: 'lg-1', name: 'Ligue des Légendes', code: 'LEG7K2', created_by: 'prof-ali', status: 'en_cours', budget: 500, max_managers: 10, started_at: '2026-12-01T12:00:00+01:00' },
+    { id: 'lg-2', name: 'Ligue du Quartier', code: 'QRT4P9', created_by: 'prof-karim', status: 'mercato', budget: 500, max_managers: 8, started_at: null },
+  ];
+  const manager_members: ManagerMember[] = [
+    ...managers.map(([u, team], i) => ({ id: `mm-${i}`, league_id: 'lg-1', user_id: u, team_name: team })),
+    { id: 'mm-q0', league_id: 'lg-2', user_id: 'prof-karim', team_name: 'Karim XI' },
+    { id: 'mm-q1', league_id: 'lg-2', user_id: 'prof-ali', team_name: 'Les Aigles' },
+    { id: 'mm-q2', league_id: 'lg-2', user_id: 'prof-hadi', team_name: 'Hadi FC' },
+  ];
+  const manager_squads: ManagerSquad[] = [];
+  const manager_lineups: ManagerLineup[] = [];
+  const outfield = pool.slice();
+  managers.forEach(([u], mi) => {
+    const gk = keepers[mi % keepers.length];
+    const field = outfield.filter((_, i) => i % managers.length === mi).slice(0, 6);
+    [gk, ...field].forEach((p, j) =>
+      manager_squads.push({ id: `sq-${mi}-${j}`, league_id: 'lg-1', user_id: u, player_id: p.id, price: j === 0 ? 20 + mi * 3 : 15 + ((mi * 7 + j * 11) % 60) }),
+    );
+    pastFives.forEach((f) => {
+      const rated = (id: string) => five_ratings.some((r) => r.five_id === f.id && r.user_id === id);
+      const pick = [...field.filter((p) => rated(p.id)), ...field.filter((p) => !rated(p.id))].slice(0, 4);
+      manager_lineups.push({ id: `lu-${mi}-${f.id}`, league_id: 'lg-1', user_id: u, five_id: f.id, players: [gk.id, ...pick.map((p) => p.id)] });
+    });
+  });
+  const manager_bids: ManagerBid[] = [
+    { id: 'b-1', league_id: 'lg-2', user_id: 'prof-ali', player_id: pool[0].id, amount: 60 },
+    { id: 'b-2', league_id: 'lg-2', user_id: 'prof-ali', player_id: keepers[1].id, amount: 35 },
+  ];
+
+  /* ---------- Pronostics sur la Coupe du Monde ---------- */
+  const predictions: Prediction[] = [];
+  managers.forEach(([u], mi) =>
+    matches.forEach((m, j) => {
+      const exact = (mi + j) % 4 === 0;
+      predictions.push({
+        id: `pr-${mi}-${j}`,
+        match_id: m.id,
+        user_id: u,
+        home: exact ? m.home_score : (m.home_score + mi + j) % 4,
+        away: exact ? m.away_score : (m.away_score + mi) % 3,
+      });
+    }),
+  );
+
   return {
+    five_ratings,
+    predictions,
+    manager_leagues,
+    manager_members,
+    manager_bids,
+    manager_squads,
+    manager_lineups,
     tournaments: [copa, euro, cdm],
-    teams,
+    teams: [...teams, ...copaTeams],
     players,
-    matches,
+    matches: [...matches, ...copaMatches],
     goals,
     awards,
     articles,
@@ -300,6 +421,7 @@ export function createDemoDb(): DemoDb {
     ],
     admins: [{ id: 'prof-ali' }],
     fives: [
+      ...pastFives.map((f) => ({ ...f, location: 'Five Paris 18', capacity: 40, price: '8 €', notes: null, status: 'ferme' as const })),
       {
         id: 'f-1',
         date: '2026-12-17T21:00:00+01:00',
@@ -310,12 +432,15 @@ export function createDemoDb(): DemoDb {
         status: 'ouvert',
       },
     ],
-    five_signups: ['prof-karim', 'prof-hadi', 'prof-rayane', 'prof-moussa', 'prof-yassine'].map((u, i) => ({
-      id: `s-${i}`,
-      five_id: 'f-1',
-      user_id: u,
-      created_at: `2026-12-11T1${i}:00:00+01:00`,
-    })),
+    five_signups: [
+      ...pastSignups,
+      ...['prof-karim', 'prof-hadi', 'prof-rayane', 'prof-moussa', 'prof-yassine'].map((u, i) => ({
+        id: `s-${i}`,
+        five_id: 'f-1',
+        user_id: u,
+        created_at: `2026-12-11T1${i}:00:00+01:00`,
+      })),
+    ],
     five_payments: [
       { id: 's-0', paid: true },
       { id: 's-1', paid: true },

@@ -1,5 +1,5 @@
 import { backend, FriendlyError } from './backend';
-import type { Five, FivePayment, FiveSignup, Profile } from './types';
+import type { Five, FivePayment, FiveRating, FiveSignup, Profile } from './types';
 
 export interface SignupView extends FiveSignup {
   pseudo: string;
@@ -64,4 +64,23 @@ export function fmtFiveDate(iso: string) {
     hour: '2-digit',
     minute: '2-digit',
   })}`;
+}
+
+/* ---------- Notes des joueurs (par les organisateurs) ---------- */
+
+export async function getRatings(fiveId: string) {
+  return backend.list<FiveRating>('five_ratings', { eq: { five_id: fiveId } });
+}
+
+/** Enregistre les notes (une par joueur) d'un five. */
+export async function saveRatings(fiveId: string, ratings: Record<string, number>) {
+  const existing = await getRatings(fiveId);
+  await Promise.all(
+    Object.entries(ratings).map(([userId, rating]) => {
+      const row = existing.find((r) => r.user_id === userId);
+      return row
+        ? backend.update('five_ratings', row.id, { rating })
+        : backend.insert('five_ratings', { five_id: fiveId, user_id: userId, rating });
+    }),
+  );
 }

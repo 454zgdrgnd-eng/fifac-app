@@ -1,19 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams , router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
-import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T , Button } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getFive, leaveFive, setPaid, type SignupView } from '@/lib/fives';
+import { getFive, getRatings, leaveFive, setPaid, type SignupView } from '@/lib/fives';
 
 export default function FiveScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, loading, reload, refresh, refreshing } = useLoad(() => getFive(id), [id], 30_000);
   const me = useLoad(getMe);
+  const ratings = useLoad(() => getRatings(id), [id]);
   if (loading && !b) return <Loading />;
   if (!b) return <Empty title="Five introuvable" />;
   const admin = !!me.data?.isAdmin;
@@ -27,12 +28,18 @@ export default function FiveScreen() {
     }
   };
 
+  const noteOf = (u: string) => ratings.data?.find((r) => r.user_id === u)?.rating ?? null;
   const line = (s: SignupView, i: number) => (
     <Row key={s.id} style={{ justifyContent: 'space-between', minHeight: 32 }}>
       <Row style={{ flex: 1 }}>
         <Text style={{ color: C.faint, width: 22, fontWeight: '700' }}>{i + 1}</Text>
         <T style={{ fontWeight: s.user_id === me.data?.userId ? '800' : '500' }}>{s.pseudo}</T>
       </Row>
+      {noteOf(s.user_id) != null && (
+        <Text style={{ color: noteOf(s.user_id)! >= 7 ? C.green : C.gold, fontWeight: '900', marginRight: admin ? S.lg : 0 }}>
+          {noteOf(s.user_id)!.toFixed(1)}
+        </Text>
+      )}
       {admin && (
         <Row style={{ gap: S.lg }}>
           <Pressable hitSlop={8} onPress={() => run(() => setPaid(s.id, !s.paid))}>
@@ -52,14 +59,25 @@ export default function FiveScreen() {
   );
 
   const paidCount = b.confirmed.filter((s) => s.paid).length;
+  const rated = (ratings.data?.length ?? 0) > 0;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       <FiveCard b={b} onChange={reload} />
       {!!b.five.notes && <T style={{ color: C.muted }}>{b.five.notes}</T>}
+      {admin && (
+        <Button
+          title={rated ? 'Modifier les notes' : 'Noter les joueurs'}
+          icon="star-half-outline"
+          variant={rated ? 'ghost' : 'gold'}
+          onPress={() => router.push(`/admin/notes/${b.five.id}`)}
+        />
+      )}
 
-      <SectionTitle>{admin ? `Joueurs · ${paidCount}/${b.confirmed.length} payés` : 'Joueurs inscrits'}</SectionTitle>
+      <SectionTitle>
+        {admin ? `Joueurs · ${paidCount}/${b.confirmed.length} payés` : rated ? 'Joueurs et notes' : 'Joueurs inscrits'}
+      </SectionTitle>
       <Card>{b.confirmed.length ? b.confirmed.map(line) : <T style={{ color: C.muted }}>Personne pour l&apos;instant.</T>}</Card>
 
       {b.waitlist.length > 0 && (

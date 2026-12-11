@@ -40,3 +40,16 @@ export const BALLON_DOR_POINTS = {
   weekly: 3, // sélection dans l'équipe de la semaine
   weeklyStar: 4, // homme du five (en plus)
 };
+
+/** FIFAC Manager */
+export const MANAGER = {
+  budget: 500, // pièces par manager pour le mercato
+  minManagers: 5,
+  maxManagers: 10,
+  squadMin: 5,
+  squadMax: 8,
+  freeSigningPrice: 1, // prix d'un joueur libre après le mercato
+};
+
+/** Pronostics : points */
+export const PRONO_POINTS = { exact: 3, outcome: 1 };

@@ -207,3 +207,65 @@ export interface FivePayment {
   id: string; // = id de l'inscription
   paid: boolean;
 }
+
+/** Note /10 donnée par les organisateurs après un five. */
+export interface FiveRating {
+  id: string;
+  five_id: string;
+  user_id: string;
+  rating: number;
+}
+
+/** Pronostic d'un joueur sur un match. */
+export interface Prediction {
+  id: string;
+  match_id: string;
+  user_id: string;
+  home: number;
+  away: number;
+}
+
+export type LeagueStatus = 'mercato' | 'en_cours' | 'termine';
+
+export interface ManagerLeague {
+  id: string;
+  name: string;
+  code: string; // code d'invitation
+  created_by: string;
+  status: LeagueStatus;
+  budget: number;
+  max_managers: number;
+  started_at: string | null;
+}
+
+export interface ManagerMember {
+  id: string;
+  league_id: string;
+  user_id: string;
+  team_name: string;
+}
+
+export interface ManagerBid {
+  id: string;
+  league_id: string;
+  user_id: string;
+  player_id: string; // profil du joueur
+  amount: number;
+}
+
+export interface ManagerSquad {
+  id: string;
+  league_id: string;
+  user_id: string;
+  player_id: string;
+  price: number;
+}
+
+/** Compo d'un manager pour un five : [gardien, déf, déf, att, att]. */
+export interface ManagerLineup {
+  id: string;
+  league_id: string;
+  user_id: string;
+  five_id: string;
+  players: string[];
+}

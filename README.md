@@ -16,7 +16,10 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 | **Espace arbitre** | Visible dans le profil des arbitres désignés : les feuilles de match de **leur** compétition uniquement (statut, score, buts, homme du match) |
 | **Profil** | Connexion par email + code. Carte joueur (pseudo, poste, note /99), matchs, buts, hommes du match, palmarès, **progression vers le Hall of Fame** (« il te manque… »). Le vrai nom n'est visible que par le joueur et la FIFAC. Bouton « Supprimer mon compte » (obligatoire pour Apple) |
 | **Hall of Fame** | Critères (5 compétitions remportées + 5 récompenses individuelles + 12 sélections dans l'équipe de la semaine), membres, et les joueurs les plus proches |
-| **Plus** | **Notifications**, équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
+| **Jeux** | On choisit son jeu : **FIFAC Manager** et **Pronos FIFAC** (d'autres jeux viendront) |
+| **FIFAC Manager** | Ligues de 5 à 10 managers (code d'invitation), **mercato aux enchères secrètes** (500 pièces, 5 à 8 joueurs de la commu), compo de 5 (GB, 2 DEF, 2 ATT) à chaque five, **duels** calculés sur les notes des organisateurs (20 pts de notes = 0 but, puis 1 but tous les 4 pts), classement, recrues libres à 1 pièce |
+| **Pronos FIFAC** | Pronostic du score de chaque match FIFAC jusqu'au coup d'envoi ; score exact +3, bon résultat +1 ; classement |
+| **Plus** | **Mon profil** (en haut), **Notifications**, équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
 
 **Espace président** (réservé aux comptes admin) :
 
@@ -31,6 +34,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
 - **Arbitres** : dans chaque tournoi (Réglages), choisis les arbitres de la compétition. Retire-les à la compétition suivante pour leur enlever l'accès ;
 - **Admins** : dans Joueurs, donne ou retire les droits admin ;
+- **Notes du five** : sur la page d'un five, « Noter les joueurs » (sur 10, par demi-point ; « absent » = 0). Ces notes font les scores de FIFAC Manager ;
 - **Fives** : crée un five (date, lieu, nombre de places, prix), ouvre ou ferme les inscriptions ; sur la page du five, coche **Payé / À payer** pour chaque joueur (visible seulement par les admins) ;
 - **Publier** : une une, un communiqué, ou une **vidéo Foot Sans Filtre** (envoyée depuis le téléphone, 50 Mo max, ou lien d'un clip Twitch/YouTube) ;
 - **Annoncer le live 🔴** : envoie une notification à tout le monde ;
@@ -125,7 +129,8 @@ Pour Android, c'est la même chose avec `--platform android` (compte Google Play
 
 ```
 src/app/           écrans (1 fichier = 1 écran)
-  (tabs)/          Accueil, Tournois, Journal, Profil, Plus
+  (tabs)/          Accueil, Tournois, Jeux, Journal, Plus
+  jeux/            FIFAC Manager, Pronos
   admin/           Espace président
 src/components/    éléments d'interface
 src/lib/           données (Supabase ou démo), calculs (classements, buteurs, votes, carrières, Hall of Fame)

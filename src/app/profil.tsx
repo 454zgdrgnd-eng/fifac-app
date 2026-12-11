@@ -47,7 +47,7 @@ function Login({ onDone }: { onDone: () => void }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen topInset>
+      <Screen>
         <T variant="h1">Mon profil</T>
         <View style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.lg }}>
           <Ionicons name="person-circle-outline" size={64} color={C.gold} />
@@ -145,7 +145,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen topInset>
+      <Screen>
         <T variant="h1">Bienvenue !</T>
         <T style={{ color: C.muted }}>Crée ton profil joueur.</T>
         <Row>
@@ -194,7 +194,7 @@ function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
   };
 
   return (
-    <Screen topInset refreshing={careers.refreshing} onRefresh={careers.refresh}>
+    <Screen refreshing={careers.refreshing} onRefresh={careers.refresh}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h1">Mon profil</T>
         <Button title={editing ? 'Fermer' : 'Modifier'} variant="ghost" onPress={() => setEditing(!editing)} style={{ height: 38 }} />

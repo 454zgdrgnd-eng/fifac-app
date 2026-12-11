@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Card, DemoBanner, Logo, Row, Screen, T, type IconName } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
@@ -45,6 +45,20 @@ export default function Plus() {
     <Screen topInset>
       <T variant="h1">Plus</T>
       <DemoBanner />
+      <Card gold onPress={() => router.push('/profil')} style={{ padding: S.lg }}>
+        <Row>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(me.data?.profile?.pseudo ?? '?').slice(0, 2).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T variant="h3">{me.data?.profile?.pseudo ?? (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}</T>
+            <T variant="small" style={{ color: C.muted }}>
+              {me.data?.profile ? 'Mon profil, mes stats, Hall of Fame' : 'Stats, Hall of Fame, jeux, commentaires'}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={C.gold} />
+        </Row>
+      </Card>
       <Item
         icon={push.data === 'ok' ? 'notifications' : 'notifications-outline'}
         title="Notifications"
@@ -73,3 +87,8 @@ export default function Plus() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: C.bg, fontWeight: '900', fontSize: 16 },
+});

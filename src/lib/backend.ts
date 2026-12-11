@@ -26,7 +26,14 @@ export type TableName =
   | 'admins'
   | 'fives'
   | 'five_signups'
-  | 'five_payments';
+  | 'five_payments'
+  | 'five_ratings'
+  | 'predictions'
+  | 'manager_leagues'
+  | 'manager_members'
+  | 'manager_bids'
+  | 'manager_squads'
+  | 'manager_lineups';
 
 type Row = Record<string, unknown>;
 

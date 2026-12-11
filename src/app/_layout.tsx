@@ -1,6 +1,7 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { NotificationRouter } from '@/components/notification-router';
 import { C } from '@/constants/theme';
 
 const theme = {
@@ -12,6 +13,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="light" />
+      <NotificationRouter />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: C.bg },
@@ -31,11 +33,14 @@ export default function RootLayout() {
         <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
         <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
         <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
+        <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
+        <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />
+        <Stack.Screen name="admin/fives" options={{ title: 'Fives' }} />
         <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
         <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
         <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
         <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
-        <Stack.Screen name="admin/article" options={{ title: 'Publier une une', presentation: 'modal' }} />
+        <Stack.Screen name="admin/article" options={{ title: 'Publier', presentation: 'modal' }} />
         <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
       </Stack>
     </ThemeProvider>

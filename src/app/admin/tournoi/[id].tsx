@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { MatchCard } from '@/components/cards';
 import { PlayerNameInput, ProfilePicker } from '@/components/profile-picker';
+import { RefereesCard } from '@/components/referees-card';
 import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
@@ -88,6 +89,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
           onPress={() => run(() => backend.update('tournaments', t.id, { registrations_open: !t.registrations_open }))}
         />
       </Card>
+      <RefereesCard tournamentId={t.id} />
       <Card style={{ gap: S.md }}>
         <Field label="Nom" value={name} onChangeText={setName} />
         <Field label="Édition" value={edition} onChangeText={setEdition} />

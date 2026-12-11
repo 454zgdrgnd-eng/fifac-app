@@ -6,14 +6,16 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 
 | Onglet | Contenu |
 |---|---|
-| **Accueil** | Prochain tournoi avec compte à rebours, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
+| **Accueil** | Prochain tournoi avec compte à rebours, **prochain five (places, Je viens)**, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
 | **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes, récompenses et buteurs (le Soulier d'or se calcule tout seul) |
 | **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, vote du public (1 vote par téléphone) |
 | **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
-| **Journal** | Les unes FIFAC (communiqués, unes, satire) avec **likes et commentaires** (réservés aux joueurs connectés) |
+| **Journal** | Deux rubriques : **Le Journal** (communiqués, unes, satire) et **Foot Sans Filtre** (vidéos et clips des meilleurs moments des lives). Likes et commentaires partout (joueurs connectés) |
+| **Five** | Date, lieu, prix, places (au choix de l'admin), bouton « Je viens », **liste d'attente automatique** (si quelqu'un se désiste, le premier en attente prend sa place) |
+| **Espace arbitre** | Visible dans le profil des arbitres désignés : les feuilles de match de **leur** compétition uniquement (statut, score, buts, homme du match) |
 | **Profil** | Connexion par email + code. Carte joueur (pseudo, poste, note /99), matchs, buts, hommes du match, palmarès, **progression vers le Hall of Fame** (« il te manque… »). Le vrai nom n'est visible que par le joueur et la FIFAC. Bouton « Supprimer mon compte » (obligatoire pour Apple) |
 | **Hall of Fame** | Critères (5 compétitions remportées + 5 récompenses individuelles + 12 sélections dans l'équipe de la semaine), membres, et les joueurs les plus proches |
-| **Plus** | Équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
+| **Plus** | **Notifications**, équipe de la semaine, Hall of Fame, inscriptions, Twitch, **Espace président** (visible seulement pour les admins) |
 
 **Espace président** (réservé aux comptes admin) :
 
@@ -26,10 +28,19 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - publier une une ;
 - consulter les inscriptions et appeler les inscrits ;
 - **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
+- **Arbitres** : dans chaque tournoi (Réglages), choisis les arbitres de la compétition. Retire-les à la compétition suivante pour leur enlever l'accès ;
+- **Admins** : dans Joueurs, donne ou retire les droits admin ;
+- **Fives** : crée un five (date, lieu, nombre de places, prix), ouvre ou ferme les inscriptions ; sur la page du five, coche **Payé / À payer** pour chaque joueur (visible seulement par les admins) ;
+- **Publier** : une une, un communiqué, ou une **vidéo Foot Sans Filtre** (envoyée depuis le téléphone, 50 Mo max, ou lien d'un clip Twitch/YouTube) ;
+- **Annoncer le live 🔴** : envoie une notification à tout le monde ;
 - **Signalements** : les commentaires signalés par les joueurs, à supprimer ou à garder ;
 - **Joueurs** : liste des comptes avec les vrais noms, et saisie du **palmarès d'avant l'appli** (titres et récompenses déjà gagnés), pour que le Hall of Fame tienne compte de l'histoire de la FIFAC.
 
 Les critères du Hall of Fame se changent dans `src/config.ts` (`HALL_OF_FAME`).
+
+**Notifications** : elles partent toutes seules quand un match passe « En direct », quand l'équipe de la semaine est publiée, quand des inscriptions s'ouvrent et quand un five est créé. Le bouton « Annoncer le live » sert pour Twitch. Elles marchent sur l'appli installée (pas dans Expo Go ni sur le web) : il faut lancer `npx eas-cli@latest init` une fois pour relier le projet à Expo.
+
+**Vidéos** : elles sont stockées dans Supabase (offre gratuite : 1 Go au total et 50 Mo par vidéo, soit une trentaine de clips). Au-delà, passe à l'offre Pro de Supabase ou mets plutôt les liens des clips Twitch.
 
 **Commentaires et règles d'Apple** : dès que les utilisateurs peuvent publier, Apple exige un filtre, un signalement, le blocage des utilisateurs abusifs et une modération. Tout est en place : liste de mots interdits (`BANNED_WORDS` dans `src/config.ts`), bouton « … » sur chaque commentaire (Signaler / Masquer les commentaires de ce joueur / Supprimer), et la page Signalements pour les admins. Dans App Store Connect, indique aussi une adresse de contact.
 
@@ -58,7 +69,7 @@ Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans l
    Avant le lancement, branche un vrai service d'envoi d'emails (**Authentication > SMTP**, par exemple Brevo ou Resend) : celui de Supabase n'envoie que quelques emails par heure.
 4. Crée ton compte depuis l'appli (onglet Profil). Fais pareil pour Farhat, Nadir et Ahmad. Puis, dans **SQL Editor**, donne-leur les droits président :
    ```sql
-   insert into public.admins (user_id)
+   insert into public.admins (id)
    select id from auth.users where email in ('ton@email.fr');
    ```
 5. Va dans **Project Settings > API** et copie l'URL et la clé `anon public`.

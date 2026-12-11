@@ -12,6 +12,7 @@ import type {
   Registration,
   Team,
   Tournament,
+  TournamentReferee,
   Vote,
   WeeklyTeam,
 } from './types';
@@ -110,17 +111,20 @@ export interface Me {
   profile: Profile | null;
   identity: Identity | null;
   isAdmin: boolean;
+  /** Compétitions où ce compte est arbitre. */
+  refTournaments: string[];
 }
 
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
-  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false };
-  const [profile, identity, isAdmin] = await Promise.all([
+  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false, refTournaments: [] };
+  const [profile, identity, isAdmin, refs] = await Promise.all([
     backend.get<Profile>('profiles', userId),
     backend.get<Identity>('profile_identities', userId),
     backend.isAdmin(),
+    backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
   ]);
-  return { userId, profile, identity, isAdmin };
+  return { userId, profile, identity, isAdmin, refTournaments: refs.map((r) => r.tournament_id) };
 }
 
 /* ---------- Vote homme du match (1 vote par téléphone) ---------- */

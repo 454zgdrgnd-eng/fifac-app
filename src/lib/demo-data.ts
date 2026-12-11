@@ -3,11 +3,16 @@
  * Les noms des joueurs sont inventés.
  */
 import type {
+  AdminRow,
   Article,
   ArticleComment,
   ArticleLike,
   Award,
   CommentReport,
+  Five,
+  FivePayment,
+  FiveSignup,
+  TournamentReferee,
   Goal,
   Identity,
   Legacy,
@@ -38,6 +43,11 @@ export interface DemoDb {
   article_likes: ArticleLike[];
   article_comments: ArticleComment[];
   comment_reports: CommentReport[];
+  tournament_referees: TournamentReferee[];
+  admins: AdminRow[];
+  fives: Five[];
+  five_signups: FiveSignup[];
+  five_payments: FivePayment[];
 }
 
 const FIRST = [
@@ -211,6 +221,24 @@ export function createDemoDb(): DemoDb {
 
   const articles: Article[] = [
     {
+      id: 'fsf-2',
+      title: 'Le draft le plus chaud de la saison 🔥',
+      subtitle: null,
+      body: 'Les meilleurs moments du dernier live : le draft 8v8 qui a fait débat jusqu’à minuit.',
+      category: 'fsf',
+      published_at: '2026-12-10T23:30:00+01:00',
+      link_url: 'https://www.twitch.tv/lafifac',
+    },
+    {
+      id: 'fsf-1',
+      title: 'Révélation des équipes de la Coupe du Monde',
+      subtitle: null,
+      body: 'Le moment où les 6 équipes ont été révélées en direct.',
+      category: 'fsf',
+      published_at: '2026-12-04T22:00:00+01:00',
+      link_url: 'https://www.twitch.tv/lafifac',
+    },
+    {
       id: 'art-3',
       title: 'Le président reste !',
       subtitle: 'Coup de théâtre à la FIFAC : après avoir déclaré le poste vacant, le président rempile.',
@@ -253,13 +281,46 @@ export function createDemoDb(): DemoDb {
     profile_identities,
     article_likes: ['prof-karim', 'prof-yassine', 'prof-moussa', 'prof-hadi', 'prof-rayane']
       .map((u, i) => ({ id: `l-${i}`, article_id: 'art-3', user_id: u }))
-      .concat([{ id: 'l-9', article_id: 'art-2', user_id: 'prof-karim' }]),
+      .concat([
+        { id: 'l-9', article_id: 'art-2', user_id: 'prof-karim' },
+        { id: 'l-10', article_id: 'fsf-2', user_id: 'prof-hadi' },
+        { id: 'l-11', article_id: 'fsf-2', user_id: 'prof-rayane' },
+        { id: 'l-12', article_id: 'fsf-2', user_id: 'prof-moussa' },
+      ]),
     article_comments: [
       { id: 'c-1', article_id: 'art-3', user_id: 'prof-karim', body: 'Le boss ne lâche rien 🔥', created_at: '2026-12-11T15:12:00+01:00' },
       { id: 'c-2', article_id: 'art-3', user_id: 'prof-yassine', body: 'On savait qu’il allait rester 😂', created_at: '2026-12-11T15:20:00+01:00' },
+      { id: 'c-4', article_id: 'fsf-2', user_id: 'prof-rayane', body: 'Le choix du 3e tour 😭😭', created_at: '2026-12-10T23:45:00+01:00' },
       { id: 'c-3', article_id: 'art-2', user_id: 'prof-hadi', body: 'Inscrit direct pour la Copa Karim !', created_at: '2026-12-07T19:02:00+01:00' },
     ],
     comment_reports: [],
+    tournament_referees: [
+      { id: 'r-1', tournament_id: 't-copa1', profile_id: 'prof-yassine' },
+      { id: 'r-2', tournament_id: 't-cdm6', profile_id: 'prof-ali' },
+    ],
+    admins: [{ id: 'prof-ali' }],
+    fives: [
+      {
+        id: 'f-1',
+        date: '2026-12-17T21:00:00+01:00',
+        location: 'Five Paris 18',
+        capacity: 12,
+        price: '8 €',
+        notes: 'Chasubles fournies. Arrivez 10 min avant.',
+        status: 'ouvert',
+      },
+    ],
+    five_signups: ['prof-karim', 'prof-hadi', 'prof-rayane', 'prof-moussa', 'prof-yassine'].map((u, i) => ({
+      id: `s-${i}`,
+      five_id: 'f-1',
+      user_id: u,
+      created_at: `2026-12-11T1${i}:00:00+01:00`,
+    })),
+    five_payments: [
+      { id: 's-0', paid: true },
+      { id: 's-1', paid: true },
+      { id: 's-3', paid: true },
+    ],
     profile_legacy: [
       { id: 'prof-ali', titles: 3, awards: 3 },
       { id: 'prof-karim', titles: 2, awards: 1 },

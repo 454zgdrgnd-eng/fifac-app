@@ -4,15 +4,18 @@ import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
+import { FiveCard } from '@/components/five-card';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { Button, Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysUntil, fmtDate, getHome } from '@/lib/api';
+import { getNextFive } from '@/lib/fives';
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
+  const five = useLoad(getNextFive, [], 30_000);
 
   if (loading && !data) return <Loading />;
 
@@ -60,6 +63,8 @@ export default function Home() {
           ))}
         </>
       )}
+
+      {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}
 
       {data?.weekly && (
         <>

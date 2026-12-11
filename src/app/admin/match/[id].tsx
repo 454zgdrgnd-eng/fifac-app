@@ -3,24 +3,29 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
+import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
-import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
+import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getMatchBundle, isFinal, tallyVotes } from '@/lib/api';
+import { getMatchBundle, getMe, isFinal, tallyVotes } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import type { MatchStatus } from '@/lib/types';
 
 export default function AdminMatch() {
-  const ok = useAdminGuard();
+  const me = useLoad(getMe);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, reload } = useLoad(() => getMatchBundle(id), [id], 10_000);
   const [scorerTeam, setScorerTeam] = useState<string | null>(null);
   const [scorer, setScorer] = useState<string | null>(null);
   const [minute, setMinute] = useState('');
 
-  if (!ok || !b) return <Loading />;
+  if (!me.data || !b) return <Loading />;
   const { match: m, home, away, players, goals, votes } = b;
+  const isAdmin = me.data.isAdmin;
+  // Accès : admins, ou arbitre désigné pour cette compétition
+  if (!isAdmin && !me.data.refTournaments.includes(m.tournament_id)) {
+    return <Empty icon="lock-closed-outline" title="Accès réservé" text="Seuls les arbitres de cette compétition et la FIFAC peuvent tenir la feuille de match." />;
+  }
 
   const run = async (fn: () => Promise<void>) => {
     try {
@@ -184,12 +189,14 @@ export default function AdminMatch() {
         })}
       </Card>
 
+      {isAdmin && (
       <Button
         title="Supprimer le match"
         variant="danger"
         icon="trash-outline"
         onPress={() => confirm('Supprimer ce match ?', 'Buts et votes seront supprimés.', () => run(() => backend.remove('matches', m.id)))}
       />
+      )}
     </Screen>
   );
 }

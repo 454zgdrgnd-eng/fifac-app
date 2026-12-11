@@ -1,0 +1,92 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { C, R, S } from '@/constants/theme';
+import { toast } from '@/hooks/use-admin';
+import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
+import { Button, Card, Row, T } from './ui';
+
+/** Carte « prochain five » : places restantes + bouton Je viens. */
+export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: () => void; compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const { five, confirmed, waitlist, mine, myRank } = b;
+  const left = five.capacity - confirmed.length;
+  const pct = Math.min(1, confirmed.length / five.capacity);
+  const closed = five.status === 'ferme';
+
+  const act = async () => {
+    setBusy(true);
+    try {
+      if (mine) await leaveFive(mine.id);
+      else await joinFive(five.id);
+      onChange();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes('Connecte')) router.push('/profil');
+      else toast('Oups', msg.includes('Déjà') ? 'Tu es déjà inscrit.' : msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card gold={!closed} onPress={compact ? () => router.push(`/five/${five.id}`) : undefined} style={{ gap: S.md }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="label" style={{ color: C.gold }}>
+          {closed ? 'Five · complet / fermé' : 'Prochain five'}
+        </T>
+        {!!five.price && (
+          <T variant="small" style={{ color: C.muted }}>
+            {five.price}
+          </T>
+        )}
+      </Row>
+      <View style={{ gap: 2 }}>
+        <T variant="h3" style={{ textTransform: 'capitalize' }}>
+          {fmtFiveDate(five.date)}
+        </T>
+        {!!five.location && <T style={{ color: C.muted }}>{five.location}</T>}
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={styles.places}>
+            {confirmed.length}/{five.capacity} <Text style={styles.placesSub}>joueurs</Text>
+          </Text>
+          <T variant="small" style={{ color: left > 0 ? C.green : C.live, fontWeight: '700' }}>
+            {left > 0 ? `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}` : `Complet · ${waitlist.length} en attente`}
+          </T>
+        </Row>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+        </View>
+      </View>
+
+      {mine && (
+        <Row>
+          <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.gold : C.green} />
+          <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
+        </Row>
+      )}
+
+      {!closed && (
+        <Button
+          title={mine ? 'Je ne viens plus' : left > 0 ? 'Je viens' : "M'inscrire en liste d'attente"}
+          icon={mine ? 'close-outline' : 'football'}
+          variant={mine ? 'ghost' : 'gold'}
+          loading={busy}
+          onPress={act}
+        />
+      )}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  places: { color: C.text, fontSize: 24, fontWeight: '900' },
+  placesSub: { color: C.muted, fontSize: 14, fontWeight: '500' },
+  track: { height: 8, borderRadius: R.pill, backgroundColor: C.cardAlt, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: C.gold, borderRadius: R.pill },
+});

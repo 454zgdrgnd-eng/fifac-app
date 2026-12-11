@@ -96,7 +96,7 @@ create table public.motm_votes (
 
 -- Comptes autorisés à gérer l'appli (président + équipe FIFAC)
 create table public.admins (
-  user_id uuid primary key references auth.users(id) on delete cascade
+  id uuid primary key references auth.users(id) on delete cascade
 );
 
 create index on public.teams (tournament_id);
@@ -109,7 +109,7 @@ create index on public.motm_votes (match_id);
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.admins where user_id = auth.uid());
+  select exists (select 1 from public.admins where id = auth.uid());
 $$;
 
 alter table public.tournaments   enable row level security;
@@ -148,7 +148,9 @@ create policy "admin lit inscriptions" on public.registrations for select using 
 create policy "admin supprime inscriptions" on public.registrations for delete using (public.is_admin());
 
 -- Un admin peut vérifier qu'il est admin
-create policy "admin se voit" on public.admins for select using (user_id = auth.uid());
+create policy "admin se voit" on public.admins for select using (id = auth.uid() or public.is_admin());
+create policy "admin gère les admins" on public.admins for insert with check (public.is_admin());
+create policy "admin retire un admin" on public.admins for delete using (public.is_admin());
 
 -- ---------- Les votes ne dévoilent pas l'identifiant du téléphone ----------
 revoke select on public.motm_votes from anon, authenticated;
@@ -267,3 +269,180 @@ create policy "supprimer" on public.article_comments for delete using (user_id =
 create policy "signaler" on public.comment_reports for insert with check (reporter_id = auth.uid());
 create policy "admin lit" on public.comment_reports for select using (public.is_admin());
 create policy "admin traite" on public.comment_reports for delete using (public.is_admin());
+
+-- =====================================================================
+--  Arbitres (désignés par compétition)
+-- =====================================================================
+
+create table public.tournament_referees (
+  id uuid primary key default gen_random_uuid(),
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  unique (tournament_id, profile_id)
+);
+alter table public.tournament_referees enable row level security;
+create policy "lecture publique" on public.tournament_referees for select using (true);
+create policy "admin écrit" on public.tournament_referees for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.is_referee(t uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.tournament_referees where tournament_id = t and profile_id = auth.uid());
+$$;
+
+-- L'arbitre peut tenir la feuille de match de SA compétition (score, statut, buts, homme du match)
+create policy "arbitre met à jour" on public.matches for update
+  using (public.is_referee(tournament_id)) with check (public.is_referee(tournament_id));
+create policy "arbitre gère les buts" on public.goals for all
+  using (public.is_referee((select m.tournament_id from public.matches m where m.id = match_id)))
+  with check (public.is_referee((select m.tournament_id from public.matches m where m.id = match_id)));
+
+-- =====================================================================
+--  Fives : inscriptions, places, liste d'attente, paiements
+-- =====================================================================
+
+create table public.fives (
+  id uuid primary key default gen_random_uuid(),
+  date timestamptz not null,
+  location text,
+  capacity int not null default 10 check (capacity between 2 and 100),
+  price text,
+  notes text,
+  status text not null default 'ouvert' check (status in ('ouvert','ferme')),
+  created_at timestamptz not null default now()
+);
+
+create table public.five_signups (
+  id uuid primary key default gen_random_uuid(),
+  five_id uuid not null references public.fives(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (five_id, user_id)
+);
+
+-- Statut « payé » : visible et modifiable uniquement par les admins
+create table public.five_payments (
+  id uuid primary key references public.five_signups(id) on delete cascade,
+  paid boolean not null default false
+);
+
+alter table public.fives         enable row level security;
+alter table public.five_signups  enable row level security;
+alter table public.five_payments enable row level security;
+
+create policy "lecture publique" on public.fives for select using (true);
+create policy "admin écrit" on public.fives for all using (public.is_admin()) with check (public.is_admin());
+
+create policy "lecture publique" on public.five_signups for select using (true);
+create policy "s'inscrire" on public.five_signups for insert with check (
+  user_id = auth.uid() and exists (select 1 from public.fives f where f.id = five_id and f.status = 'ouvert')
+);
+create policy "se désinscrire" on public.five_signups for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "admin paiements" on public.five_payments for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  Rubrique vidéo Foot Sans Filtre (dans les articles)
+-- =====================================================================
+
+alter table public.articles add column video_url text;
+alter table public.articles add column link_url text;
+alter table public.articles drop constraint if exists articles_category_check;
+alter table public.articles add constraint articles_category_check check (category in ('une','communique','satire','fsf'));
+
+-- Stockage des vidéos (lecture publique, envoi par les admins)
+insert into storage.buckets (id, name, public) values ('videos', 'videos', true) on conflict (id) do nothing;
+create policy "admin envoie des vidéos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'videos' and public.is_admin());
+create policy "admin supprime des vidéos" on storage.objects for delete to authenticated
+  using (bucket_id = 'videos' and public.is_admin());
+
+-- =====================================================================
+--  Notifications push (envoyées par la base via Expo)
+-- =====================================================================
+
+create extension if not exists pg_net;
+
+create table public.push_tokens (
+  token text primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.push_tokens enable row level security; -- aucune lecture depuis l'appli
+
+create or replace function public.register_push_token(t text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.push_tokens (token, user_id) values (t, auth.uid())
+  on conflict (token) do update set user_id = excluded.user_id, updated_at = now();
+$$;
+grant execute on function public.register_push_token(text) to anon, authenticated;
+
+-- Envoie une notification à tous les téléphones (par paquets de 100)
+create or replace function public.send_push(title text, body text, data jsonb default '{}') returns void
+language plpgsql security definer set search_path = public as $$
+declare batch jsonb;
+begin
+  for batch in
+    select jsonb_agg(jsonb_build_object('to', token, 'title', title, 'body', body, 'sound', 'default', 'data', data))
+    from (select token, (row_number() over () - 1) / 100 as g from public.push_tokens) t group by g
+  loop
+    perform net.http_post(
+      url := 'https://exp.host/--/api/v2/push/send',
+      body := batch,
+      headers := '{"Content-Type":"application/json"}'::jsonb
+    );
+  end loop;
+end $$;
+revoke all on function public.send_push(text, text, jsonb) from public, anon, authenticated;
+
+-- Bouton « Annoncer » de l'espace président (ex. : le live commence)
+create or replace function public.notify_all(title text, body text, url text default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'réservé aux admins'; end if;
+  perform public.send_push(title, body, jsonb_build_object('url', url));
+end $$;
+grant execute on function public.notify_all(text, text, text) to authenticated;
+
+-- Notifications automatiques
+create or replace function public.trg_match_live() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare h text; a text;
+begin
+  if new.status = 'en_direct' and old.status is distinct from 'en_direct' then
+    select name into h from public.teams where id = new.home_team_id;
+    select name into a from public.teams where id = new.away_team_id;
+    perform public.send_push('🔴 Match en direct', coalesce(h,'') || ' – ' || coalesce(a,'') || ' · ' || new.stage,
+      jsonb_build_object('url', '/match/' || new.id));
+  end if;
+  return new;
+end $$;
+create trigger match_live after update on public.matches for each row execute function public.trg_match_live();
+
+create or replace function public.trg_weekly() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.send_push('⭐ Équipe de la semaine', 'Le 5 type du five est sorti. Tu es dedans ?',
+    jsonb_build_object('url', '/equipe-semaine'));
+  return new;
+end $$;
+create trigger weekly_published after insert on public.weekly_teams for each row execute function public.trg_weekly();
+
+create or replace function public.trg_registrations() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.registrations_open and not coalesce(old.registrations_open, false) then
+    perform public.send_push('📝 Inscriptions ouvertes', new.name || ' : inscris-toi dans l''appli !',
+      jsonb_build_object('url', '/inscription'));
+  end if;
+  return new;
+end $$;
+create trigger registrations_opened after insert or update on public.tournaments for each row execute function public.trg_registrations();
+
+create or replace function public.trg_five() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.send_push('⚽ Nouveau five', coalesce(new.location, 'Five') || ' · ' || new.capacity || ' places. Réserve ta place !',
+    jsonb_build_object('url', '/five/' || new.id));
+  return new;
+end $$;
+create trigger five_created after insert on public.fives for each row execute function public.trg_five();

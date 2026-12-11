@@ -6,7 +6,7 @@ export type AwardCategory =
   | 'mvp_finale'
   | 'meilleur_gardien'
   | 'meilleur_defenseur';
-export type ArticleCategory = 'une' | 'communique' | 'satire';
+export type ArticleCategory = 'une' | 'communique' | 'satire' | 'fsf';
 
 export interface Tournament {
   id: string;
@@ -73,6 +73,8 @@ export interface Article {
   body: string;
   category: ArticleCategory;
   published_at: string;
+  video_url?: string | null; // vidéo envoyée (Foot Sans Filtre)
+  link_url?: string | null; // ou lien (clip Twitch, YouTube…)
 }
 
 export interface Registration {
@@ -125,6 +127,7 @@ export const CATEGORY_LABELS: Record<ArticleCategory, string> = {
   une: 'La Une',
   communique: 'Communiqué officiel',
   satire: 'Satire',
+  fsf: 'Foot Sans Filtre',
 };
 
 export const POSITIONS: Position[] = ['Gardien', 'Défenseur', 'Milieu', 'Attaquant'];
@@ -169,4 +172,36 @@ export interface CommentReport {
   comment_id: string;
   reporter_id: string;
   created_at: string;
+}
+
+export interface TournamentReferee {
+  id: string;
+  tournament_id: string;
+  profile_id: string;
+}
+
+export interface AdminRow {
+  id: string; // = id du compte
+}
+
+export interface Five {
+  id: string;
+  date: string;
+  location: string | null;
+  capacity: number;
+  price: string | null; // ex. « 8 € »
+  notes: string | null;
+  status: 'ouvert' | 'ferme';
+}
+
+export interface FiveSignup {
+  id: string;
+  five_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+export interface FivePayment {
+  id: string; // = id de l'inscription
+  paid: boolean;
 }

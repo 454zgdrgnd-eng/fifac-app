@@ -1,0 +1,67 @@
+import { backend, FriendlyError } from './backend';
+import type { Five, FivePayment, FiveSignup, Profile } from './types';
+
+export interface SignupView extends FiveSignup {
+  pseudo: string;
+  paid: boolean;
+}
+
+export interface FiveBundle {
+  five: Five;
+  confirmed: SignupView[]; // dans les places
+  waitlist: SignupView[]; // liste d'attente (par ordre d'inscription)
+  mine: SignupView | null;
+  myRank: number | null; // position dans la liste d'attente
+}
+
+export const getFives = () => backend.list<Five>('fives', { order: { column: 'date', ascending: false } });
+
+/** Prochain five à venir (le plus proche). */
+export async function getNextFive(): Promise<FiveBundle | null> {
+  const fives = await backend.list<Five>('fives', { order: { column: 'date' } });
+  const next = fives.find((f) => new Date(f.date).getTime() > Date.now() - 3 * 3600_000);
+  return next ? getFive(next.id) : null;
+}
+
+export async function getFive(id: string): Promise<FiveBundle | null> {
+  const five = await backend.get<Five>('fives', id);
+  if (!five) return null;
+  const [signups, profiles, payments, me] = await Promise.all([
+    backend.list<FiveSignup>('five_signups', { eq: { five_id: id }, order: { column: 'created_at' } }),
+    backend.list<Profile>('profiles'),
+    backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]), // visible seulement par les admins
+    backend.userId(),
+  ]);
+  const views: SignupView[] = signups.map((s) => ({
+    ...s,
+    pseudo: profiles.find((p) => p.id === s.user_id)?.pseudo ?? 'Joueur',
+    paid: payments.find((p) => p.id === s.id)?.paid ?? false,
+  }));
+  const confirmed = views.slice(0, five.capacity);
+  const waitlist = views.slice(five.capacity);
+  const mine = views.find((v) => v.user_id === me) ?? null;
+  const w = mine ? waitlist.findIndex((v) => v.id === mine.id) : -1;
+  return { five, confirmed, waitlist, mine, myRank: w >= 0 ? w + 1 : null };
+}
+
+export async function joinFive(fiveId: string) {
+  const me = await backend.userId();
+  if (!me) throw new FriendlyError('Connecte-toi pour réserver ta place.');
+  await backend.insert('five_signups', { five_id: fiveId, user_id: me });
+}
+
+export async function leaveFive(signupId: string) {
+  await backend.remove('five_signups', signupId);
+}
+
+export async function setPaid(signupId: string, paid: boolean) {
+  await backend.upsert('five_payments', { id: signupId, paid });
+}
+
+export function fmtFiveDate(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+}

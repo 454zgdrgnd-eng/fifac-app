@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -15,20 +16,41 @@ export default function AdminArticle() {
   const [subtitle, setSubtitle] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [video, setVideo] = useState<{ uri: string; mime: string; size?: number } | null>(null);
+  const [link, setLink] = useState('');
+  const fsf = category === 'fsf';
+
+  const pickVideo = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1 });
+    if (r.canceled || !r.assets[0]) return;
+    const a = r.assets[0];
+    if (a.fileSize && a.fileSize > 50 * 1024 * 1024) {
+      toast('Vidéo trop lourde', 'Maximum 50 Mo. Coupe le passage ou mets plutôt le lien du clip Twitch.');
+      return;
+    }
+    setVideo({ uri: a.uri, mime: a.mimeType ?? 'video/mp4', size: a.fileSize ?? undefined });
+  };
 
   if (!ok) return <Loading />;
 
   const publish = async () => {
     setBusy(true);
     try {
+      let video_url: string | null = null;
+      if (fsf && video) {
+        const ext = video.mime.includes('quicktime') ? 'mov' : 'mp4';
+        video_url = await backend.upload('videos', `fsf/${Date.now()}.${ext}`, video.uri, video.mime);
+      }
       await backend.insert('articles', {
+        video_url,
+        link_url: fsf && link.trim() ? link.trim() : null,
         category,
         title: title.trim(),
         subtitle: subtitle.trim() || null,
         body: body.trim(),
         published_at: new Date().toISOString(),
       });
-      toast('Publié 📰', 'La une est en ligne dans le Journal.');
+      toast('Publié 📰', fsf ? 'La vidéo est en ligne dans Foot Sans Filtre.' : 'La une est en ligne dans le Journal.');
       router.back();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -50,10 +72,38 @@ export default function AdminArticle() {
             options={(Object.keys(CATEGORY_LABELS) as ArticleCategory[]).map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
           />
         </View>
+        {fsf && (
+          <View style={{ gap: S.sm }}>
+            <Button
+              title={video ? 'Vidéo choisie ✓ (changer)' : 'Choisir une vidéo'}
+              icon="videocam-outline"
+              variant={video ? 'gold' : 'ghost'}
+              onPress={pickVideo}
+            />
+            {!!video?.size && (
+              <T variant="small" style={{ color: C.muted }}>
+                {(video.size / 1024 / 1024).toFixed(1)} Mo
+              </T>
+            )}
+            <Field label="ou lien du clip (Twitch, YouTube…)" value={link} onChangeText={setLink} autoCapitalize="none" placeholder="https://clips.twitch.tv/…" />
+          </View>
+        )}
         <Field label="Titre" value={title} onChangeText={setTitle} placeholder="Le titre qui claque" />
-        <Field label="Chapeau (optionnel)" value={subtitle} onChangeText={setSubtitle} placeholder="Une phrase de résumé" />
-        <Field label="Texte (saute une ligne entre les paragraphes)" value={body} onChangeText={setBody} multiline style={{ minHeight: 220 }} />
-        <Button title="Publier" icon="send" onPress={publish} loading={busy} disabled={title.trim().length < 3 || body.trim().length < 10} />
+        {!fsf && <Field label="Chapeau (optionnel)" value={subtitle} onChangeText={setSubtitle} placeholder="Une phrase de résumé" />}
+        <Field
+          label={fsf ? 'Description (optionnel)' : 'Texte (saute une ligne entre les paragraphes)'}
+          value={body}
+          onChangeText={setBody}
+          multiline
+          style={{ minHeight: fsf ? 110 : 220 }}
+        />
+        <Button
+          title={busy && video ? 'Envoi de la vidéo…' : 'Publier'}
+          icon="send"
+          onPress={publish}
+          loading={busy}
+          disabled={title.trim().length < 3 || (fsf ? !video && !link.trim() : body.trim().length < 10)}
+        />
       </Screen>
     </KeyboardAvoidingView>
   );

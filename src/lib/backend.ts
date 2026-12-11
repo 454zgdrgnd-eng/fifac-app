@@ -21,7 +21,12 @@ export type TableName =
   | 'profile_legacy'
   | 'article_likes'
   | 'article_comments'
-  | 'comment_reports';
+  | 'comment_reports'
+  | 'tournament_referees'
+  | 'admins'
+  | 'fives'
+  | 'five_signups'
+  | 'five_payments';
 
 type Row = Record<string, unknown>;
 
@@ -52,6 +57,10 @@ export interface Backend {
   isAdmin(): Promise<boolean>;
   /** Supprime définitivement le compte (exigé par Apple). */
   deleteAccount(): Promise<void>;
+  /** Appelle une fonction de la base (notifications…). */
+  rpc(name: string, args?: Row): Promise<void>;
+  /** Envoie un fichier (vidéo) et renvoie son adresse publique. */
+  upload(bucket: string, path: string, uri: string, contentType: string): Promise<string>;
 }
 
 export class FriendlyError extends Error {}
@@ -128,11 +137,21 @@ function supabaseBackend(): Backend {
       fail(error);
       await sb.auth.signOut();
     },
+    async rpc(name, args) {
+      const { error } = await sb.rpc(name, args ?? {});
+      fail(error);
+    },
+    async upload(bucket, path, uri, contentType) {
+      const body = await (await fetch(uri)).arrayBuffer();
+      const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
+      if (error) throw new FriendlyError(`Envoi impossible : ${error.message}`);
+      return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    },
     async isAdmin() {
       const { data } = await sb.auth.getSession();
       const uid = data.session?.user.id;
       if (!uid) return false;
-      const { data: row } = await sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle();
+      const { data: row } = await sb.from('admins').select('id').eq('id', uid).maybeSingle();
       return !!row;
     },
   };
@@ -255,6 +274,13 @@ function demoBackend(): Backend {
       });
       db.players.forEach((p) => p.profile_id === uid && (p.profile_id = null));
       await setUser(null);
+    },
+    async rpc() {
+      await wait();
+    },
+    async upload(_bucket, _path, uri) {
+      await wait();
+      return uri;
     },
   };
 }

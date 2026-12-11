@@ -39,6 +39,19 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200
         }
+      ],
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#D6A65E"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La FIFAC a besoin de tes vidéos pour publier les meilleurs moments."
+        }
       ]
     ],
     "experiments": {

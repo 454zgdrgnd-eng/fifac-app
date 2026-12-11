@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/use-load';
 import { getMe, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
 import { getCareers } from '@/lib/career';
+import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
 
 export default function ProfilTab() {
@@ -133,6 +134,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
     try {
       await backend.upsert('profiles', { id: me.userId, pseudo: pseudo.trim(), position });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
+      enablePush().catch(() => {}); // propose les notifications au premier passage
       onDone();
     } catch (e) {
       setError(e instanceof Error && e.message.includes('Déjà') ? 'Ce pseudo est déjà pris.' : String(e));
@@ -229,6 +231,21 @@ function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
               })
             }
           />
+        </Card>
+      )}
+
+      {me.refTournaments.length > 0 && (
+        <Card gold onPress={() => router.push('/arbitre')}>
+          <Row>
+            <Ionicons name="flag" size={22} color={C.gold} />
+            <View style={{ flex: 1 }}>
+              <T variant="label" style={{ color: C.gold }}>
+                Tu es arbitre
+              </T>
+              <T variant="h3">Mes feuilles de match</T>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={C.gold} />
+          </Row>
         </Card>
       )}
 

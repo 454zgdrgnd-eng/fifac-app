@@ -6,10 +6,12 @@ import { View } from 'react-native';
 import { TournamentStatusPill } from '@/components/cards';
 import { Button, Card, DemoBanner, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
-import { parseLocalDateTime, toast } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getMe, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import { notifyAll } from '@/lib/push';
+import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
   const me = useLoad(getMe);
@@ -65,15 +67,33 @@ function Dashboard() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       <Row style={{ gap: S.md }}>
-        <Button title="Nouvelle une" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
+        <Button title="Publier" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
         <Button title="Inscriptions" icon="create-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
       </Row>
 
-      <Button title="Équipe de la semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} />
+      <Row style={{ gap: S.md }}>
+        <Button title="Fives" icon="football" variant="ghost" onPress={() => router.push('/admin/fives')} style={{ flex: 1 }} />
+        <Button title="Éq. semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
+      </Row>
       <Row style={{ gap: S.md }}>
         <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
         <Button title="Signalements" icon="flag-outline" variant="ghost" onPress={() => router.push('/admin/moderation')} style={{ flex: 1 }} />
       </Row>
+
+      <Button
+        title="Annoncer le live 🔴"
+        icon="notifications-outline"
+        onPress={() =>
+          confirm('Envoyer la notification ?', 'Tout le monde recevra : « La FIFAC est en live ».', async () => {
+            try {
+              await notifyAll('🔴 La FIFAC est en live', 'Rejoins le live maintenant sur Twitch', TWITCH_URL);
+              toast('Envoyé 📣');
+            } catch (e) {
+              toast('Erreur', String(e));
+            }
+          })
+        }
+      />
 
       <SectionTitle action={showNew ? 'Fermer' : '+ Nouveau'} onAction={() => setShowNew(!showNew)}>
         Tournois

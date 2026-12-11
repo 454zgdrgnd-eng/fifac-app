@@ -31,8 +31,10 @@ export default function MatchScreen() {
           <Text style={styles.bigScore}>{played ? `${m.home_score} - ${m.away_score}` : 'vs'}</Text>
           <TeamBlock team={away} />
         </Row>
+        {!!m.penalties && <T style={{ color: C.gold, fontWeight: '800' }}>{m.penalties}</T>}
         <T variant="small" style={{ color: C.muted }}>
-          {b.tournament?.name} · {fmtDate(m.kickoff, true)}
+          {[b.tournament?.name, b.tournament?.edition].filter(Boolean).join(' · ')}
+          {m.kickoff ? ` · ${fmtDate(m.kickoff, true)}` : ''}
         </T>
       </Card>
 

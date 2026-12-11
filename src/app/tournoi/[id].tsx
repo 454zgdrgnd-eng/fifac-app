@@ -28,6 +28,9 @@ export default function TournoiScreen() {
           {t.edition && <T style={{ color: C.gold, fontWeight: '700' }}>{t.edition}</T>}
         </Row>
         <T variant="h2">{t.name}</T>
+        {!!t.winner_team_id && (
+          <T style={{ color: C.gold, fontWeight: '800' }}>🏆 Champion : {b.teams.find((x) => x.id === t.winner_team_id)?.name}</T>
+        )}
         <T style={{ color: C.muted }}>
           {fmtDate(t.date, true)}
           {t.location ? `\n${t.location}` : ''}

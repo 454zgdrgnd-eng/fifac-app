@@ -1,13 +1,169 @@
 /**
- * VRAIES données FIFAC connues à ce jour (déc. 2026).
- * Tout ce qui n'est pas encore connu (joueurs, résultats, palmarès) est laissé vide :
- * il se remplit depuis l'espace président, ou dans `supabase/seed.sql`.
+ * VRAIES données FIFAC : palmarès repris du site FIFAC (CDM 1 à 6, LDC 1, 8 contre 8,
+ * Ballon d'Or 2025) + événements et communiqués connus (déc. 2026).
+ * Les matchs détaillés (scores de poule, buteurs) ne sont pas connus : seuls les vainqueurs,
+ * les joueurs vainqueurs, la finale de la CDM 6 et les récompenses sont saisis.
  */
 import type { DemoDb } from './demo-data';
-import type { Article, Team, Tournament } from './types';
+import type { Article, Award, AwardCategory, Match, Player, SeasonAward, Team, Tournament } from './types';
+
+interface Edition {
+  id: string;
+  name: string;
+  edition: string;
+  date: string; // AAAA-MM-JJ
+  location?: string;
+  winner: string;
+  finalist?: string;
+  final?: { home: number; away: number; penalties?: string };
+  players: string[]; // joueurs de l'équipe victorieuse
+  awards: [AwardCategory, string][];
+  price?: string;
+}
+
+export const EDITIONS: Edition[] = [
+  {
+    id: 'cdm1', name: 'Coupe du Monde FIFAC', edition: '1re édition', date: '2023-02-12', location: 'La Courneuve',
+    winner: 'FC Habibi Khayé',
+    players: ['Ali Mada', 'Momo El Motaleb', 'Abdelghani Sbai', 'Yous Ismael', 'Hussein Taleb', 'Jad Fahda', 'Ali Fahda'],
+    awards: [['soulier_or', 'Rayan Wehbi'], ['mvp_finale', 'Ahmad Sbeyti'], ['meilleur_passeur', 'Ahmad Sbeyti'], ['meilleur_gardien', 'Brayan Mortada']],
+  },
+  {
+    id: 'cdm2', name: 'Coupe du Monde FIFAC', edition: '2e édition', date: '2023-06-11',
+    winner: 'FC Abattoir',
+    players: ['Momo Farhat', 'Jad Kataya', 'Hady Halaoui', 'Mehdi Neffati', 'Momo Hmede'],
+    awards: [['soulier_or', 'Rayan Wehbi'], ['meilleur_gardien', 'Hady Halaoui'], ['mvp_finale', 'Mehdi Neffati']],
+  },
+  {
+    id: 'cdm3', name: 'Coupe du Monde FIFAC', edition: '3e édition', date: '2024-06-02',
+    winner: 'Les Invincibles',
+    players: ['Hady Halaoui', 'Ali Lajoie', 'Mohamed Baiz', 'Ahmad Sbeyti'],
+    awards: [['meilleur_gardien', 'Hady Halaoui'], ['mvp_finale', 'Hady Halaoui'], ['soulier_or', 'Rayan Wehbi'], ['meilleur_passeur', 'Jad Kataya']],
+  },
+  {
+    id: 'cdm4', name: 'Coupe du Monde FIFAC', edition: '4e édition', date: '2025-03-15',
+    winner: 'FC Assal',
+    players: ['Rayan Wehbi', 'Hady Halaoui', 'Mehdi Halaoui', 'Maxime Boutari', 'Jawad Kataya', 'Rami Hamdan'],
+    awards: [['soulier_or', 'Ali Fahda'], ['meilleur_gardien', 'Hady Halaoui'], ['mvp_finale', 'Maxime Boutari']],
+  },
+  {
+    id: 'ldc1', name: 'Ligue des Champions FIFAC', edition: '1re édition', date: '2025-05-01',
+    winner: "Mash'Allahstars",
+    players: ['Ramazan', 'Rayan Wehbi', 'Momo Farhat', 'Imad Koaik', 'Jad Fahda', 'Rida Nassar'],
+    awards: [['mvp_finale', 'Momo Farhat']],
+  },
+  {
+    id: 'cdm5', name: 'Coupe du Monde FIFAC', edition: '5e édition', date: '2026-02-28',
+    winner: "L'arbalète",
+    players: ['Rayan Wehbi', 'Imad Koaik', 'Momo Farhat', 'Jad Fahda', 'Hossein Koaik'],
+    awards: [['soulier_or', 'Hossein Koaik'], ['meilleur_gardien', 'Brayan Mortada'], ['mvp_finale', 'Rayan Wehbi'], ['meilleur_defenseur', 'Ahmad Sbeyti']],
+  },
+  {
+    id: 'huit1', name: '8 contre 8', edition: '1re édition', date: '2026-06-06',
+    winner: "L'équipe de coach Rayan",
+    players: ['Hady Halaoui', 'Sajed Wehbi', 'Jawad Kataya', 'Dany Assaf', 'Bilal Reda', 'Roda Mohsen', 'Maxime Boutari', 'Momo Farhat', 'Ali Fahda', 'Rami Chiri', 'Hady Jaber', 'Daniel Abass', 'Nadir Lajoie', 'Ibrahim Vert', 'Ramazan'],
+    awards: [['meilleur_coach', 'Rayan Wehbi']],
+  },
+  {
+    id: 'cdm6', name: 'Coupe du Monde FIFAC', edition: '6e édition', date: '2026-12-05', location: 'Paris 18e', price: '20 €',
+    winner: 'La DDT', finalist: 'FIFAC Corrompue FC', final: { home: 2, away: 2, penalties: '3–1 aux tirs au but' },
+    players: ['Ahmad Sbeyti', 'Ali Sbeyti', 'Ali Zaiter', 'Nadir Lajoie', 'Rayan Zaiter', 'Zein Monheim'],
+    awards: [['soulier_or', 'Ahmad Sbeyti'], ['meilleur_defenseur', 'Jawad Kataya'], ['meilleur_gardien', 'Hady Halaoui'], ['mvp_finale', 'Zein Monheim']],
+  },
+];
+
+export const SEASON_AWARDS: Omit<SeasonAward, 'id'>[] = [
+  { season: '2025', title: "Ballon d'Or", rank: 1, player_name: 'Ali Fahda' },
+  { season: '2025', title: "Ballon d'Or", rank: 2, player_name: 'Rayan Wehbi' },
+  { season: '2025', title: "Ballon d'Or", rank: 3, player_name: 'Momo Farhat' },
+  { season: '2025', title: "Soulier d'or de la saison", rank: null, player_name: 'Rayan Wehbi' },
+  { season: '2025', title: 'Meilleur gardien de la saison', rank: null, player_name: 'Sajed Wehbi' },
+];
+
+const CDM6_DESC =
+  "6 équipes, sans coachs, révélées en live sur Foot Sans Filtre. Récompenses : homme du match à chaque rencontre, Soulier d'or, meilleur gardien, meilleur défenseur et MVP de la finale.";
 
 export function createRealDb(): DemoDb {
-  const tournaments: Tournament[] = [
+  const tournaments: Tournament[] = [];
+  const teams: Team[] = [];
+  const players: Player[] = [];
+  const matches: Match[] = [];
+  const awards: Award[] = [];
+
+  EDITIONS.forEach((ed) => {
+    const winnerId = `${ed.id}-winner`;
+    tournaments.push({
+      id: `t-${ed.id}`,
+      name: ed.name,
+      edition: ed.edition,
+      date: `${ed.date}T${ed.id === 'cdm6' ? '21:00' : '00:00'}:00+01:00`,
+      location: ed.location ?? null,
+      referees: ed.id === 'cdm6' ? 'Bilal Reda, Alexandre Wehbi' : null,
+      description: ed.id === 'cdm6' ? CDM6_DESC : null,
+      status: 'termine',
+      registrations_open: false,
+      price: ed.price ?? null,
+      winner_team_id: winnerId,
+    });
+    teams.push({ id: winnerId, tournament_id: `t-${ed.id}`, name: ed.winner, group_name: '🏆 Vainqueur', color: '#D6A65E' });
+    ed.players.forEach((name, i) => players.push({ id: `${ed.id}-p${i}`, team_id: winnerId, name, number: null, position: null }));
+
+    if (ed.finalist) {
+      const fid = `${ed.id}-finalist`;
+      teams.push({ id: fid, tournament_id: `t-${ed.id}`, name: ed.finalist, group_name: 'Finaliste', color: '#A79F92' });
+      if (ed.final) {
+        matches.push({
+          id: `${ed.id}-final`,
+          tournament_id: `t-${ed.id}`,
+          home_team_id: winnerId,
+          away_team_id: fid,
+          stage: 'Finale',
+          kickoff: null,
+          home_score: ed.final.home,
+          away_score: ed.final.away,
+          status: 'termine',
+          motm_player_id: null,
+          penalties: ed.final.penalties ?? null,
+        });
+      }
+    }
+
+    // Récompenses : joueur de l'équipe vainqueur, sinon dans « Autres joueurs récompensés »
+    const othersId = `${ed.id}-others`;
+    ed.awards.forEach(([cat, name], i) => {
+      let p = players.find((x) => x.team_id === winnerId && x.name === name);
+      if (!p) {
+        if (!teams.some((t) => t.id === othersId)) {
+          teams.push({ id: othersId, tournament_id: `t-${ed.id}`, name: 'Autres joueurs récompensés', group_name: null, color: '#6B645A' });
+        }
+        p = players.find((x) => x.team_id === othersId && x.name === name);
+        if (!p) {
+          p = { id: `${ed.id}-o${i}`, team_id: othersId, name, number: null, position: null };
+          players.push(p);
+        }
+      }
+      awards.push({ id: `${ed.id}-a${i}`, tournament_id: `t-${ed.id}`, category: cat, player_id: p.id });
+      if (cat === 'mvp_finale') {
+        const fm = matches.find((m) => m.id === `${ed.id}-final`);
+        if (fm) fm.motm_player_id = p.id;
+      }
+    });
+  });
+
+  // Événements à venir
+  tournaments.push(
+    {
+      id: 't-tactique',
+      name: '8 vs 8 : La tactique du Coach',
+      edition: 'Format draft',
+      date: '2027-01-24T16:00:00+01:00',
+      location: 'À définir',
+      referees: null,
+      description: 'Format draft : les deux entraîneurs composent leur équipe.',
+      status: 'a_venir',
+      registrations_open: true,
+      price: '15 €',
+    },
     {
       id: 't-copa1',
       name: 'Copa Karim',
@@ -34,29 +190,15 @@ export function createRealDb(): DemoDb {
       registrations_open: true,
       price: null,
     },
-    {
-      id: 't-cdm6',
-      name: 'Coupe du Monde FIFAC',
-      edition: '6e édition',
-      date: '2026-12-05T21:00:00+01:00',
-      location: 'Paris 18e',
-      referees: 'Bilal Reda, Alexandre Wehbi',
-      description:
-        "6 équipes, sans coachs, révélées en live sur Foot Sans Filtre. Récompenses : homme du match à chaque rencontre, Soulier d'or, meilleur gardien, meilleur défenseur et MVP de la finale.",
-      status: 'termine',
-      registrations_open: false,
-      price: null,
-    },
-  ];
-
-  const copaTeams: Team[] = [
+  );
+  [
     ["Les Partisans d'Al-Moustafa", '#30A46C'],
     ["Les Lions d'Al-Mourtada", '#E5484D'],
     ["Les Lumières d'Al-Zahra", '#F5D90A'],
     ["Les Chevaliers d'Al-Moujtaba", '#3E63DD'],
     ["Les Héros d'Al-Hussein", '#8E4EC6'],
     ["Les Soldats d'Al-Montazar", '#F1F1F1'],
-  ].map(([name, color], i) => ({ id: `copa-team-${i}`, tournament_id: 't-copa1', name, group_name: null, color }));
+  ].forEach(([name, color], i) => teams.push({ id: `copa-team-${i}`, tournament_id: 't-copa1', name, group_name: null, color }));
 
   const articles: Article[] = [
     {
@@ -67,6 +209,15 @@ export function createRealDb(): DemoDb {
         "On le disait sur le départ, le poste de président avait été déclaré vacant… Finalement, le président de la FIFAC reste en poste.\n\nAu programme : la première Copa Karim pendant le Ramadan, la sélection de la communauté pour l'Euro 2027, et le lancement de l'application officielle de la FIFAC.",
       category: 'une',
       published_at: '2026-12-11T15:00:00+01:00',
+    },
+    {
+      id: 'art-cdm6',
+      title: 'La DDT championne du monde !',
+      subtitle: '6e Coupe du Monde FIFAC : victoire aux tirs au but en finale contre FIFAC Corrompue FC.',
+      body:
+        "Finale sous tension à Paris 18e : 2–2 à la fin du temps réglementaire, puis 3–1 aux tirs au but pour La DDT.\n\nLes champions : Ahmad Sbeyti, Ali Sbeyti, Ali Zaiter, Nadir Lajoie, Rayan Zaiter et Zein Monheim.\n\nLes récompenses : Soulier d'or pour Ahmad Sbeyti, meilleur défenseur Jawad Kataya, meilleur gardien Hady Halaoui, et Zein Monheim MVP de la finale.",
+      category: 'une',
+      published_at: '2026-12-06T10:00:00+01:00',
     },
     {
       id: 'art-copa',
@@ -90,11 +241,11 @@ export function createRealDb(): DemoDb {
 
   return {
     tournaments,
-    teams: copaTeams,
-    players: [],
-    matches: [],
+    teams,
+    players,
+    matches,
     goals: [],
-    awards: [],
+    awards,
     articles,
     registrations: [],
     motm_votes: [],
@@ -117,5 +268,6 @@ export function createRealDb(): DemoDb {
     manager_bids: [],
     manager_squads: [],
     manager_lineups: [],
+    season_awards: SEASON_AWARDS.map((s, i) => ({ id: `sa-${i}`, ...s })),
   };
 }

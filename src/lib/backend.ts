@@ -34,7 +34,8 @@ export type TableName =
   | 'manager_members'
   | 'manager_bids'
   | 'manager_squads'
-  | 'manager_lineups';
+  | 'manager_lineups'
+  | 'season_awards';
 
 type Row = Record<string, unknown>;
 

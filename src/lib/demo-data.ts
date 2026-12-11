@@ -19,6 +19,7 @@ import type {
   ManagerMember,
   ManagerSquad,
   Prediction,
+  SeasonAward,
   TournamentReferee,
   Vote,
   Goal,
@@ -63,6 +64,7 @@ export interface DemoDb {
   manager_bids: ManagerBid[];
   manager_squads: ManagerSquad[];
   manager_lineups: ManagerLineup[];
+  season_awards: SeasonAward[];
 }
 
 const FIRST = [
@@ -383,6 +385,7 @@ export function createDemoDb(): DemoDb {
   );
 
   return {
+    season_awards: [],
     five_ratings,
     predictions,
     manager_leagues,

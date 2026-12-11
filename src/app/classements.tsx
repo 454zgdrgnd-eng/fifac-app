@@ -7,9 +7,11 @@ import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, T, type IconName 
 import { BALLON_DOR_POINTS as P, SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { backend } from '@/lib/backend';
 import { fmtChance, getSeason, type SeasonPlayer } from '@/lib/season';
+import type { SeasonAward } from '@/lib/types';
 
-type Tab = 'ballon' | 'soulier' | 'main';
+type Tab = 'ballon' | 'soulier' | 'main' | 'saisons';
 
 export default function Classements() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
@@ -19,7 +21,7 @@ export default function Classements() {
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Pas encore de classement" />;
 
-  const open = (p: SeasonPlayer) => p.profileId && router.push(`/joueur/${p.profileId}`);
+  const open = (p: SeasonPlayer) => router.push({ pathname: '/joueur/[id]', params: { id: p.profileId ?? p.key } });
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -37,6 +39,7 @@ export default function Classements() {
           { value: 'ballon', label: "Ballon d'Or" },
           { value: 'soulier', label: "Soulier d'or" },
           { value: 'main', label: "Main d'or" },
+          { value: 'saisons', label: 'Saisons passées' },
         ]}
       />
 
@@ -112,10 +115,27 @@ export default function Classements() {
                 </Row>
               </Pressable>
             ))}
-            {!data.soulierDor.length && <T style={{ color: C.muted }}>Aucun but cette saison pour l&apos;instant.</T>}
+            {!data.soulierDor.length &&
+              (data.declaredSouliers.length ? (
+                data.declaredSouliers.map((d, i) => (
+                  <Row key={i} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
+                    <View style={{ flex: 1 }}>
+                      <T style={{ fontWeight: '800' }}>{d.name}</T>
+                      <T variant="small" style={{ color: C.muted }}>
+                        Soulier d&apos;or · {d.tournament}
+                      </T>
+                    </View>
+                    <Ionicons name="football" size={20} color={C.gold} />
+                  </Row>
+                ))
+              ) : (
+                <T style={{ color: C.muted }}>Aucun but cette saison pour l&apos;instant.</T>
+              ))}
           </Card>
         </>
       )}
+
+      {tab === 'saisons' && <PastSeasons />}
 
       {tab === 'main' && (
         <>
@@ -141,6 +161,51 @@ export default function Classements() {
         </>
       )}
     </Screen>
+  );
+}
+
+function PastSeasons() {
+  const { data } = useLoad(() => backend.list<SeasonAward>('season_awards', { order: { column: 'season', ascending: false } }));
+  if (!data) return <Loading />;
+  if (!data.length) return <Empty icon="trophy-outline" title="Pas encore de saison terminée" />;
+  const seasons = [...new Set(data.map((s) => s.season))];
+  return (
+    <>
+      {seasons.map((season) => {
+        const rows = data.filter((s) => s.season === season);
+        const podium = rows.filter((s) => s.rank).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
+        const others = rows.filter((s) => !s.rank);
+        return (
+          <Card key={season} gold style={{ gap: S.md }}>
+            <T variant="label" style={{ color: C.gold }}>
+              Saison {season}
+            </T>
+            {podium.map((s) => (
+              <Row key={s.id}>
+                <Text style={[styles.big, { fontSize: s.rank === 1 ? 30 : 22, width: 34, color: s.rank === 1 ? C.gold : C.muted }]}>{s.rank}</Text>
+                <View style={{ flex: 1 }}>
+                  <T variant={s.rank === 1 ? 'h2' : 'h3'}>{s.player_name}</T>
+                  {s.rank === 1 && (
+                    <T variant="small" style={{ color: C.gold }}>
+                      Ballon d&apos;Or
+                    </T>
+                  )}
+                </View>
+                {s.rank === 1 && <Ionicons name="trophy" size={24} color={C.gold} />}
+              </Row>
+            ))}
+            {others.map((s) => (
+              <Row key={s.id} style={{ justifyContent: 'space-between' }}>
+                <T variant="small" style={{ color: C.muted }}>
+                  {s.title}
+                </T>
+                <T style={{ fontWeight: '800' }}>{s.player_name}</T>
+              </Row>
+            ))}
+          </Card>
+        );
+      })}
+    </>
   );
 }
 

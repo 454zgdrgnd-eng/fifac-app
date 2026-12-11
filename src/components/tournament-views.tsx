@@ -10,7 +10,11 @@ import { Card, Empty, Row, SectionTitle, T, TeamDot, type IconName } from './ui'
 export function MatchesView({ b }: { b: TournamentBundle }) {
   if (!b.matches.length) {
     return b.tournament.status === 'termine' ? (
-      <Empty title="Résultats bientôt en ligne" text="Les scores de cette édition seront ajoutés par la FIFAC." />
+      <Empty
+        icon="trophy-outline"
+        title="Détail des matchs non saisi"
+        text="Pour cette édition, la FIFAC a gardé le vainqueur, les joueurs et les récompenses (onglets Équipes et Récompenses)."
+      />
     ) : (
       <Empty title="Pas encore de matchs" text="Le programme sera publié ici." />
     );
@@ -76,9 +80,11 @@ export function StandingsView({ b }: { b: TournamentBundle }) {
 
 export function TeamsView({ b }: { b: TournamentBundle }) {
   if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
+  const rank = (g: string | null) => (g?.includes('Vainqueur') ? 0 : g === 'Finaliste' ? 1 : g === null ? 3 : 2);
+  const sorted = [...b.teams].sort((x, y) => rank(x.group_name) - rank(y.group_name) || x.name.localeCompare(y.name));
   return (
     <>
-      {b.teams.map((t) => {
+      {sorted.map((t) => {
         const ps = b.players.filter((p) => p.team_id === t.id);
         return (
           <Card key={t.id}>
@@ -119,6 +125,8 @@ const AWARD_ICONS: Record<AwardCategory, IconName> = {
   mvp_finale: 'star',
   meilleur_gardien: 'hand-left',
   meilleur_defenseur: 'shield',
+  meilleur_passeur: 'git-merge',
+  meilleur_coach: 'clipboard',
 };
 
 export function AwardsView({ b }: { b: TournamentBundle }) {
@@ -127,23 +135,25 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
     const p = b.players.find((x) => x.id === pid);
     return b.teams.find((t) => t.id === p?.team_id);
   };
-  const soulier = scorers[0];
+  const declared = b.awards.some((a) => a.category === 'soulier_or');
+  const soulier = declared ? null : scorers[0];
   const awards: { cat: AwardCategory; name: string; team?: string; extra?: string }[] = [];
   if (soulier) {
     awards.push({ cat: 'soulier_or', name: soulier.player.name, team: teamOf(soulier.player.id)?.name, extra: `${soulier.goals} buts` });
   }
   b.awards
-    .filter((a) => a.category !== 'soulier_or')
+    .filter((a) => declared || a.category !== 'soulier_or')
     .forEach((a) => {
       const p = b.players.find((x) => x.id === a.player_id);
-      if (p) awards.push({ cat: a.category, name: p.name, team: teamOf(p.id)?.name });
+      const team = teamOf(p?.id ?? '');
+      if (p) awards.push({ cat: a.category, name: p.name, team: team && team.name !== 'Autres joueurs récompensés' ? team.name : undefined });
     });
 
   return (
     <>
       {!awards.length && <Empty icon="trophy-outline" title="Récompenses à venir" />}
       {awards.map((a) => (
-        <Card key={a.cat} gold={a.cat === 'soulier_or'}>
+        <Card key={a.cat + a.name} gold={a.cat === 'soulier_or'}>
           <Row>
             <View style={styles.awardIcon}>
               <Ionicons name={AWARD_ICONS[a.cat]} size={20} color={C.gold} />

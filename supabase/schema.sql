@@ -607,3 +607,24 @@ drop policy "s'inscrire" on public.registrations;
 create policy "s'inscrire" on public.registrations for insert with check (
   not paid and exists (select 1 from public.tournaments t where t.id = tournament_id and t.registrations_open)
 );
+
+-- =====================================================================
+--  Palmarès : vainqueur déclaré, tirs au but, récompenses passeur/coach, saisons
+-- =====================================================================
+alter table public.tournaments add column winner_team_id uuid references public.teams(id) on delete set null;
+alter table public.matches add column penalties text;
+alter table public.awards drop constraint if exists awards_category_check;
+alter table public.awards add constraint awards_category_check
+  check (category in ('soulier_or','mvp_finale','meilleur_gardien','meilleur_defenseur','meilleur_passeur','meilleur_coach'));
+
+create table public.season_awards (
+  id uuid primary key default gen_random_uuid(),
+  season text not null,            -- « 2025 »
+  title text not null,             -- « Ballon d'Or », « Soulier d'or de la saison »…
+  rank int,                        -- 1, 2, 3 pour le podium du Ballon d'Or
+  player_name text not null,
+  profile_id uuid references public.profiles(id) on delete set null
+);
+alter table public.season_awards enable row level security;
+create policy "lecture publique" on public.season_awards for select using (true);
+create policy "admin écrit" on public.season_awards for all using (public.is_admin()) with check (public.is_admin());

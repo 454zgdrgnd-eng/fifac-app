@@ -1,24 +1,34 @@
 import { HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { isFinal } from './api';
-import type { Award, Goal, Legacy, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, Goal, Legacy, Match, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
 
 export interface Career {
+  /** id = id du compte si le joueur en a un, sinon « n:nom-normalisé » (joueurs de l'historique). */
   profile: Profile;
+  hasAccount: boolean;
   matches: number;
   goals: number;
   motm: number; // hommes du match
   weekly: number; // sélections équipe de la semaine
   titles: { label: string; past?: boolean }[]; // compétitions remportées
   awards: { label: string; past?: boolean }[]; // récompenses individuelles
+  podiums: string[]; // 2e / 3e du Ballon d'Or (ne comptent pas comme récompense)
   rating: number; // note /99
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
 }
 
-/** Calcule la carrière de tous les joueurs ayant un compte. */
+export const normName = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+/** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
-  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy] = await Promise.all([
+  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Player>('players'),
     backend.list<Team>('teams'),
@@ -28,6 +38,7 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<Award>('awards'),
     backend.list<WeeklyTeam>('weekly_teams'),
     backend.list<Legacy>('profile_legacy'),
+    backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
   ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -36,16 +47,17 @@ export async function getCareers(): Promise<Career[]> {
     return t ? [t.name, t.edition].filter(Boolean).join(' · ') : 'Tournoi';
   };
 
-  // Champions : vainqueur de la finale terminée de chaque tournoi
+  // Champions : vainqueur déclaré, sinon vainqueur de la finale (tirs au but compris)
   const champions = new Map<string, string>(); // tournament_id -> team_id
+  tournaments.forEach((t) => t.winner_team_id && champions.set(t.id, t.winner_team_id));
   matches
-    .filter((m) => m.status === 'termine' && isFinal(m.stage) && m.home_score !== m.away_score)
+    .filter((m) => m.status === 'termine' && isFinal(m.stage) && !champions.has(m.tournament_id) && m.home_score !== m.away_score)
     .forEach((m) => champions.set(m.tournament_id, m.home_score > m.away_score ? m.home_team_id : m.away_team_id));
 
-  // Soulier d'or : meilleur(s) buteur(s) de chaque tournoi terminé
-  const souliers = new Map<string, Set<string>>(); // tournament_id -> player ids
+  // Soulier d'or : déclaré, sinon meilleur(s) buteur(s)
+  const souliers = new Map<string, Set<string>>();
   tournaments
-    .filter((t) => t.status === 'termine')
+    .filter((t) => t.status === 'termine' && !awards.some((a) => a.tournament_id === t.id && a.category === 'soulier_or'))
     .forEach((t) => {
       const mids = new Set(matches.filter((m) => m.tournament_id === t.id).map((m) => m.id));
       const count = new Map<string, number>();
@@ -54,64 +66,98 @@ export async function getCareers(): Promise<Career[]> {
       if (max > 0) souliers.set(t.id, new Set([...count.entries()].filter(([, n]) => n === max).map(([id]) => id)));
     });
 
-  return profiles.map((profile) => {
-    const mine = players.filter((p) => p.profile_id === profile.id);
-    const ids = new Set(mine.map((p) => p.id));
-    const myTeams = new Set(mine.map((p) => p.team_id));
+  // Regroupement : compte du joueur, sinon nom
+  const keyOfProfile = (id: string) => id;
+  const keyOfName = (name: string) => `n:${normName(name)}`;
+  const byKey = new Map<string, { profile: Profile; hasAccount: boolean; playerIds: Set<string>; teamIds: Set<string> }>();
+  const get = (key: string, profile: Profile, hasAccount: boolean) => {
+    if (!byKey.has(key)) byKey.set(key, { profile, hasAccount, playerIds: new Set(), teamIds: new Set() });
+    return byKey.get(key)!;
+  };
+  profiles.forEach((p) => get(keyOfProfile(p.id), p, true));
+  players.forEach((pl) => {
+    const prof = pl.profile_id ? profiles.find((p) => p.id === pl.profile_id) : null;
+    const entry = prof
+      ? get(keyOfProfile(prof.id), prof, true)
+      : get(keyOfName(pl.name), { id: keyOfName(pl.name), pseudo: pl.name, position: pl.position }, false);
+    entry.playerIds.add(pl.id);
+    entry.teamIds.add(pl.team_id);
+  });
+  const weeklyKey = (wp: { name: string; profile_id?: string | null }) => (wp.profile_id ? keyOfProfile(wp.profile_id) : keyOfName(wp.name));
+  weekly.forEach((w) =>
+    w.players.forEach((wp) => {
+      if (!wp.name || wp.name === '—') return;
+      if (!byKey.has(weeklyKey(wp)) && !wp.profile_id) get(keyOfName(wp.name), { id: keyOfName(wp.name), pseudo: wp.name, position: null }, false);
+    }),
+  );
+  seasonAwards.forEach((s) => {
+    const key = s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name);
+    if (!byKey.has(key) && !s.profile_id) get(key, { id: key, pseudo: s.player_name, position: null }, false);
+  });
 
+  return [...byKey.entries()].map(([key, e]) => {
+    const ids = e.playerIds;
     const titles: Career['titles'] = [];
     const awardsList: Career['awards'] = [];
-    mine.forEach((p) => {
-      const team = teamById.get(p.team_id);
-      if (!team) return;
-      if (champions.get(team.tournament_id) === team.id) titles.push({ label: tName(team.tournament_id) });
-      if (souliers.get(team.tournament_id)?.has(p.id)) awardsList.push({ label: `${AWARD_LABELS.soulier_or} · ${tName(team.tournament_id)}` });
-    });
-    awards
-      .filter((a) => a.category !== 'soulier_or' && ids.has(a.player_id))
-      .forEach((a) => awardsList.push({ label: `${AWARD_LABELS[a.category]} · ${tName(a.tournament_id)}` }));
+    const podiums: string[] = [];
 
-    const past = legacy.find((l) => l.id === profile.id);
+    players
+      .filter((p) => ids.has(p.id))
+      .forEach((p) => {
+        const team = teamById.get(p.team_id);
+        if (!team) return;
+        if (champions.get(team.tournament_id) === team.id) titles.push({ label: tName(team.tournament_id) });
+        if (souliers.get(team.tournament_id)?.has(p.id)) awardsList.push({ label: `${AWARD_LABELS.soulier_or} · ${tName(team.tournament_id)}` });
+      });
+    awards
+      .filter((a) => ids.has(a.player_id))
+      .forEach((a) => awardsList.push({ label: `${AWARD_LABELS[a.category]} · ${tName(a.tournament_id)}` }));
+    seasonAwards
+      .filter((s) => (s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name)) === key)
+      .forEach((s) => {
+        if (s.rank && s.rank > 1) podiums.push(`${s.rank}e du ${s.title} ${s.season}`);
+        else awardsList.push({ label: `${s.title} ${s.season}` });
+      });
+
+    const past = e.hasAccount ? legacy.find((l) => l.id === e.profile.id) : undefined;
     for (let i = 0; i < (past?.titles ?? 0); i++) titles.push({ label: 'Titre avant l’appli', past: true });
     for (let i = 0; i < (past?.awards ?? 0); i++) awardsList.push({ label: 'Récompense avant l’appli', past: true });
 
     const goalsN = goals.filter((g) => ids.has(g.player_id)).length;
     const motm = matches.filter((m) => m.motm_player_id && ids.has(m.motm_player_id)).length;
-    const played = matches.filter(
-      (m) => m.status === 'termine' && (myTeams.has(m.home_team_id) || myTeams.has(m.away_team_id)),
-    ).length;
-    const weeklyN = weekly.filter((w) => w.players.some((p) => p.profile_id === profile.id)).length;
+    const played = matches.filter((m) => m.status === 'termine' && (e.teamIds.has(m.home_team_id) || e.teamIds.has(m.away_team_id))).length;
+    const weeklyN = weekly.filter((w) => w.players.some((p) => p.name && weeklyKey(p) === key)).length;
 
-    const hofT = Math.min(titles.length, HALL_OF_FAME.titles);
-    const hofA = Math.min(awardsList.length, HALL_OF_FAME.awards);
-    const hofW = Math.min(weeklyN, HALL_OF_FAME.weekly);
     const met =
-      Number(titles.length >= HALL_OF_FAME.titles) +
-      Number(awardsList.length >= HALL_OF_FAME.awards) +
-      Number(weeklyN >= HALL_OF_FAME.weekly);
-
+      Number(titles.length >= HALL_OF_FAME.titles) + Number(awardsList.length >= HALL_OF_FAME.awards) + Number(weeklyN >= HALL_OF_FAME.weekly);
     const rating = Math.min(
       99,
       Math.round(60 + Math.min(goalsN, 40) * 0.4 + titles.length * 3 + awardsList.length * 2 + weeklyN + motm * 0.5),
     );
 
     return {
-      profile,
+      profile: e.profile,
+      hasAccount: e.hasAccount,
       matches: played,
       goals: goalsN,
       motm,
       weekly: weeklyN,
       titles,
       awards: awardsList,
+      podiums,
       rating,
-      hof: { titles: hofT, awards: hofA, weekly: hofW, met, inducted: met === 3 },
+      hof: {
+        titles: Math.min(titles.length, HALL_OF_FAME.titles),
+        awards: Math.min(awardsList.length, HALL_OF_FAME.awards),
+        weekly: Math.min(weeklyN, HALL_OF_FAME.weekly),
+        met,
+        inducted: met === 3,
+      },
     };
   });
 }
 
 /** Avancement global vers le Hall of Fame (0 → 1). */
 export function hofProgress(c: Career) {
-  return (
-    (c.hof.titles / HALL_OF_FAME.titles + c.hof.awards / HALL_OF_FAME.awards + c.hof.weekly / HALL_OF_FAME.weekly) / 3
-  );
+  return (c.hof.titles / HALL_OF_FAME.titles + c.hof.awards / HALL_OF_FAME.awards + c.hof.weekly / HALL_OF_FAME.weekly) / 3;
 }

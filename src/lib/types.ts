@@ -5,7 +5,9 @@ export type AwardCategory =
   | 'soulier_or'
   | 'mvp_finale'
   | 'meilleur_gardien'
-  | 'meilleur_defenseur';
+  | 'meilleur_defenseur'
+  | 'meilleur_passeur'
+  | 'meilleur_coach';
 export type ArticleCategory = 'une' | 'communique' | 'satire' | 'fsf';
 
 export interface Tournament {
@@ -19,6 +21,7 @@ export interface Tournament {
   status: TournamentStatus;
   registrations_open: boolean;
   price?: string | null; // prix de l'inscription, ex. « 10 € »
+  winner_team_id?: string | null; // vainqueur (si les matchs ne sont pas saisis)
 }
 
 export interface Team {
@@ -49,6 +52,7 @@ export interface Match {
   away_score: number;
   status: MatchStatus;
   motm_player_id: string | null; // homme du match officiel
+  penalties?: string | null; // ex. « 3–1 aux tirs au but »
 }
 
 export interface Goal {
@@ -125,6 +129,8 @@ export const AWARD_LABELS: Record<AwardCategory, string> = {
   mvp_finale: 'MVP de la finale',
   meilleur_gardien: 'Meilleur gardien',
   meilleur_defenseur: 'Meilleur défenseur',
+  meilleur_passeur: 'Meilleur passeur',
+  meilleur_coach: 'Meilleur coach',
 };
 
 export const CATEGORY_LABELS: Record<ArticleCategory, string> = {
@@ -270,4 +276,14 @@ export interface ManagerLineup {
   user_id: string;
   five_id: string;
   players: string[];
+}
+
+/** Récompense de fin de saison (Ballon d'Or, Soulier d'or de la saison…). */
+export interface SeasonAward {
+  id: string;
+  season: string; // ex. « 2025 »
+  title: string; // « Ballon d'Or », « Soulier d'or de la saison »…
+  rank: number | null; // 1, 2, 3 pour le podium du Ballon d'Or
+  player_name: string;
+  profile_id?: string | null;
 }

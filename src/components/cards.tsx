@@ -23,8 +23,11 @@ export function MatchCard({ match, teams, href }: { match: Match; teams: Team[];
   const home = teams.find((t) => t.id === match.home_team_id);
   const away = teams.find((t) => t.id === match.away_team_id);
   const played = match.status !== 'a_venir';
-  const homeWin = played && match.home_score > match.away_score;
-  const awayWin = played && match.away_score > match.home_score;
+  // Tirs au but : « 3–1 aux tirs au but » → le premier chiffre est pour l'équipe à domicile
+  const pens = match.penalties?.match(/(\d+)\s*[–-]\s*(\d+)/);
+  const homePens = pens ? Number(pens[1]) > Number(pens[2]) : false;
+  const homeWin = played && (match.home_score > match.away_score || (match.home_score === match.away_score && !!pens && homePens));
+  const awayWin = played && (match.away_score > match.home_score || (match.home_score === match.away_score && !!pens && !homePens));
   return (
     <Card onPress={() => router.push((href ?? `/match/${match.id}`) as never)}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -35,6 +38,11 @@ export function MatchCard({ match, teams, href }: { match: Match; teams: Team[];
       </Row>
       <TeamLine name={home?.name ?? '?'} color={home?.color} score={played ? match.home_score : null} bold={homeWin} />
       <TeamLine name={away?.name ?? '?'} color={away?.color} score={played ? match.away_score : null} bold={awayWin} />
+      {!!match.penalties && (
+        <T variant="small" style={{ color: C.gold, textAlign: 'right' }}>
+          {match.penalties}
+        </T>
+      )}
     </Card>
   );
 }

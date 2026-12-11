@@ -37,6 +37,8 @@ export interface SeasonData {
   ballonDor: SeasonPlayer[];
   mainDor: SeasonPlayer[];
   soulierDor: SeasonPlayer[];
+  /** Souliers d'or déclarés des tournois de la saison (quand les buts ne sont pas saisis). */
+  declaredSouliers: { name: string; tournament: string }[];
 }
 
 const norm = (s: string) =>
@@ -85,7 +87,7 @@ export async function getSeason(): Promise<SeasonData> {
   const pseudo = (id: string) => profiles.find((p) => p.id === id)?.pseudo;
   const map = new Map<string, SeasonPlayer>();
   const get = (profileId: string | null | undefined, name: string) => {
-    const key = profileId ? `p:${profileId}` : `n:${norm(name)}`;
+    const key = profileId ? profileId : `n:${norm(name)}`;
     let s = map.get(key);
     if (!s) {
       s = {
@@ -106,13 +108,15 @@ export async function getSeason(): Promise<SeasonData> {
 
   // Champions
   const champions = new Set<string>();
+  tournaments.filter((t) => tIds.has(t.id) && t.winner_team_id).forEach((t) => champions.add(t.winner_team_id!));
   sMatches
-    .filter((m) => isFinal(m.stage) && m.home_score !== m.away_score)
+    .filter((m) => isFinal(m.stage) && m.home_score !== m.away_score && !tournaments.find((t) => t.id === m.tournament_id)?.winner_team_id)
     .forEach((m) => champions.add(m.home_score > m.away_score ? m.home_team_id : m.away_team_id));
 
   sPlayers.forEach((p) => {
     const s = byPlayerId.get(p.id)!;
-    s.team = teamById.get(p.team_id)?.name ?? s.team;
+    const tn = teamById.get(p.team_id)?.name;
+    if (tn && tn !== 'Autres joueurs récompensés') s.team = tn;
     if (champions.has(p.team_id)) s.titles++;
     if (p.position === 'Gardien') s.isKeeper = true;
     sMatches
@@ -141,6 +145,7 @@ export async function getSeason(): Promise<SeasonData> {
 
   // Soulier d'or de chaque tournoi = récompense
   tIds.forEach((tid) => {
+    if (awards.some((a) => a.tournament_id === tid && a.category === 'soulier_or')) return; // Soulier d'or déclaré
     const ms = new Set(sMatches.filter((m) => m.tournament_id === tid).map((m) => m.id));
     const c = new Map<string, number>();
     sGoals.filter((g) => ms.has(g.match_id)).forEach((g) => c.set(g.player_id, (c.get(g.player_id) ?? 0) + 1));
@@ -148,12 +153,21 @@ export async function getSeason(): Promise<SeasonData> {
     if (max > 0) [...c.entries()].filter(([, n]) => n === max).forEach(([pid]) => byPlayerId.get(pid) && byPlayerId.get(pid)!.awards++);
   });
   awards
-    .filter((a) => tIds.has(a.tournament_id) && a.category !== 'soulier_or' && a.category !== 'mvp_finale')
+    .filter((a) => {
+      if (!tIds.has(a.tournament_id)) return false;
+      if (a.category !== 'mvp_finale') return true;
+      // MVP déclaré sans finale saisie
+      return !sMatches.some((m) => m.tournament_id === a.tournament_id && isFinal(m.stage) && m.motm_player_id);
+    })
     .forEach((a) => {
       const s = byPlayerId.get(a.player_id);
       if (!s) return;
-      s.awards++;
-      if (a.category === 'meilleur_gardien') s.keeperAwards++;
+      if (a.category === 'mvp_finale') s.mvpFinal++;
+      else s.awards++;
+      if (a.category === 'meilleur_gardien') {
+        s.keeperAwards++;
+        s.isKeeper = true;
+      }
     });
 
   sWeekly.forEach((w) =>
@@ -185,7 +199,13 @@ export async function getSeason(): Promise<SeasonData> {
   chances(mainDor.map((s) => s.glovePoints), progress).forEach((c, i) => (mainDor[i].gloveChance = c));
   const soulierDor = all.filter((s) => s.goals > 0).sort((a, b) => b.goals - a.goals || a.matches - b.matches);
 
-  return { players: all, progress, ballonDor, mainDor, soulierDor };
+  const declaredSouliers = awards
+    .filter((a) => tIds.has(a.tournament_id) && a.category === 'soulier_or')
+    .map((a) => {
+      const t = tournaments.find((x) => x.id === a.tournament_id);
+      return { name: byPlayerId.get(a.player_id)?.name ?? '?', tournament: [t?.name, t?.edition].filter(Boolean).join(' · ') };
+    });
+  return { players: all, progress, ballonDor, mainDor, soulierDor, declaredSouliers };
 }
 
 export const fmtChance = (c: number) => (c >= 1 ? `${Math.round(c)} %` : '< 1 %');

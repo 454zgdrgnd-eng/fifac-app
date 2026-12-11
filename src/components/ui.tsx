@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEMO_MODE } from '@/config';
+import { DATASET, DEMO_MODE } from '@/config';
 import { C, Fonts, R, S } from '@/constants/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -166,7 +166,11 @@ export function Chips<V extends string>({
   onChange: (v: V) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ gap: S.sm, alignItems: 'center' }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -232,7 +236,7 @@ export function DemoBanner() {
   return (
     <View style={styles.demo}>
       <Ionicons name="flask-outline" size={14} color={C.gold} />
-      <Text style={styles.demoText}>Mode démo — données fictives</Text>
+      <Text style={styles.demoText}>{DATASET === 'demo' ? 'Mode démo — données fictives' : 'Aperçu hors ligne'}</Text>
     </View>
   );
 }

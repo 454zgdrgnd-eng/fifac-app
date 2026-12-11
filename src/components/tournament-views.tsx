@@ -8,7 +8,13 @@ import { MatchCard } from './cards';
 import { Card, Empty, Row, SectionTitle, T, TeamDot, type IconName } from './ui';
 
 export function MatchesView({ b }: { b: TournamentBundle }) {
-  if (!b.matches.length) return <Empty title="Pas encore de matchs" text="Le programme sera publié ici." />;
+  if (!b.matches.length) {
+    return b.tournament.status === 'termine' ? (
+      <Empty title="Résultats bientôt en ligne" text="Les scores de cette édition seront ajoutés par la FIFAC." />
+    ) : (
+      <Empty title="Pas encore de matchs" text="Le programme sera publié ici." />
+    );
+  }
   const stages = [...new Set(b.matches.map((m) => m.stage))];
   return (
     <>
@@ -29,6 +35,7 @@ export function MatchesView({ b }: { b: TournamentBundle }) {
 export function StandingsView({ b }: { b: TournamentBundle }) {
   const groups = computeStandings(b.teams, b.matches);
   if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
+  if (!b.matches.some((m) => m.status === 'termine')) return <Empty icon="podium-outline" title="Classement après les premiers matchs" />;
   return (
     <>
       {groups.map(({ group, rows }) => (

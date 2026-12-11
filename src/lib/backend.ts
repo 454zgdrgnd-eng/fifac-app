@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-import { DEMO_MODE, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
+import { DATASET, DEMO_MODE, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
+import { createRealDb } from './real-data';
 
 export type TableName =
   | 'tournaments'
@@ -173,7 +174,7 @@ export const DEMO_CODE = '000000';
 export const DEMO_EMAIL = 'demo@fifac.fr';
 
 function demoBackend(): Backend {
-  const db: DemoDb = createDemoDb();
+  const db: DemoDb = DATASET === 'demo' ? createDemoDb() : createRealDb();
   // Session démo gardée sur le téléphone (comme une vraie session)
   const USER_KEY = 'fifac.demo_user';
   let user: string | null | undefined;

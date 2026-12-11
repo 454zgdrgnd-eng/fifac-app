@@ -210,7 +210,7 @@ export function fmtDate(iso: string | null, withTime = false) {
   if (!iso) return 'Date à venir';
   const d = new Date(iso);
   const date = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  if (!withTime) return date;
+  if (!withTime || (d.getHours() === 0 && d.getMinutes() === 0)) return date; // heure non fixée
   return `${date} · ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 

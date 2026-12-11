@@ -51,7 +51,7 @@ Les critères du Hall of Fame (`HALL_OF_FAME`), la saison (`SEASON`) et le barè
 
 **Commentaires et règles d'Apple** : dès que les utilisateurs peuvent publier, Apple exige un filtre, un signalement, le blocage des utilisateurs abusifs et une modération. Tout est en place : liste de mots interdits (`BANNED_WORDS` dans `src/config.ts`), bouton « … » sur chaque commentaire (Signaler / Masquer les commentaires de ce joueur / Supprimer), et la page Signalements pour les admins. Dans App Store Connect, indique aussi une adresse de contact.
 
-> Tant que Supabase n'est pas branché, l'appli tourne en **mode démo** (données fictives, bandeau « Mode démo »).
+> Tant que Supabase n'est pas branché, l'appli tourne **hors ligne** avec les vraies infos FIFAC connues (Copa Karim et ses 6 équipes, Coupe du Monde 6e édition, Euro 2027, premières unes). Pour tester toutes les fonctionnalités avec des données fictives complètes, mets `EXPO_PUBLIC_DATASET=demo` dans `.env`.
 > En mode démo, le code de connexion est `000000`. Avec `demo@fifac.fr`, tu ouvres un profil déjà rempli. En démo, tout compte connecté a accès à l'espace président.
 
 ---
@@ -71,7 +71,7 @@ Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans l
 ## 2. Brancher la vraie base de données (gratuit)
 
 1. Crée un compte sur [supabase.com](https://supabase.com), puis un projet (région : Europe/Paris).
-2. Va dans **SQL Editor**, crée une nouvelle requête, colle tout le contenu de `supabase/schema.sql` et clique sur **Run**.
+2. Va dans **SQL Editor**, crée une nouvelle requête, colle tout le contenu de `supabase/schema.sql` et clique sur **Run**. Fais pareil avec `supabase/seed.sql` pour partir avec les vraies données FIFAC.
 3. Pour que l'email contienne un **code à 6 chiffres**, va dans **Authentication > Email Templates > Magic Link** et mets `{{ .Token }}` dans le message (ex. « Ton code FIFAC : {{ .Token }} »).
    Avant le lancement, branche un vrai service d'envoi d'emails (**Authentication > SMTP**, par exemple Brevo ou Resend) : celui de Supabase n'envoie que quelques emails par heure.
 4. Crée ton compte depuis l'appli (onglet Profil). Fais pareil pour Farhat, Nadir et Ahmad. Puis, dans **SQL Editor**, donne-leur les droits président :

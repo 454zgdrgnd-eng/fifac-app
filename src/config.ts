@@ -9,6 +9,9 @@ export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
 
 export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
+/** Hors ligne : « reel » = vraies données FIFAC connues, « demo » = données fictives complètes (pour tester). */
+export const DATASET: 'reel' | 'demo' = process.env.EXPO_PUBLIC_DATASET === 'demo' ? 'demo' : 'reel';
+
 /** Lien de la chaîne Twitch FIFAC (laisser vide pour masquer le bouton). */
 export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL || 'https://www.twitch.tv/lafifac';
 

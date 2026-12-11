@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
+import { PayButton } from '@/components/pay-button';
 import { Button, Chips, Empty, ErrorBox, Field, Loading, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -24,6 +25,7 @@ export default function Inscription() {
   const [done, setDone] = useState(false);
 
   const tid = picked && open.some((t) => t.id === picked) ? picked : (open[0]?.id ?? null);
+  const selected = open.find((t) => t.id === tid);
 
   if (loading && !data) return <Loading />;
   if (!open.length) return <Empty icon="lock-closed-outline" title="Pas d'inscriptions ouvertes" text="Reviens bientôt !" />;
@@ -35,8 +37,15 @@ export default function Inscription() {
         <T variant="h2" style={{ textAlign: 'center' }}>
           Inscription envoyée !
         </T>
-        <T style={{ color: C.muted, textAlign: 'center' }}>La FIFAC te recontacte très vite.</T>
-        <Button title="Fermer" onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
+        <T style={{ color: C.muted, textAlign: 'center' }}>
+          {selected?.price ? 'Dernière étape : règle ton inscription pour la valider.' : 'La FIFAC te recontacte très vite.'}
+        </T>
+        {!!selected?.price && (
+          <View style={{ alignSelf: 'stretch', gap: S.sm }}>
+            <PayButton label="Payer mon inscription" price={selected.price} reference={`${name.trim()} – ${selected.name}`} />
+          </View>
+        )}
+        <Button title="Fermer" variant={selected?.price ? 'ghost' : 'gold'} onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
       </Screen>
     );
   }
@@ -71,6 +80,11 @@ export default function Inscription() {
             Tournoi
           </T>
           <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: t.name }))} />
+          {!!selected?.price && (
+            <T variant="small" style={{ color: C.gold }}>
+              Inscription : {selected.price}, à payer juste après pour la valider.
+            </T>
+          )}
         </View>
         <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
         <Field label="Téléphone" value={phone} onChangeText={setPhone} placeholder="06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" />

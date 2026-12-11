@@ -595,3 +595,15 @@ create policy "faire sa compo" on public.manager_lineups for insert
   with check (user_id = auth.uid() and public.is_league_member(league_id));
 create policy "changer sa compo" on public.manager_lineups for update
   using (user_id = auth.uid() and not exists (select 1 from public.five_ratings r where r.five_id = manager_lineups.five_id));
+
+-- =====================================================================
+--  Paiement des inscriptions (lien Revolut + case « Payé » cochée par les admins)
+-- =====================================================================
+alter table public.tournaments add column price text;
+alter table public.registrations add column paid boolean not null default false;
+create policy "admin met à jour les inscriptions" on public.registrations for update using (public.is_admin());
+-- Un joueur ne peut pas se déclarer « payé » lui-même
+drop policy "s'inscrire" on public.registrations;
+create policy "s'inscrire" on public.registrations for insert with check (
+  not paid and exists (select 1 from public.tournaments t where t.id = tournament_id and t.registrations_open)
+);

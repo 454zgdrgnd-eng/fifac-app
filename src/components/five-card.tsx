@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
+import { PayButton } from './pay-button';
 import { Button, Card, Row, T } from './ui';
 
 /** Carte « prochain five » : places restantes + bouton Je viens. */
@@ -70,6 +71,8 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
           <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
         </Row>
       )}
+
+      {mine && !myRank && !!five.price && !compact && <PayButton label="Payer mon five" price={five.price} reference="five" />}
 
       {!closed && (
         <Button

@@ -31,7 +31,7 @@ export default function AdminInscriptions() {
       {groups.map(({ t, regs }) => (
         <View key={t.id} style={{ gap: 12 }}>
           <SectionTitle>
-            {t.name} · {regs.length}
+            {t.name} · {regs.length} inscrits{t.price ? ` · ${regs.filter((r) => r.paid).length} payés` : ''}
           </SectionTitle>
           {regs.map((r) => (
             <Card key={r.id}>
@@ -61,7 +61,28 @@ export default function AdminInscriptions() {
                   <Ionicons name="trash-outline" size={20} color={C.live} />
                 </Pressable>
               </Row>
-              <T variant="small">{r.phone}</T>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <T variant="small">{r.phone}</T>
+                {!!t.price && (
+                  <Pressable
+                    hitSlop={8}
+                    onPress={async () => {
+                      try {
+                        await backend.update('registrations', r.id, { paid: !r.paid });
+                        reload();
+                      } catch (e) {
+                        toast('Erreur', String(e));
+                      }
+                    }}>
+                    <Row style={{ gap: 4 }}>
+                      <Ionicons name={r.paid ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={r.paid ? C.green : C.faint} />
+                      <T variant="small" style={{ color: r.paid ? C.green : C.faint, fontWeight: '700' }}>
+                        {r.paid ? 'Payé' : 'À payer'}
+                      </T>
+                    </Row>
+                  </Pressable>
+                )}
+              </Row>
               {r.message && (
                 <T variant="small" style={{ color: C.muted, fontStyle: 'italic' }}>
                   « {r.message} »

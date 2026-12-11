@@ -12,6 +12,9 @@ export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 /** Lien de la chaîne Twitch FIFAC (laisser vide pour masquer le bouton). */
 export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL || 'https://www.twitch.tv/lafifac';
 
+/** Lien de paiement de la FIFAC (Revolut). */
+export const PAYMENT_URL = process.env.EXPO_PUBLIC_PAYMENT_URL || 'https://revolut.me/rayanwyyw';
+
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 

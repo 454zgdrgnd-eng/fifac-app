@@ -67,6 +67,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
   const [date, setDate] = useState(toLocalInput(t.date));
   const [location, setLocation] = useState(t.location ?? '');
   const [referees, setReferees] = useState(t.referees ?? '');
+  const [price, setPrice] = useState(t.price ?? '');
   const [description, setDescription] = useState(t.description ?? '');
 
   return (
@@ -95,7 +96,8 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
         <Field label="Édition" value={edition} onChangeText={setEdition} />
         <Field label="Date et heure (AAAA-MM-JJ HH:MM)" value={date} onChangeText={setDate} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
-        <Field label="Arbitres" value={referees} onChangeText={setReferees} />
+        <Field label="Arbitres (texte affiché)" value={referees} onChangeText={setReferees} />
+        <Field label="Prix de l'inscription (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="10 €" />
         <Field label="Description" value={description} onChangeText={setDescription} multiline />
         <Button
           title="Enregistrer"
@@ -107,6 +109,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
                 date: parseLocalDateTime(date),
                 location: location.trim() || null,
                 referees: referees.trim() || null,
+                price: price.trim() || null,
                 description: description.trim() || null,
               });
               toast('Enregistré ✅');

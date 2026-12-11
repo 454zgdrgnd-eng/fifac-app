@@ -30,7 +30,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **publier l'équipe de la semaine** de chaque five (avec aperçu), la modifier ou la supprimer ;
 - attribuer les récompenses ;
 - publier une une ;
-- consulter les inscriptions et appeler les inscrits ;
+- consulter les inscriptions, appeler les inscrits et cocher **Payé / À payer** ;
 - **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
 - **Arbitres** : dans chaque tournoi (Réglages), choisis les arbitres de la compétition. Retire-les à la compétition suivante pour leur enlever l'accès ;
 - **Admins** : dans Joueurs, donne ou retire les droits admin ;
@@ -42,6 +42,8 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **Joueurs** : liste des comptes avec les vrais noms, et saisie du **palmarès d'avant l'appli** (titres et récompenses déjà gagnés), pour que le Hall of Fame tienne compte de l'histoire de la FIFAC.
 
 Les critères du Hall of Fame (`HALL_OF_FAME`), la saison (`SEASON`) et le barème du Ballon d'Or (`BALLON_DOR_POINTS`) se changent dans `src/config.ts`. Le vote du Ballon d'Or viendra plus tard.
+
+**Paiements** : bouton « Payer » sur les inscriptions aux tournois (si un prix est renseigné dans Réglages) et aux fives. Il ouvre le lien Revolut de la FIFAC (`PAYMENT_URL` dans `src/config.ts`) : carte, Apple Pay ou Revolut, sans commission d'Apple (service réel, hors appli). L'admin coche ensuite « Payé ». Attention, les paiements par carte via un lien Revolut perso sont plafonnés (souvent 250 £/semaine). Une fois la FIFAC en association, on pourra brancher un paiement automatique (Stripe).
 
 **Notifications** : elles partent toutes seules quand un match passe « En direct », quand l'équipe de la semaine est publiée, quand des inscriptions s'ouvrent et quand un five est créé. Le bouton « Annoncer le live » sert pour Twitch. Elles marchent sur l'appli installée (pas dans Expo Go ni sur le web) : il faut lancer `npx eas-cli@latest init` une fois pour relier le projet à Expo.
 

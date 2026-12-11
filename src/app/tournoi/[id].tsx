@@ -39,7 +39,7 @@ export default function TournoiScreen() {
         )}
         {t.description && <T variant="small">{t.description}</T>}
         {t.registrations_open && (
-          <Button title="S'inscrire" icon="create-outline" onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })} />
+          <Button title={t.price ? `S'inscrire · ${t.price}` : "S'inscrire"} icon="create-outline" onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })} />
         )}
       </Card>
 

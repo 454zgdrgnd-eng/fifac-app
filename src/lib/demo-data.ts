@@ -97,6 +97,7 @@ export function createDemoDb(): DemoDb {
     description: 'Le tournoi du Ramadan qui rassemble tout le monde. Thème spécial Ramadan.',
     status: 'a_venir',
     registrations_open: true,
+    price: '10 €',
   };
   const euro: Tournament = {
     id: 't-euro27',
@@ -396,7 +397,10 @@ export function createDemoDb(): DemoDb {
     goals,
     awards,
     articles,
-    registrations: [],
+    registrations: [
+      { id: 'reg-1', tournament_id: 't-copa1', full_name: 'Karim Amrani', phone: '06 11 22 33 44', position: 'Attaquant', message: null, created_at: '2026-12-08T10:00:00+01:00', paid: true },
+      { id: 'reg-2', tournament_id: 't-copa1', full_name: 'Hadi Kassem', phone: '06 55 66 77 88', position: 'Gardien', message: 'Dispo toute la soirée', created_at: '2026-12-09T18:30:00+01:00', paid: false },
+    ],
     motm_votes,
     profiles,
     profile_identities,

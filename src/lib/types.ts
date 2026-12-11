@@ -18,6 +18,7 @@ export interface Tournament {
   description: string | null;
   status: TournamentStatus;
   registrations_open: boolean;
+  price?: string | null; // prix de l'inscription, ex. « 10 € »
 }
 
 export interface Team {
@@ -84,6 +85,7 @@ export interface Registration {
   position: Position | null;
   message: string | null;
   created_at: string;
+  paid?: boolean; // coché par les admins
 }
 
 export interface WeeklyPlayer {

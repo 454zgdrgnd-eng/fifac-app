@@ -14,6 +14,8 @@ const ALIASES: Record<string, string> = {
   momofarhat: 'mohamedfarhat',
   rodamohsen: 'rodamehsen',
   sajed: 'sajedwehbi',
+  momohmede: 'mohamedhamade',
+  momohamede: 'mohamedhamade',
 };
 
 /** Nom affiché pour une clé de référence, quand la variante est moins complète. */
@@ -21,6 +23,7 @@ export const DISPLAY: Record<string, string> = {
   mohamedfarhat: 'Mohamed Farhat',
   rodamehsen: 'Roda Mehsen',
   sajedwehbi: 'Sajed Wehbi',
+  mohamedhamade: 'Mohamed Hamade',
 };
 
 export const normName = (s: string) => {

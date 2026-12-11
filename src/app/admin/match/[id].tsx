@@ -1,0 +1,198 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
+import { C, R, S } from '@/constants/theme';
+import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
+import { useLoad } from '@/hooks/use-load';
+import { getMatchBundle, tallyVotes } from '@/lib/api';
+import { backend } from '@/lib/backend';
+import type { MatchStatus } from '@/lib/types';
+
+export default function AdminMatch() {
+  const ok = useAdminGuard();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: b, reload } = useLoad(() => getMatchBundle(id), [id], 10_000);
+  const [scorerTeam, setScorerTeam] = useState<string | null>(null);
+  const [scorer, setScorer] = useState<string | null>(null);
+  const [minute, setMinute] = useState('');
+
+  if (!ok || !b) return <Loading />;
+  const { match: m, home, away, players, goals, votes } = b;
+
+  const run = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      reload();
+    } catch (e) {
+      toast('Erreur', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const setScore = (side: 'home' | 'away', delta: number) => {
+    const key = side === 'home' ? 'home_score' : 'away_score';
+    const v = Math.max(0, m[key] + delta);
+    return run(() => backend.update('matches', m.id, { [key]: v }));
+  };
+
+  const addGoal = () =>
+    run(async () => {
+      if (!scorer || !scorerTeam) return;
+      await backend.insert('goals', {
+        match_id: m.id,
+        player_id: scorer,
+        team_id: scorerTeam,
+        minute: minute ? parseInt(minute, 10) : null,
+      });
+      const key = scorerTeam === m.home_team_id ? 'home_score' : 'away_score';
+      await backend.update('matches', m.id, { [key]: m[key] + 1, status: m.status === 'a_venir' ? 'en_direct' : m.status });
+      setScorer(null);
+      setMinute('');
+    });
+
+  const removeGoal = (goalId: string, teamId: string) =>
+    run(async () => {
+      await backend.remove('goals', goalId);
+      const key = teamId === m.home_team_id ? 'home_score' : 'away_score';
+      await backend.update('matches', m.id, { [key]: Math.max(0, m[key] - 1) });
+    });
+
+  const tally = tallyVotes(votes);
+  const ranked = [...players].sort((a, z) => (tally.get(z.id) ?? 0) - (tally.get(a.id) ?? 0));
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: `${home?.name ?? ''} – ${away?.name ?? ''}` }} />
+
+      <Card style={{ gap: S.md }}>
+        <T variant="label">Statut</T>
+        <Chips<MatchStatus>
+          value={m.status}
+          onChange={(v) => run(() => backend.update('matches', m.id, { status: v }))}
+          options={[
+            { value: 'a_venir', label: 'À venir' },
+            { value: 'en_direct', label: '🔴 En direct' },
+            { value: 'termine', label: 'Terminé' },
+          ]}
+        />
+      </Card>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-around' }}>
+          {(['home', 'away'] as const).map((side) => {
+            const team = side === 'home' ? home : away;
+            const score = side === 'home' ? m.home_score : m.away_score;
+            return (
+              <View key={side} style={{ alignItems: 'center', gap: S.sm }}>
+                <Row>
+                  <TeamDot color={team?.color} />
+                  <T variant="h3">{team?.name}</T>
+                </Row>
+                <Text style={styles.score}>{score}</Text>
+                <Row>
+                  <Stepper icon="remove" onPress={() => setScore(side, -1)} />
+                  <Stepper icon="add" onPress={() => setScore(side, 1)} />
+                </Row>
+              </View>
+            );
+          })}
+        </Row>
+        <T variant="small" style={{ color: C.faint, textAlign: 'center', marginTop: S.sm }}>
+          Ajouter un but ci-dessous met aussi le score à jour.
+        </T>
+      </Card>
+
+      <SectionTitle>Ajouter un but</SectionTitle>
+      <Card style={{ gap: S.md }}>
+        <Chips
+          value={scorerTeam}
+          onChange={(v) => {
+            setScorerTeam(v);
+            setScorer(null);
+          }}
+          options={[home, away].filter((t) => !!t).map((t) => ({ value: t!.id, label: t!.name }))}
+        />
+        {scorerTeam && (
+          <Chips
+            value={scorer}
+            onChange={setScorer}
+            options={players.filter((p) => p.team_id === scorerTeam).map((p) => ({ value: p.id, label: p.name }))}
+          />
+        )}
+        <Field label="Minute (optionnel)" value={minute} onChangeText={setMinute} keyboardType="number-pad" />
+        <Button title="But !" icon="football" onPress={addGoal} disabled={!scorer} />
+      </Card>
+
+      {goals.length > 0 && (
+        <Card>
+          {goals.map((g) => (
+            <Row key={g.id} style={{ justifyContent: 'space-between' }}>
+              <T>
+                ⚽ {players.find((p) => p.id === g.player_id)?.name}
+                {g.minute != null ? ` (${g.minute}')` : ''}
+              </T>
+              <Pressable hitSlop={10} onPress={() => confirm('Annuler ce but ?', '', () => removeGoal(g.id, g.team_id))}>
+                <Ionicons name="close-circle-outline" size={20} color={C.live} />
+              </Pressable>
+            </Row>
+          ))}
+        </Card>
+      )}
+
+      <SectionTitle>Homme du match</SectionTitle>
+      <Card style={{ gap: S.md }}>
+        <Button
+          title={m.motm_vote_open ? 'Fermer le vote du public' : 'Ouvrir le vote du public'}
+          icon={m.motm_vote_open ? 'lock-closed-outline' : 'megaphone-outline'}
+          variant={m.motm_vote_open ? 'ghost' : 'gold'}
+          onPress={() => run(() => backend.update('matches', m.id, { motm_vote_open: !m.motm_vote_open }))}
+        />
+        <T variant="small" style={{ color: C.muted }}>
+          {votes.length} vote{votes.length > 1 ? 's' : ''} · touche un joueur pour le désigner homme du match officiel
+        </T>
+        {ranked.map((p) => {
+          const on = m.motm_player_id === p.id;
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => run(() => backend.update('matches', m.id, { motm_player_id: on ? null : p.id }))}
+              style={[styles.pick, on && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Row>
+                  {on && <Ionicons name="star" size={16} color={C.gold} />}
+                  <T style={{ fontWeight: on ? '800' : '500' }}>{p.name}</T>
+                </Row>
+                <T variant="small" style={{ color: C.muted }}>
+                  {tally.get(p.id) ?? 0} votes
+                </T>
+              </Row>
+            </Pressable>
+          );
+        })}
+      </Card>
+
+      <Button
+        title="Supprimer le match"
+        variant="danger"
+        icon="trash-outline"
+        onPress={() => confirm('Supprimer ce match ?', 'Buts et votes seront supprimés.', () => run(() => backend.remove('matches', m.id)))}
+      />
+    </Screen>
+  );
+}
+
+function Stepper({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.stepper, pressed && { opacity: 0.6 }]}>
+      <Ionicons name={icon} size={22} color={C.gold} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  score: { color: C.text, fontSize: 56, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  stepper: { width: 48, height: 44, borderRadius: R.sm, borderWidth: 1, borderColor: C.border, backgroundColor: C.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  pick: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md, backgroundColor: C.cardAlt },
+});

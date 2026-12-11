@@ -1,0 +1,203 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { computeStandings, topScorers, type TournamentBundle } from '@/lib/api';
+import { AWARD_LABELS, type AwardCategory } from '@/lib/types';
+import { C, S } from '@/constants/theme';
+import { MatchCard } from './cards';
+import { Card, Empty, Row, SectionTitle, T, TeamDot, type IconName } from './ui';
+
+export function MatchesView({ b }: { b: TournamentBundle }) {
+  if (!b.matches.length) return <Empty title="Pas encore de matchs" text="Le programme sera publié ici." />;
+  const stages = [...new Set(b.matches.map((m) => m.stage))];
+  return (
+    <>
+      {stages.map((stage) => (
+        <View key={stage} style={{ gap: S.md }}>
+          <SectionTitle>{stage}</SectionTitle>
+          {b.matches
+            .filter((m) => m.stage === stage)
+            .map((m) => (
+              <MatchCard key={m.id} match={m} teams={b.teams} />
+            ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+export function StandingsView({ b }: { b: TournamentBundle }) {
+  const groups = computeStandings(b.teams, b.matches);
+  if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
+  return (
+    <>
+      {groups.map(({ group, rows }) => (
+        <Card key={group} style={{ paddingHorizontal: S.md }}>
+          <T variant="label" style={{ color: C.gold }}>
+            {group}
+          </T>
+          <Row style={styles.headRow}>
+            <Text style={[styles.h, { flex: 1 }]}>Équipe</Text>
+            {['J', 'G', 'N', 'P', '+/-', 'Pts'].map((h) => (
+              <Text key={h} style={[styles.h, styles.cell]}>
+                {h}
+              </Text>
+            ))}
+          </Row>
+          {rows.map((r, i) => (
+            <Row key={r.team.id} style={styles.row}>
+              <Row style={{ flex: 1 }}>
+                <Text style={styles.rank}>{i + 1}</Text>
+                <TeamDot color={r.team.color} size={8} />
+                <T numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
+                  {r.team.name}
+                </T>
+              </Row>
+              {[r.played, r.won, r.drawn, r.lost, r.gf - r.ga].map((v, j) => (
+                <Text key={j} style={[styles.v, styles.cell]}>
+                  {j === 4 && v > 0 ? `+${v}` : v}
+                </Text>
+              ))}
+              <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '800' }]}>{r.points}</Text>
+            </Row>
+          ))}
+        </Card>
+      ))}
+    </>
+  );
+}
+
+export function TeamsView({ b }: { b: TournamentBundle }) {
+  if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
+  return (
+    <>
+      {b.teams.map((t) => {
+        const ps = b.players.filter((p) => p.team_id === t.id);
+        return (
+          <Card key={t.id}>
+            <Row>
+              <TeamDot color={t.color} size={14} />
+              <T variant="h3">{t.name}</T>
+              {t.group_name && (
+                <T variant="small" style={{ color: C.muted, marginLeft: 'auto' }}>
+                  {t.group_name}
+                </T>
+              )}
+            </Row>
+            {ps.map((p) => (
+              <Row key={p.id} style={{ justifyContent: 'space-between' }}>
+                <Row>
+                  <Text style={styles.num}>{p.number ?? ''}</Text>
+                  <T>{p.name}</T>
+                </Row>
+                <T variant="small" style={{ color: C.muted }}>
+                  {p.position ?? ''}
+                </T>
+              </Row>
+            ))}
+            {!ps.length && (
+              <T variant="small" style={{ color: C.muted }}>
+                Effectif à venir
+              </T>
+            )}
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
+const AWARD_ICONS: Record<AwardCategory, IconName> = {
+  soulier_or: 'football',
+  mvp_finale: 'star',
+  meilleur_gardien: 'hand-left',
+  meilleur_defenseur: 'shield',
+};
+
+export function AwardsView({ b }: { b: TournamentBundle }) {
+  const scorers = topScorers(b.goals, b.players);
+  const teamOf = (pid: string) => {
+    const p = b.players.find((x) => x.id === pid);
+    return b.teams.find((t) => t.id === p?.team_id);
+  };
+  const soulier = scorers[0];
+  const awards: { cat: AwardCategory; name: string; team?: string; extra?: string }[] = [];
+  if (soulier) {
+    awards.push({ cat: 'soulier_or', name: soulier.player.name, team: teamOf(soulier.player.id)?.name, extra: `${soulier.goals} buts` });
+  }
+  b.awards
+    .filter((a) => a.category !== 'soulier_or')
+    .forEach((a) => {
+      const p = b.players.find((x) => x.id === a.player_id);
+      if (p) awards.push({ cat: a.category, name: p.name, team: teamOf(p.id)?.name });
+    });
+
+  return (
+    <>
+      {!awards.length && <Empty icon="trophy-outline" title="Récompenses à venir" />}
+      {awards.map((a) => (
+        <Card key={a.cat} gold={a.cat === 'soulier_or'}>
+          <Row>
+            <View style={styles.awardIcon}>
+              <Ionicons name={AWARD_ICONS[a.cat]} size={20} color={C.gold} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T variant="label" style={{ color: C.gold }}>
+                {AWARD_LABELS[a.cat]}
+              </T>
+              <T variant="h3">{a.name}</T>
+              <T variant="small" style={{ color: C.muted }}>
+                {[a.team, a.extra].filter(Boolean).join(' · ')}
+              </T>
+            </View>
+          </Row>
+        </Card>
+      ))}
+      {scorers.length > 0 && (
+        <>
+          <SectionTitle>Classement des buteurs</SectionTitle>
+          <ScorersList scorers={scorers.slice(0, 10)} teamName={(id) => teamOf(id)?.name} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function ScorersList({
+  scorers,
+  teamName,
+}: {
+  scorers: ReturnType<typeof topScorers>;
+  teamName: (playerId: string) => string | undefined;
+}) {
+  return (
+    <Card style={{ gap: S.md }}>
+      {scorers.map((s, i) => (
+        <Row key={s.player.id} style={{ justifyContent: 'space-between' }}>
+          <Row style={{ flex: 1 }}>
+            <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+            <View style={{ flex: 1 }}>
+              <T style={{ fontWeight: '600' }}>{s.player.name}</T>
+              <T variant="small" style={{ color: C.muted }}>
+                {teamName(s.player.id) ?? ''}
+              </T>
+            </View>
+          </Row>
+          <Text style={styles.goals}>{s.goals}</Text>
+        </Row>
+      ))}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  headRow: { borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 6 },
+  row: { paddingVertical: 4 },
+  h: { color: C.faint, fontSize: 11, fontWeight: '700' },
+  cell: { width: 30, textAlign: 'center' },
+  v: { color: C.text, fontSize: 14, fontVariant: ['tabular-nums'] },
+  rank: { color: C.muted, width: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  num: { color: C.gold, width: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  goals: { color: C.gold, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  awardIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' },
+});

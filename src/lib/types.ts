@@ -1,0 +1,105 @@
+export type TournamentStatus = 'a_venir' | 'en_cours' | 'termine';
+export type MatchStatus = 'a_venir' | 'en_direct' | 'termine';
+export type Position = 'Gardien' | 'Défenseur' | 'Milieu' | 'Attaquant';
+export type AwardCategory =
+  | 'soulier_or'
+  | 'mvp_finale'
+  | 'meilleur_gardien'
+  | 'meilleur_defenseur';
+export type ArticleCategory = 'une' | 'communique' | 'satire';
+
+export interface Tournament {
+  id: string;
+  name: string;
+  edition: string | null;
+  date: string | null; // ISO
+  location: string | null;
+  referees: string | null;
+  description: string | null;
+  status: TournamentStatus;
+  registrations_open: boolean;
+}
+
+export interface Team {
+  id: string;
+  tournament_id: string;
+  name: string;
+  group_name: string | null;
+  color: string | null;
+}
+
+export interface Player {
+  id: string;
+  team_id: string;
+  name: string;
+  number: number | null;
+  position: Position | null;
+}
+
+export interface Match {
+  id: string;
+  tournament_id: string;
+  home_team_id: string;
+  away_team_id: string;
+  stage: string; // "Poule A", "Demi-finale", "Finale"...
+  kickoff: string | null; // ISO
+  home_score: number;
+  away_score: number;
+  status: MatchStatus;
+  motm_vote_open: boolean;
+  motm_player_id: string | null; // homme du match officiel
+}
+
+export interface Goal {
+  id: string;
+  match_id: string;
+  player_id: string;
+  team_id: string;
+  minute: number | null;
+}
+
+export interface Award {
+  id: string;
+  tournament_id: string;
+  category: AwardCategory;
+  player_id: string;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  body: string;
+  category: ArticleCategory;
+  published_at: string;
+}
+
+export interface Registration {
+  id: string;
+  tournament_id: string;
+  full_name: string;
+  phone: string;
+  position: Position | null;
+  message: string | null;
+  created_at: string;
+}
+
+export interface Vote {
+  match_id: string;
+  player_id: string;
+}
+
+export const AWARD_LABELS: Record<AwardCategory, string> = {
+  soulier_or: "Soulier d'or",
+  mvp_finale: 'MVP de la finale',
+  meilleur_gardien: 'Meilleur gardien',
+  meilleur_defenseur: 'Meilleur défenseur',
+};
+
+export const CATEGORY_LABELS: Record<ArticleCategory, string> = {
+  une: 'La Une',
+  communique: 'Communiqué officiel',
+  satire: 'Satire',
+};
+
+export const POSITIONS: Position[] = ['Gardien', 'Défenseur', 'Milieu', 'Attaquant'];

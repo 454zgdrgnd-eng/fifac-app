@@ -1,0 +1,101 @@
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { daysUntil, fmtDate, fmtTime } from '@/lib/api';
+import { CATEGORY_LABELS, type Article, type Match, type Team, type Tournament } from '@/lib/types';
+import { C, Fonts, S } from '@/constants/theme';
+import { Card, Pill, Row, T, TeamDot } from './ui';
+
+export function MatchStatusPill({ match }: { match: Match }) {
+  if (match.status === 'en_direct') return <Pill label="En direct" color={C.live} dot />;
+  if (match.status === 'termine') return <Pill label="Terminé" color={C.muted} />;
+  return <Pill label={fmtTime(match.kickoff)} color={C.gold} />;
+}
+
+export function TournamentStatusPill({ t }: { t: Tournament }) {
+  if (t.status === 'en_cours') return <Pill label="En cours" color={C.live} dot />;
+  if (t.status === 'termine') return <Pill label="Terminé" color={C.muted} />;
+  return <Pill label="À venir" color={C.gold} />;
+}
+
+export function MatchCard({ match, teams, href }: { match: Match; teams: Team[]; href?: string }) {
+  const home = teams.find((t) => t.id === match.home_team_id);
+  const away = teams.find((t) => t.id === match.away_team_id);
+  const played = match.status !== 'a_venir';
+  const homeWin = played && match.home_score > match.away_score;
+  const awayWin = played && match.away_score > match.home_score;
+  return (
+    <Card onPress={() => router.push((href ?? `/match/${match.id}`) as never)}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="small" style={{ color: C.muted }}>
+          {match.stage}
+        </T>
+        <MatchStatusPill match={match} />
+      </Row>
+      <TeamLine name={home?.name ?? '?'} color={home?.color} score={played ? match.home_score : null} bold={homeWin} />
+      <TeamLine name={away?.name ?? '?'} color={away?.color} score={played ? match.away_score : null} bold={awayWin} />
+    </Card>
+  );
+}
+
+function TeamLine({ name, color, score, bold }: { name: string; color?: string | null; score: number | null; bold: boolean }) {
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Row>
+        <TeamDot color={color} />
+        <T variant="h3" style={{ fontWeight: bold ? '800' : '500', color: bold || score === null ? C.text : C.muted }}>
+          {name}
+        </T>
+      </Row>
+      <Text style={[styles.score, !bold && score !== null && { color: C.muted }]}>{score ?? '–'}</Text>
+    </Row>
+  );
+}
+
+export function TournamentCard({ t }: { t: Tournament }) {
+  const d = daysUntil(t.date);
+  return (
+    <Card onPress={() => router.push(`/tournoi/${t.id}`)} gold={t.status !== 'termine'}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <TournamentStatusPill t={t} />
+        {t.registrations_open && <Pill label="Inscriptions ouvertes" color={C.green} />}
+      </Row>
+      <T variant="h2">{t.name}</T>
+      {t.edition && <T style={{ color: C.gold, fontWeight: '600' }}>{t.edition}</T>}
+      <T variant="small" style={{ color: C.muted }}>
+        {fmtDate(t.date)}
+        {t.location ? ` · ${t.location}` : ''}
+        {t.status === 'a_venir' && d !== null && d > 0 ? ` · J-${d}` : ''}
+      </T>
+    </Card>
+  );
+}
+
+export function ArticleCard({ a, big }: { a: Article; big?: boolean }) {
+  return (
+    <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Text style={styles.kicker}>{CATEGORY_LABELS[a.category]}</Text>
+        <T variant="small" style={{ color: C.faint }}>
+          {fmtDate(a.published_at)}
+        </T>
+      </Row>
+      <Text style={[styles.headline, big && { fontSize: 28, lineHeight: 33 }]}>{a.title}</Text>
+      {a.subtitle && (
+        <T variant="small" style={{ color: C.muted }} numberOfLines={big ? 3 : 2}>
+          {a.subtitle}
+        </T>
+      )}
+    </Card>
+  );
+}
+
+export function Divider() {
+  return <View style={{ height: 1, backgroundColor: C.border }} />;
+}
+
+const styles = StyleSheet.create({
+  score: { color: C.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], minWidth: 24, textAlign: 'right' },
+  kicker: { color: C.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
+  headline: { color: C.text, fontFamily: Fonts.serif, fontSize: 21, lineHeight: 26, fontWeight: '700' },
+});

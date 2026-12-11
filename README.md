@@ -1,56 +1,109 @@
-# Welcome to your Expo app 👋
+# Appli FIFAC
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec Expo (React Native).
 
-## Get started
+## Ce qu'il y a dedans
 
-1. Install dependencies
+| Onglet | Contenu |
+|---|---|
+| **Accueil** | Prochain tournoi avec compte à rebours, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
+| **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes et récompenses |
+| **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match, **vote du public** (1 vote par téléphone) |
+| **Stats** | Soulier d'or (calculé tout seul à partir des buts), MVP de la finale, meilleur gardien, meilleur défenseur, classement des buteurs |
+| **Journal** | Les unes FIFAC : communiqués, unes, satire |
+| **Plus** | Inscriptions (nom, téléphone, poste), Twitch, **Espace président** |
 
-   ```bash
-   npm install
-   ```
+**Espace président** (réservé aux comptes admin) :
 
-2. Start the app
+- créer des tournois, ouvrir ou fermer les inscriptions, changer le statut ;
+- ajouter les équipes (poule, couleur) et les joueurs (numéro, poste) ;
+- programmer les matchs ;
+- **feuille de match en direct** : passer le match « En direct », ajouter un but (le score se met à jour), ouvrir ou fermer le vote, désigner l'homme du match ;
+- attribuer les récompenses ;
+- publier une une ;
+- consulter les inscriptions et appeler les inscrits.
 
-   ```bash
-   npx expo start
-   ```
+> Tant que Supabase n'est pas branché, l'appli tourne en **mode démo** (données fictives, bandeau « Mode démo »).
+> En mode démo, le mot de passe de l'espace président est `fifac`.
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 1. Tester sur ton iPhone (10 min)
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Il te faut un ordinateur (Mac ou Windows) avec [Node.js](https://nodejs.org) (version LTS).
 
 ```bash
-npm run reset-project
+cd fifac-app
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans le terminal. L'appli s'ouvre en mode démo.
 
-### Other setup steps
+## 2. Brancher la vraie base de données (gratuit)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. Crée un compte sur [supabase.com](https://supabase.com), puis un projet (région : Europe/Paris).
+2. Va dans **SQL Editor**, crée une nouvelle requête, colle tout le contenu de `supabase/schema.sql` et clique sur **Run**.
+3. Va dans **Authentication > Users > Add user** et crée ton compte (email et mot de passe). Fais pareil pour Farhat, Nadir et Ahmad si tu veux qu'ils aient l'accès.
+4. Dans **SQL Editor**, donne-leur les droits président :
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email in ('ton@email.fr');
+   ```
+5. Va dans **Project Settings > API** et copie l'URL et la clé `anon public`.
+6. Copie `.env.example` en `.env` et remplis-le :
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   EXPO_PUBLIC_TWITCH_URL=https://www.twitch.tv/ta-chaine
+   EXPO_PUBLIC_PRIVACY_URL=https://...
+   ```
+7. Relance `npx expo start`. Le bandeau démo disparaît et l'appli est vide, prête pour la prochaine Coupe du Monde.
 
-## Learn more
+La clé `anon` peut être publique. La sécurité est assurée par les règles de la base : le public peut seulement lire, voter (quand le vote est ouvert) et s'inscrire (quand les inscriptions sont ouvertes). Tout le reste est réservé aux admins.
 
-To learn more about developing your project with Expo, look at the following resources:
+## 3. Publier sur l'App Store
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Pas besoin de Mac : la compilation se fait dans le cloud d'Expo (EAS).
 
-## Join the community
+1. Crée un compte gratuit sur [expo.dev](https://expo.dev).
+2. Mets les 4 valeurs du `.env` dans `eas.json`, sous `build > production > env`. Le fichier `.env` n'est pas envoyé au cloud.
+   ```json
+   "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_SUPABASE_URL": "...", "EXPO_PUBLIC_SUPABASE_ANON_KEY": "...", "EXPO_PUBLIC_TWITCH_URL": "...", "EXPO_PUBLIC_PRIVACY_URL": "..." } }
+   ```
+3. Vérifie l'identifiant de l'appli dans `app.json` (`ios.bundleIdentifier`, actuellement `fr.fifac.app`). Il doit être unique sur l'App Store.
+4. Lance la compilation :
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest build --platform ios --profile production
+   ```
+   EAS te demande de te connecter avec ton compte Apple Developer et crée les certificats tout seul.
+5. Envoie la compilation à Apple :
+   ```bash
+   npx eas-cli@latest submit --platform ios --latest
+   ```
+6. Dans [App Store Connect](https://appstoreconnect.apple.com) :
+   - teste d'abord avec **TestFlight** (toi et l'équipe) ;
+   - remplis la fiche : description, captures d'écran iPhone, catégorie Sports ;
+   - **URL de politique de confidentialité** (obligatoire) ;
+   - **Confidentialité de l'app** : déclare « Nom » et « Numéro de téléphone », collectés pour les inscriptions et non utilisés pour du suivi ;
+   - envoie l'appli en validation.
 
-Join our community of developers creating universal apps.
+Pour Android, c'est la même chose avec `--platform android` (compte Google Play, 25 $ une fois).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## À personnaliser
+
+- **Logo** : remplace `assets/images/icon.png` (1024×1024, sans transparence) et `splash-icon.png` par le vrai logo FIFAC. Le logo affiché dans l'appli est dans `src/components/ui.tsx` (`Logo`).
+- **Couleurs** : `src/constants/theme.ts` (noir et or).
+- **Données démo** : `src/lib/demo-data.ts`.
+
+## Structure
+
+```
+src/app/           écrans (1 fichier = 1 écran)
+  (tabs)/          Accueil, Tournois, Stats, Journal, Plus
+  admin/           Espace président
+src/components/    éléments d'interface
+src/lib/           données (Supabase ou démo), calculs (classements, buteurs, votes)
+supabase/          schéma de la base
+```

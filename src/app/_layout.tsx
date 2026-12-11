@@ -1,18 +1,37 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { C } from '@/constants/theme';
 
-SplashScreen.preventAutoHideAsync();
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, primary: C.gold, text: C.text, border: C.border },
+};
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={theme}>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: C.bg },
+          headerTintColor: C.gold,
+          headerTitleStyle: { color: C.text, fontWeight: '700' },
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: C.bg },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="tournoi/[id]" options={{ title: 'Tournoi' }} />
+        <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
+        <Stack.Screen name="article/[id]" options={{ title: '' }} />
+        <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
+        <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
+        <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
+        <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
+        <Stack.Screen name="admin/article" options={{ title: 'Publier une une', presentation: 'modal' }} />
+        <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
+      </Stack>
     </ThemeProvider>
   );
 }

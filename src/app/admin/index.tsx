@@ -98,8 +98,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       <DemoBanner />
       <Row style={{ gap: S.md }}>
         <Button title="Nouvelle une" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
-        <Button title="Inscriptions" icon="people-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
+        <Button title="Inscriptions" icon="create-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
       </Row>
+
+      <Button title="Équipe de la semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} />
 
       <SectionTitle action={showNew ? 'Fermer' : '+ Nouveau'} onAction={() => setShowNew(!showNew)}>
         Tournois

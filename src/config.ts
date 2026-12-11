@@ -10,9 +10,9 @@ export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
 export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
 /** Lien de la chaîne Twitch FIFAC (laisser vide pour masquer le bouton). */
-export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL ?? '';
+export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL || 'https://www.twitch.tv/lafifac';
 
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 
-export const SLOGAN = 'Football associatif';
+export const SLOGAN = 'Foot Sans Filtre';

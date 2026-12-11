@@ -6,19 +6,21 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 
 | Onglet | Contenu |
 |---|---|
-| **Accueil** | Prochain tournoi avec compte à rebours, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
+| **Accueil** | Prochain tournoi avec compte à rebours, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
 | **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes et récompenses |
-| **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match, **vote du public** (1 vote par téléphone) |
+| **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, vote du public (1 vote par téléphone) |
+| **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
 | **Stats** | Soulier d'or (calculé tout seul à partir des buts), MVP de la finale, meilleur gardien, meilleur défenseur, classement des buteurs |
 | **Journal** | Les unes FIFAC : communiqués, unes, satire |
-| **Plus** | Inscriptions (nom, téléphone, poste), Twitch, **Espace président** |
+| **Plus** | Équipe de la semaine, inscriptions (nom, téléphone, poste), Twitch, **Espace président** |
 
 **Espace président** (réservé aux comptes admin) :
 
 - créer des tournois, ouvrir ou fermer les inscriptions, changer le statut ;
 - ajouter les équipes (poule, couleur) et les joueurs (numéro, poste) ;
 - programmer les matchs ;
-- **feuille de match en direct** : passer le match « En direct », ajouter un but (le score se met à jour), ouvrir ou fermer le vote, désigner l'homme du match ;
+- **feuille de match en direct** : passer le match « En direct », ajouter un but (le score se met à jour), désigner l'homme du match choisi par l'arbitre ; pour une finale (étape nommée « Finale »), ouvrir ou fermer le vote du public ;
+- **publier l'équipe de la semaine** de chaque five (avec aperçu), la modifier ou la supprimer ;
 - attribuer les récompenses ;
 - publier une une ;
 - consulter les inscriptions et appeler les inscrits.
@@ -55,7 +57,7 @@ Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans l
    ```
    EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-   EXPO_PUBLIC_TWITCH_URL=https://www.twitch.tv/ta-chaine
+   EXPO_PUBLIC_TWITCH_URL=https://www.twitch.tv/lafifac
    EXPO_PUBLIC_PRIVACY_URL=https://...
    ```
 7. Relance `npx expo start`. Le bandeau démo disparaît et l'appli est vide, prête pour la prochaine Coupe du Monde.
@@ -93,8 +95,8 @@ Pour Android, c'est la même chose avec `--platform android` (compte Google Play
 
 ## À personnaliser
 
-- **Logo** : remplace `assets/images/icon.png` (1024×1024, sans transparence) et `splash-icon.png` par le vrai logo FIFAC. Le logo affiché dans l'appli est dans `src/components/ui.tsx` (`Logo`).
-- **Couleurs** : `src/constants/theme.ts` (noir et or).
+- **Logo** : l'icône et le logo (`assets/images/icon.png`, `logo.png`, `splash-icon.png`) sont redessinés en haute définition d'après le logo FIFAC. Si tu as le fichier original en HD, remplace-les (icône : 1024×1024, sans transparence).
+- **Couleurs** : `src/constants/theme.ts` (bordeaux, crème et or, comme le logo).
 - **Données démo** : `src/lib/demo-data.ts`.
 
 ## Structure

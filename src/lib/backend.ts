@@ -14,7 +14,8 @@ export type TableName =
   | 'awards'
   | 'articles'
   | 'registrations'
-  | 'motm_votes';
+  | 'motm_votes'
+  | 'weekly_teams';
 
 type Row = Record<string, unknown>;
 

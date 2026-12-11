@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -122,7 +123,7 @@ export function Button({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fg = variant === 'gold' ? '#111' : variant === 'danger' ? C.live : C.text;
+  const fg = variant === 'gold' ? C.bg : variant === 'danger' ? C.live : C.text;
   return (
     <Pressable
       onPress={onPress}
@@ -173,7 +174,7 @@ export function Chips<V extends string>({
             key={o.value}
             onPress={() => onChange(o.value)}
             style={[styles.chip, on && { backgroundColor: C.gold, borderColor: C.gold }]}>
-            <Text style={[styles.chipText, on && { color: '#111' }]}>{o.label}</Text>
+            <Text style={[styles.chipText, on && { color: C.bg }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -242,26 +243,13 @@ export function TeamDot({ color, size = 10 }: { color?: string | null; size?: nu
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? C.muted }} />;
 }
 
-export function Logo({ size = 34 }: { size?: number }) {
-  // Wordmark provisoire — à remplacer par le vrai logo (assets/images/logo.png)
+export function Logo({ size = 120 }: { size?: number }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Text style={[styles.logo, { fontSize: size }]}>FIFA</Text>
-      <View
-        style={{
-          width: size * 0.78,
-          height: size * 0.78,
-          borderRadius: size,
-          borderWidth: size * 0.14,
-          borderColor: C.gold,
-          borderRightColor: 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginLeft: 2,
-        }}>
-        <Ionicons name="football" size={size * 0.36} color={C.text} />
-      </View>
-    </View>
+    <Image
+      source={require('@/assets/images/logo.png')}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+      accessibilityLabel="FIFAC — Foot Sans Filtre"
+    />
   );
 }
 
@@ -275,7 +263,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: C.muted },
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
   card: { backgroundColor: C.card, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
-  cardGold: { borderColor: C.gold, backgroundColor: '#1A1709' },
+  cardGold: { borderColor: C.gold, backgroundColor: '#3A0C18' },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -S.sm },
   btn: {
     height: 50,
@@ -323,5 +311,4 @@ const styles = StyleSheet.create({
     borderRadius: R.pill,
   },
   demoText: { color: C.gold, fontSize: 12, fontWeight: '600' },
-  logo: { color: C.text, fontWeight: '900', letterSpacing: -1 },
 });

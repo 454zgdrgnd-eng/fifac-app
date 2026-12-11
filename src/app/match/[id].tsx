@@ -7,7 +7,7 @@ import { MatchStatusPill } from '@/components/cards';
 import { Card, Empty, ErrorBox, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getMatchBundle, myVote, tallyVotes, voteMotm } from '@/lib/api';
+import { fmtDate, getMatchBundle, isFinal, myVote, tallyVotes, voteMotm } from '@/lib/api';
 import type { Player, Team } from '@/lib/types';
 
 function notify(title: string, msg: string) {
@@ -34,6 +34,7 @@ export default function MatchScreen() {
   const totalVotes = votes.length;
   const official = players.find((p) => p.id === m.motm_player_id);
   const showResults = !!voted || !m.motm_vote_open;
+  const final = isFinal(m.stage);
 
   const vote = async (p: Player) => {
     setSending(p.id);
@@ -94,15 +95,20 @@ export default function MatchScreen() {
             <Ionicons name="star" size={22} color={C.gold} />
             <View>
               <T variant="label" style={{ color: C.gold }}>
-                Homme du match
+                {final ? 'MVP de la finale' : 'Homme du match'}
               </T>
               <T variant="h3">{official.name}</T>
+              {!final && (
+                <T variant="small" style={{ color: C.muted }}>
+                  Désigné par l&apos;arbitre
+                </T>
+              )}
             </View>
           </Row>
         </Card>
       )}
 
-      {(m.motm_vote_open || totalVotes > 0) && (
+      {final && (m.motm_vote_open || totalVotes > 0) && (
         <>
           <SectionTitle>
             Vote du public {totalVotes > 0 ? `· ${totalVotes} vote${totalVotes > 1 ? 's' : ''}` : ''}

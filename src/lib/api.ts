@@ -11,6 +11,7 @@ import type {
   Team,
   Tournament,
   Vote,
+  WeeklyTeam,
 } from './types';
 
 /* ---------- Lecture ---------- */
@@ -75,7 +76,11 @@ export const getArticles = (limit?: number) =>
 
 export const getArticle = (id: string) => backend.get<Article>('articles', id);
 
+export const getWeeklyTeams = () =>
+  backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false } });
+
 export interface HomeData {
+  weekly: WeeklyTeam | null;
   tournaments: Tournament[];
   live: Match[];
   recent: Match[];
@@ -84,15 +89,16 @@ export interface HomeData {
 }
 
 export async function getHome(): Promise<HomeData> {
-  const [tournaments, live, recent, articles] = await Promise.all([
+  const [tournaments, live, recent, articles, weekly] = await Promise.all([
     getTournaments(),
     backend.list<Match>('matches', { eq: { status: 'en_direct' } }),
     backend.list<Match>('matches', { eq: { status: 'termine' }, order: { column: 'kickoff', ascending: false }, limit: 3 }),
     getArticles(1),
+    backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false }, limit: 1 }),
   ]);
   const teamIds = [...new Set([...live, ...recent].flatMap((m) => [m.home_team_id, m.away_team_id]))];
   const teams = teamIds.length ? await backend.list<Team>('teams', { in: { column: 'id', values: teamIds } }) : [];
-  return { tournaments, live, recent, teams, article: articles[0] ?? null };
+  return { weekly: weekly[0] ?? null, tournaments, live, recent, teams, article: articles[0] ?? null };
 }
 
 /* ---------- Vote homme du match (1 vote par téléphone) ---------- */
@@ -183,6 +189,9 @@ export function tallyVotes(votes: Vote[]) {
   votes.forEach((v) => count.set(v.player_id, (count.get(v.player_id) ?? 0) + 1));
   return count;
 }
+
+/** Le vote du public est réservé aux finales ; ailleurs, l'arbitre désigne l'homme du match. */
+export const isFinal = (stage: string) => /^(grande\s+)?finale\b/i.test(stage.trim());
 
 /* ---------- Formats ---------- */
 

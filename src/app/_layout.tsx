@@ -25,6 +25,8 @@ export default function RootLayout() {
         <Stack.Screen name="tournoi/[id]" options={{ title: 'Tournoi' }} />
         <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
         <Stack.Screen name="article/[id]" options={{ title: '' }} />
+        <Stack.Screen name="equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
+        <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
         <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
         <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
         <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />

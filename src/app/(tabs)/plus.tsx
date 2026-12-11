@@ -32,6 +32,7 @@ export default function Plus() {
     <Screen topInset>
       <T variant="h1">Plus</T>
       <DemoBanner />
+      <Item icon="people-outline" title="Équipe de la semaine" sub="Le 5 type de chaque five" onPress={() => router.push('/equipe-semaine')} />
       <Item icon="create-outline" title="Inscriptions" sub="Copa Karim, sélection Euro 2027…" onPress={() => router.push('/inscription')} />
       {!!TWITCH_URL && (
         <Item icon="logo-twitch" title="Chaîne Twitch" sub="Les lives de la FIFAC" onPress={() => WebBrowser.openBrowserAsync(TWITCH_URL)} />
@@ -41,7 +42,7 @@ export default function Plus() {
         <Item icon="document-text-outline" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.xl }}>
-        <Logo size={26} />
+        <Logo size={84} />
         <T variant="small" style={{ color: C.muted }}>
           {SLOGAN} · v{Constants.expoConfig?.version ?? '1.0.0'}
         </T>

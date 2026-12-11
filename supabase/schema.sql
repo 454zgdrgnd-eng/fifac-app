@@ -153,3 +153,17 @@ create policy "admin se voit" on public.admins for select using (user_id = auth.
 -- ---------- Les votes ne dévoilent pas l'identifiant du téléphone ----------
 revoke select on public.motm_votes from anon, authenticated;
 grant select (id, match_id, player_id, created_at) on public.motm_votes to anon, authenticated;
+
+-- ---------- Équipe de la semaine (fives) ----------
+create table public.weekly_teams (
+  id uuid primary key default gen_random_uuid(),
+  date timestamptz not null default now(),
+  title text,
+  location text,
+  players jsonb not null default '[]'::jsonb,  -- [{ "name": "...", "note": "..." }] x5 : GB, DEF, DEF, ATT, ATT
+  star_index int check (star_index between 0 and 4),
+  created_at timestamptz not null default now()
+);
+alter table public.weekly_teams enable row level security;
+create policy "lecture publique" on public.weekly_teams for select using (true);
+create policy "admin écrit" on public.weekly_teams for all using (public.is_admin()) with check (public.is_admin());

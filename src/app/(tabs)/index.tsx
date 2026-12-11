@@ -4,8 +4,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
+import { WeeklyPitch } from '@/components/weekly-pitch';
 import { Button, Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
-import { SLOGAN, TWITCH_URL } from '@/config';
+import { TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysUntil, fmtDate, getHome } from '@/lib/api';
@@ -24,8 +25,7 @@ export default function Home() {
   return (
     <Screen topInset refreshing={refreshing} onRefresh={refresh}>
       <View style={{ alignItems: 'center', gap: 4, paddingTop: S.sm }}>
-        <Logo size={40} />
-        <Text style={styles.slogan}>{SLOGAN.toUpperCase()}</Text>
+        <Logo size={132} />
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
@@ -57,6 +57,23 @@ export default function Home() {
           {data.live.map((m) => (
             <MatchCard key={m.id} match={m} teams={data.teams} />
           ))}
+        </>
+      )}
+
+      {data?.weekly && (
+        <>
+          <SectionTitle action="Historique" onAction={() => router.push('/equipe-semaine')}>
+            Équipe de la semaine
+          </SectionTitle>
+          <Card onPress={() => router.push('/equipe-semaine')} style={{ padding: S.sm, gap: S.sm }}>
+            <Row style={{ justifyContent: 'space-between', paddingHorizontal: S.sm, paddingTop: S.xs }}>
+              <T variant="h3">{data.weekly.title ?? 'Five'}</T>
+              <T variant="small" style={{ color: C.muted }}>
+                {fmtDate(data.weekly.date)}
+              </T>
+            </Row>
+            <WeeklyPitch team={data.weekly} />
+          </Card>
         </>
       )}
 
@@ -102,6 +119,5 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  slogan: { color: C.gold, fontSize: 11, fontWeight: '700', letterSpacing: 3 },
   countdown: { color: C.gold, fontSize: 44, fontWeight: '900', letterSpacing: -1 },
 });

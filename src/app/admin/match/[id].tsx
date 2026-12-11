@@ -7,7 +7,7 @@ import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, Team
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getMatchBundle, tallyVotes } from '@/lib/api';
+import { getMatchBundle, isFinal, tallyVotes } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import type { MatchStatus } from '@/lib/types';
 
@@ -59,8 +59,9 @@ export default function AdminMatch() {
       await backend.update('matches', m.id, { [key]: Math.max(0, m[key] - 1) });
     });
 
+  const final = isFinal(m.stage);
   const tally = tallyVotes(votes);
-  const ranked = [...players].sort((a, z) => (tally.get(z.id) ?? 0) - (tally.get(a.id) ?? 0));
+  const ranked = final ? [...players].sort((a, z) => (tally.get(z.id) ?? 0) - (tally.get(a.id) ?? 0)) : players;
 
   return (
     <Screen>
@@ -141,17 +142,25 @@ export default function AdminMatch() {
         </Card>
       )}
 
-      <SectionTitle>Homme du match</SectionTitle>
+      <SectionTitle>{final ? 'MVP de la finale' : "Homme du match (choix de l'arbitre)"}</SectionTitle>
       <Card style={{ gap: S.md }}>
-        <Button
-          title={m.motm_vote_open ? 'Fermer le vote du public' : 'Ouvrir le vote du public'}
-          icon={m.motm_vote_open ? 'lock-closed-outline' : 'megaphone-outline'}
-          variant={m.motm_vote_open ? 'ghost' : 'gold'}
-          onPress={() => run(() => backend.update('matches', m.id, { motm_vote_open: !m.motm_vote_open }))}
-        />
-        <T variant="small" style={{ color: C.muted }}>
-          {votes.length} vote{votes.length > 1 ? 's' : ''} · touche un joueur pour le désigner homme du match officiel
-        </T>
+        {final ? (
+          <>
+            <Button
+              title={m.motm_vote_open ? 'Fermer le vote du public' : 'Ouvrir le vote du public'}
+              icon={m.motm_vote_open ? 'lock-closed-outline' : 'megaphone-outline'}
+              variant={m.motm_vote_open ? 'ghost' : 'gold'}
+              onPress={() => run(() => backend.update('matches', m.id, { motm_vote_open: !m.motm_vote_open }))}
+            />
+            <T variant="small" style={{ color: C.muted }}>
+              {votes.length} vote{votes.length > 1 ? 's' : ''} · touche un joueur pour le désigner MVP officiel
+            </T>
+          </>
+        ) : (
+          <T variant="small" style={{ color: C.muted }}>
+            Touche le joueur choisi par l&apos;arbitre. (Le vote du public est réservé aux finales.)
+          </T>
+        )}
         {ranked.map((p) => {
           const on = m.motm_player_id === p.id;
           return (
@@ -164,9 +173,11 @@ export default function AdminMatch() {
                   {on && <Ionicons name="star" size={16} color={C.gold} />}
                   <T style={{ fontWeight: on ? '800' : '500' }}>{p.name}</T>
                 </Row>
-                <T variant="small" style={{ color: C.muted }}>
-                  {tally.get(p.id) ?? 0} votes
-                </T>
+                {final && (
+                  <T variant="small" style={{ color: C.muted }}>
+                    {tally.get(p.id) ?? 0} votes
+                  </T>
+                )}
               </Row>
             </Pressable>
           );

@@ -84,6 +84,29 @@ export interface Registration {
   created_at: string;
 }
 
+export interface WeeklyPlayer {
+  name: string;
+  note?: string | null; // ex. « Doublé », « Arrêts décisifs »
+}
+
+/** Équipe de la semaine d'un five : 5 joueurs dans l'ordre des postes FIVE_SLOTS. */
+export interface WeeklyTeam {
+  id: string;
+  date: string; // ISO
+  title: string | null; // ex. « Five du jeudi »
+  location: string | null;
+  players: WeeklyPlayer[];
+  star_index: number | null; // homme du five
+}
+
+export const FIVE_SLOTS = [
+  { short: 'GB', label: 'Gardien' },
+  { short: 'DEF', label: 'Défenseur gauche' },
+  { short: 'DEF', label: 'Défenseur droit' },
+  { short: 'ATT', label: 'Attaquant gauche' },
+  { short: 'ATT', label: 'Attaquant droit' },
+] as const;
+
 export interface Vote {
   match_id: string;
   player_id: string;

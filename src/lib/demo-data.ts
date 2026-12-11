@@ -12,6 +12,7 @@ import type {
   Registration,
   Team,
   Tournament,
+  WeeklyTeam,
 } from './types';
 
 export interface DemoDb {
@@ -24,6 +25,7 @@ export interface DemoDb {
   articles: Article[];
   registrations: Registration[];
   motm_votes: { id: string; match_id: string; player_id: string; device_id: string }[];
+  weekly_teams: WeeklyTeam[];
 }
 
 const FIRST = [
@@ -218,5 +220,49 @@ export function createDemoDb(): DemoDb {
     articles,
     registrations: [],
     motm_votes,
+    weekly_teams: [
+      {
+        id: 'w-3',
+        date: '2026-12-10T21:00:00+01:00',
+        title: 'Five du jeudi',
+        location: 'Five Paris 18',
+        players: [
+          { name: 'Hadi K.', note: '3 arrêts décisifs' },
+          { name: 'Walid S.', note: 'Impassable' },
+          { name: 'Jad M.', note: null },
+          { name: 'Rayane B.', note: 'Triplé' },
+          { name: 'Selim T.', note: '2 passes D' },
+        ],
+        star_index: 3,
+      },
+      {
+        id: 'w-2',
+        date: '2026-12-03T21:00:00+01:00',
+        title: 'Five du jeudi',
+        location: 'Five Paris 18',
+        players: [
+          { name: 'Ilyes D.', note: null },
+          { name: 'Omar R.', note: 'Tacle de la soirée' },
+          { name: 'Nabil A.', note: null },
+          { name: 'Ziad F.', note: 'Doublé' },
+          { name: 'Kais H.', note: 'Lucarne' },
+        ],
+        star_index: 4,
+      },
+      {
+        id: 'w-1',
+        date: '2026-11-26T21:00:00+01:00',
+        title: 'Five du jeudi',
+        location: 'Five Paris 18',
+        players: [
+          { name: 'Hadi K.', note: null },
+          { name: 'Bassel Z.', note: null },
+          { name: 'Hamza N.', note: 'Sauvetage sur la ligne' },
+          { name: 'Rayane B.', note: 'Doublé' },
+          { name: 'Fares M.', note: null },
+        ],
+        star_index: 2,
+      },
+    ],
   };
 }

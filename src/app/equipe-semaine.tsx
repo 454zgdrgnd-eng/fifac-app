@@ -1,0 +1,82 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { WeeklyPitch } from '@/components/weekly-pitch';
+import { C, S } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { getWeeklyTeams } from '@/lib/api';
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+export default function EquipeSemaine() {
+  const params = useLocalSearchParams<{ id?: string }>();
+  const { data, loading, refreshing, refresh } = useLoad(getWeeklyTeams);
+  const [picked, setPicked] = useState<string | null>(params.id ?? null);
+
+  if (loading && !data) return <Loading />;
+  if (!data?.length) return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
+
+  const team = data.find((w) => w.id === picked) ?? data[0];
+  const star = team.star_index != null ? team.players[team.star_index] : null;
+
+  // Joueurs les plus souvent dans l'équipe de la semaine
+  const count = new Map<string, number>();
+  data.forEach((w) => w.players.forEach((p) => p.name && count.set(p.name, (count.get(p.name) ?? 0) + 1)));
+  const regulars = [...count.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <DemoBanner />
+      <Chips
+        value={team.id}
+        onChange={setPicked}
+        options={data.map((w, i) => ({ value: w.id, label: i === 0 ? `Cette semaine · ${shortDate(w.date)}` : shortDate(w.date) }))}
+      />
+      <View style={{ gap: 2 }}>
+        <T variant="h2">{team.title ?? 'Five'}</T>
+        <T style={{ color: C.muted }}>
+          {new Date(team.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {team.location ? ` · ${team.location}` : ''}
+        </T>
+      </View>
+
+      <WeeklyPitch team={team} />
+
+      {star && (
+        <Card gold>
+          <Row>
+            <Ionicons name="star" size={24} color={C.gold} />
+            <View style={{ flex: 1 }}>
+              <T variant="label" style={{ color: C.gold }}>
+                Homme du five
+              </T>
+              <T variant="h3">{star.name}</T>
+              {!!star.note && (
+                <T variant="small" style={{ color: C.muted }}>
+                  {star.note}
+                </T>
+              )}
+            </View>
+          </Row>
+        </Card>
+      )}
+
+      {regulars.length > 0 && (
+        <Card style={{ gap: S.md }}>
+          <T variant="label">Les habitués de l&apos;équipe type</T>
+          {regulars.map(([name, n]) => (
+            <Row key={name} style={{ justifyContent: 'space-between' }}>
+              <T style={{ fontWeight: '600' }}>{name}</T>
+              <T style={{ color: C.gold, fontWeight: '800' }}>{n} sélections</T>
+            </Row>
+          ))}
+        </Card>
+      )}
+    </Screen>
+  );
+}

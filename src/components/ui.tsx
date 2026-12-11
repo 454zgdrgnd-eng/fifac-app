@@ -22,6 +22,9 @@ import { C, Fonts, R, S } from '@/constants/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
+/** Largeur max du contenu sur les grands écrans (iPhone Duo ouvert). */
+export const MAX_WIDTH = 680;
+
 export function Screen({
   children,
   refreshing,
@@ -41,7 +44,18 @@ export function Screen({
       style={{ flex: 1, backgroundColor: C.bg }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
-        { padding: S.lg, paddingTop: topInset ? insets.top + S.md : S.lg, paddingBottom: 120, gap: S.lg },
+        {
+          padding: S.lg,
+          paddingTop: topInset ? insets.top + S.md : S.lg,
+          paddingBottom: 120,
+          paddingLeft: Math.max(S.lg, insets.left),
+          paddingRight: Math.max(S.lg, insets.right),
+          gap: S.lg,
+          // Grands écrans (iPhone Duo ouvert) : le contenu reste lisible, centré
+          width: '100%',
+          maxWidth: MAX_WIDTH,
+          alignSelf: 'center',
+        },
         contentStyle,
       ]}
       keyboardShouldPersistTaps="handled"

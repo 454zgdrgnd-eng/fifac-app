@@ -66,9 +66,14 @@ export default function FiveScreen() {
       <DemoBanner />
       <FiveCard b={b} onChange={reload} />
       {!!b.five.notes && <T style={{ color: C.muted }}>{b.five.notes}</T>}
-      {admin && (
+      {admin && new Date(b.five.date).getTime() <= Date.now() && (
+        <T variant="small" style={{ color: C.muted }}>
+          Réservé aux organisateurs : les notes du five font les scores de FIFAC Manager.
+        </T>
+      )}
+      {admin && new Date(b.five.date).getTime() <= Date.now() && (
         <Button
-          title={rated ? 'Modifier les notes' : 'Noter les joueurs'}
+          title={rated ? 'Modifier les notes du five' : 'Noter les joueurs du five'}
           icon="star-half-outline"
           variant={rated ? 'ghost' : 'gold'}
           onPress={() => router.push(`/admin/notes/${b.five.id}`)}

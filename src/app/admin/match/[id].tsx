@@ -7,7 +7,7 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, SectionTitle, 
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getMatchBundle, getMe, isFinal, tallyVotes } from '@/lib/api';
+import { castOrganizerVote, getMatchBundle, getMe, isFinal, tallyVotes } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import type { MatchStatus } from '@/lib/types';
 
@@ -147,47 +147,58 @@ export default function AdminMatch() {
         </Card>
       )}
 
-      <SectionTitle>{final ? 'MVP de la finale' : "Homme du match (choix de l'arbitre)"}</SectionTitle>
-      <Card style={{ gap: S.md }}>
-        {final ? (
-          <>
-            <Button
-              title={m.motm_vote_open ? 'Fermer le vote du public' : 'Ouvrir le vote du public'}
-              icon={m.motm_vote_open ? 'lock-closed-outline' : 'megaphone-outline'}
-              variant={m.motm_vote_open ? 'ghost' : 'gold'}
-              onPress={() => run(() => backend.update('matches', m.id, { motm_vote_open: !m.motm_vote_open }))}
-            />
-            <T variant="small" style={{ color: C.muted }}>
-              {votes.length} vote{votes.length > 1 ? 's' : ''} · touche un joueur pour le désigner MVP officiel
-            </T>
-          </>
-        ) : (
+      <SectionTitle>{final ? 'MVP de la finale · vote des organisateurs' : "Homme du match (choix de l'arbitre)"}</SectionTitle>
+      {final && !isAdmin ? (
+        <Card>
+          <T style={{ color: C.muted }}>Le MVP de la finale est voté par les organisateurs de la FIFAC.</T>
+        </Card>
+      ) : (
+        <Card style={{ gap: S.md }}>
           <T variant="small" style={{ color: C.muted }}>
-            Touche le joueur choisi par l&apos;arbitre. (Le vote du public est réservé aux finales.)
+            {final
+              ? `Touche un joueur pour voter (1 voix par organisateur, modifiable). ${votes.length} vote${votes.length > 1 ? 's' : ''} pour l'instant.`
+              : "Touche le joueur choisi par l'arbitre."}
           </T>
-        )}
-        {ranked.map((p) => {
-          const on = m.motm_player_id === p.id;
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() => run(() => backend.update('matches', m.id, { motm_player_id: on ? null : p.id }))}
-              style={[styles.pick, on && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Row>
-                  {on && <Ionicons name="star" size={16} color={C.gold} />}
-                  <T style={{ fontWeight: on ? '800' : '500' }}>{p.name}</T>
+          {ranked.map((p) => {
+            const on = m.motm_player_id === p.id;
+            const mine = final && votes.some((v) => v.voter_id === me.data?.userId && v.player_id === p.id);
+            const n = tally.get(p.id) ?? 0;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() =>
+                  run(() => (final ? castOrganizerVote(m.id, p.id) : backend.update('matches', m.id, { motm_player_id: on ? null : p.id })))
+                }
+                style={[styles.pick, (final ? mine : on) && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Row>
+                    {on && <Ionicons name="star" size={16} color={C.gold} />}
+                    <T style={{ fontWeight: on || mine ? '800' : '500' }}>{p.name}</T>
+                    {mine && (
+                      <T variant="small" style={{ color: C.gold }}>
+                        mon vote
+                      </T>
+                    )}
+                  </Row>
+                  {final && n > 0 && (
+                    <T variant="small" style={{ color: C.muted }}>
+                      {n} voix
+                    </T>
+                  )}
                 </Row>
-                {final && (
-                  <T variant="small" style={{ color: C.muted }}>
-                    {tally.get(p.id) ?? 0} votes
-                  </T>
-                )}
-              </Row>
-            </Pressable>
-          );
-        })}
-      </Card>
+              </Pressable>
+            );
+          })}
+          {final && ranked[0] && (tally.get(ranked[0].id) ?? 0) > 0 && (
+            <Button
+              title={m.motm_player_id === ranked[0].id ? `MVP validé : ${ranked[0].name}` : `Valider le MVP : ${ranked[0].name}`}
+              icon="star"
+              variant={m.motm_player_id === ranked[0].id ? 'ghost' : 'gold'}
+              onPress={() => run(() => backend.update('matches', m.id, { motm_player_id: ranked[0].id }))}
+            />
+          )}
+        </Card>
+      )}
 
       {isAdmin && (
       <Button

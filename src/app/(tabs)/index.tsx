@@ -12,10 +12,12 @@ import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysUntil, fmtDate, getHome } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
+import { fmtChance, getSeason } from '@/lib/season';
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
+  const season = useLoad(getSeason);
 
   if (loading && !data) return <Loading />;
 
@@ -65,6 +67,30 @@ export default function Home() {
       )}
 
       {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}
+
+      {!!season.data?.ballonDor.length && (
+        <>
+          <SectionTitle action="Classements" onAction={() => router.push('/classements')}>
+            Course au Ballon d&apos;Or
+          </SectionTitle>
+          <Card onPress={() => router.push('/classements')} style={{ gap: S.md }}>
+            {season.data.ballonDor.slice(0, 3).map((p, i) => (
+              <Row key={p.key} style={{ justifyContent: 'space-between' }}>
+                <Row style={{ flex: 1 }}>
+                  <Text style={[styles.podium, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+                  <T style={{ fontWeight: i === 0 ? '800' : '600' }} numberOfLines={1}>
+                    {p.name}
+                  </T>
+                </Row>
+                <T style={{ color: C.gold, fontWeight: '900' }}>{fmtChance(p.chance)}</T>
+              </Row>
+            ))}
+            <T variant="small" style={{ color: C.muted }}>
+              Chances de gagner à l&apos;instant T
+            </T>
+          </Card>
+        </>
+      )}
 
       {data?.weekly && (
         <>
@@ -125,6 +151,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  podium: { color: C.muted, width: 22, fontWeight: '900', fontSize: 16 },
   tagline: { color: C.gold, fontSize: 11, fontWeight: '700', letterSpacing: 3.5 },
   countdown: { color: C.gold, fontSize: 44, fontWeight: '900', letterSpacing: -1 },
 });

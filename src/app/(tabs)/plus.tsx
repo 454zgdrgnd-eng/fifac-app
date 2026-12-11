@@ -52,6 +52,7 @@ export default function Plus() {
         onPress={activate}
       />
       <Item icon="people-outline" title="Équipe de la semaine" sub="Le 5 type de chaque five" onPress={() => router.push('/equipe-semaine')} />
+      <Item icon="podium-outline" title="Classements de la saison" sub="Ballon d'Or, Soulier d'or, Main d'or" onPress={() => router.push('/classements')} />
       <Item icon="star-outline" title="Hall of Fame" sub="Les légendes de la FIFAC" onPress={() => router.push('/hall-of-fame')} />
       <Item icon="create-outline" title="Inscriptions" sub="Copa Karim, sélection Euro 2027…" onPress={() => router.push('/inscription')} />
       {!!TWITCH_URL && (

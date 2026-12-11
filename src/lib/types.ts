@@ -47,7 +47,6 @@ export interface Match {
   home_score: number;
   away_score: number;
   status: MatchStatus;
-  motm_vote_open: boolean;
   motm_player_id: string | null; // homme du match officiel
 }
 
@@ -111,9 +110,12 @@ export const FIVE_SLOTS = [
   { short: 'ATT', label: 'Attaquant droit' },
 ] as const;
 
+/** Vote d'un organisateur pour le MVP de la finale. */
 export interface Vote {
+  id: string;
   match_id: string;
   player_id: string;
+  voter_id: string;
 }
 
 export const AWARD_LABELS: Record<AwardCategory, string> = {

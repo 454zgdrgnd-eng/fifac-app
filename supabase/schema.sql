@@ -46,7 +46,6 @@ create table public.matches (
   home_score int not null default 0,
   away_score int not null default 0,
   status text not null default 'a_venir' check (status in ('a_venir','en_direct','termine')),
-  motm_vote_open boolean not null default false,
   motm_player_id uuid references public.players(id) on delete set null
 );
 
@@ -85,13 +84,14 @@ create table public.registrations (
   created_at timestamptz not null default now()
 );
 
+-- Vote des organisateurs pour le MVP de la finale (secret, réservé aux admins)
 create table public.motm_votes (
   id uuid primary key default gen_random_uuid(),
   match_id uuid not null references public.matches(id) on delete cascade,
   player_id uuid not null references public.players(id) on delete cascade,
-  device_id text not null,
+  voter_id uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now(),
-  unique (match_id, device_id)
+  unique (match_id, voter_id)
 );
 
 -- Comptes autorisés à gérer l'appli (président + équipe FIFAC)
@@ -133,12 +133,11 @@ begin
   end loop;
 end $$;
 
--- Votes : tout le monde peut voir les résultats et voter (si le vote est ouvert)
-create policy "lecture votes" on public.motm_votes for select using (true);
-create policy "voter" on public.motm_votes for insert with check (
-  exists (select 1 from public.matches m where m.id = match_id and m.motm_vote_open)
-);
-create policy "admin votes" on public.motm_votes for delete using (public.is_admin());
+-- Votes MVP : seuls les organisateurs (admins) voient et votent, une voix chacun
+create policy "admins voient les votes" on public.motm_votes for select using (public.is_admin());
+create policy "admin vote" on public.motm_votes for insert with check (public.is_admin() and voter_id = auth.uid());
+create policy "admin change son vote" on public.motm_votes for update using (public.is_admin() and voter_id = auth.uid());
+create policy "admin retire son vote" on public.motm_votes for delete using (public.is_admin() and voter_id = auth.uid());
 
 -- Inscriptions : tout le monde peut s'inscrire (si ouvert), seuls les admins lisent
 create policy "s'inscrire" on public.registrations for insert with check (
@@ -152,9 +151,6 @@ create policy "admin se voit" on public.admins for select using (id = auth.uid()
 create policy "admin gère les admins" on public.admins for insert with check (public.is_admin());
 create policy "admin retire un admin" on public.admins for delete using (public.is_admin());
 
--- ---------- Les votes ne dévoilent pas l'identifiant du téléphone ----------
-revoke select on public.motm_votes from anon, authenticated;
-grant select (id, match_id, player_id, created_at) on public.motm_votes to anon, authenticated;
 
 -- ---------- Équipe de la semaine (fives) ----------
 create table public.weekly_teams (

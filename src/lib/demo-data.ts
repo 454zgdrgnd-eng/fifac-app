@@ -13,6 +13,7 @@ import type {
   FivePayment,
   FiveSignup,
   TournamentReferee,
+  Vote,
   Goal,
   Identity,
   Legacy,
@@ -35,7 +36,7 @@ export interface DemoDb {
   awards: Award[];
   articles: Article[];
   registrations: Registration[];
-  motm_votes: { id: string; match_id: string; player_id: string; device_id: string }[];
+  motm_votes: Vote[];
   weekly_teams: WeeklyTeam[];
   profiles: Profile[];
   profile_identities: Identity[];
@@ -165,7 +166,6 @@ export function createDemoDb(): DemoDb {
     home_score: hs,
     away_score: as,
     status: 'termine',
-    motm_vote_open: false,
     motm_player_id: null,
   }));
 
@@ -211,13 +211,13 @@ export function createDemoDb(): DemoDb {
     { id: 'a-3', tournament_id: cdm.id, category: 'meilleur_defenseur', player_id: pick(T('Argentine'), 'Défenseur') },
   ];
 
-  const motm_votes: DemoDb['motm_votes'] = [];
-  const finalists = players.filter((p) => p.team_id === finale.home_team_id || p.team_id === finale.away_team_id);
-  for (let i = 0; i < 37; i++) {
-    const fav = finalists.find((f) => f.id === finale.motm_player_id);
-    const p = fav && rnd() < 0.45 ? fav : finalists[Math.floor(rnd() * finalists.length)];
-    motm_votes.push({ id: `v-${i}`, match_id: finale.id, player_id: p.id, device_id: `seed-${i}` });
-  }
+  // Votes des organisateurs pour le MVP de la finale (3 organisateurs sur 4 ont voté)
+  const motm_votes: DemoDb['motm_votes'] = ['orga-farhat', 'orga-nadir', 'orga-ahmad'].map((v, i) => ({
+    id: `v-${i}`,
+    match_id: finale.id,
+    player_id: i < 2 ? (finale.motm_player_id ?? pick(lib, 'Attaquant')) : pick(lib, 'Gardien'),
+    voter_id: v,
+  }));
 
   const articles: Article[] = [
     {

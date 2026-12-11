@@ -26,3 +26,17 @@ export const HALL_OF_FAME = {
 
 /** Mots refusés dans les commentaires (filtre simple, à compléter). */
 export const BANNED_WORDS = ['connard', 'connasse', 'pute', 'salope', 'enculé', 'encule', 'fdp', 'ntm', 'nique', 'batard', 'bâtard', 'pd'];
+
+/** Saison en cours (pour le Ballon d'Or, la Main d'or et le Soulier d'or). */
+export const SEASON = { label: '2026-2027', start: '2026-09-01', end: '2027-08-31' };
+
+/** Barème des points de la course au Ballon d'Or (modifiable). */
+export const BALLON_DOR_POINTS = {
+  title: 10, // compétition remportée
+  mvpFinal: 10, // MVP de la finale
+  award: 8, // autre récompense individuelle (Soulier d'or du tournoi, meilleur gardien, meilleur défenseur)
+  motm: 3, // homme du match
+  goal: 1, // but en tournoi
+  weekly: 3, // sélection dans l'équipe de la semaine
+  weeklyStar: 4, // homme du five (en plus)
+};

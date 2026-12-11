@@ -1,5 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import { backend } from './backend';
 import type {
   Article,
@@ -69,7 +67,7 @@ export async function getMatchBundle(id: string): Promise<MatchBundle | null> {
     backend.get<Team>('teams', match.away_team_id),
     backend.list<Player>('players', { in: { column: 'team_id', values: [match.home_team_id, match.away_team_id] } }),
     backend.list<Goal>('goals', { eq: { match_id: id }, order: { column: 'minute' } }),
-    backend.list<Vote>('motm_votes', { eq: { match_id: id }, columns: 'match_id,player_id' }),
+    backend.list<Vote>('motm_votes', { eq: { match_id: id } }).catch(() => [] as Vote[]), // visibles par les organisateurs seulement
   ]);
   return { match, tournament, home, away, players, goals, votes };
 }
@@ -127,27 +125,14 @@ export async function getMe(): Promise<Me> {
   return { userId, profile, identity, isAdmin, refTournaments: refs.map((r) => r.tournament_id) };
 }
 
-/* ---------- Vote homme du match (1 vote par téléphone) ---------- */
+/* ---------- Vote des organisateurs (MVP de la finale) ---------- */
 
-const DEVICE_KEY = 'fifac.device_id';
-const VOTED_KEY = (matchId: string) => `fifac.voted.${matchId}`;
-
-async function deviceId(): Promise<string> {
-  let id = await AsyncStorage.getItem(DEVICE_KEY);
-  if (!id) {
-    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-    await AsyncStorage.setItem(DEVICE_KEY, id);
-  }
-  return id;
-}
-
-export async function myVote(matchId: string): Promise<string | null> {
-  return AsyncStorage.getItem(VOTED_KEY(matchId));
-}
-
-export async function voteMotm(matchId: string, playerId: string) {
-  await backend.insert('motm_votes', { match_id: matchId, player_id: playerId, device_id: await deviceId() });
-  await AsyncStorage.setItem(VOTED_KEY(matchId), playerId);
+export async function castOrganizerVote(matchId: string, playerId: string) {
+  const me = await backend.userId();
+  if (!me) return;
+  const mine = await backend.list<Vote>('motm_votes', { eq: { match_id: matchId, voter_id: me } });
+  if (mine.length) await backend.update('motm_votes', mine[0].id, { player_id: playerId });
+  else await backend.insert('motm_votes', { match_id: matchId, player_id: playerId, voter_id: me });
 }
 
 /* ---------- Inscriptions ---------- */

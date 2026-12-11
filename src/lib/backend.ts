@@ -216,7 +216,7 @@ function demoBackend(): Backend {
     async insert(table, row) {
       await wait();
       if (table === 'motm_votes') {
-        const dup = db.motm_votes.some((v) => v.match_id === row.match_id && v.device_id === row.device_id);
+        const dup = db.motm_votes.some((v) => v.match_id === row.match_id && v.voter_id === row.voter_id);
         if (dup) throw new FriendlyError('Déjà enregistré.');
       }
       const full: Row = { id: `demo-${n++}`, ...row };

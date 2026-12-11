@@ -36,6 +36,7 @@ export default function RootLayout() {
         <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
         <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />
         <Stack.Screen name="admin/fives" options={{ title: 'Fives' }} />
+        <Stack.Screen name="classements" options={{ title: 'Classements de la saison' }} />
         <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
         <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
         <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />

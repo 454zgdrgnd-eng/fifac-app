@@ -8,7 +8,8 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 |---|---|
 | **Accueil** | Prochain tournoi avec compte à rebours, **prochain five (places, Je viens)**, **équipe de la semaine**, matchs en direct, inscriptions ouvertes, dernière une, derniers résultats, bouton Twitch |
 | **Tournois** | Liste des tournois, puis pour chacun : matchs, classement des poules, équipes, récompenses et buteurs (le Soulier d'or se calcule tout seul) |
-| **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, vote du public (1 vote par téléphone) |
+| **Match** | Score en direct (mis à jour toutes les 15 s), buteurs, homme du match **désigné par l'arbitre** ; pour les **finales**, MVP **voté par les organisateurs** (vote secret, 1 voix par admin) |
+| **Classements de la saison** | **Course au Ballon d'Or** (points + % de chances de gagner à l'instant T), **Soulier d'or** de la saison (buts, matchs, moyenne), **Main d'or** (clean sheets, buts encaissés…) |
 | **Équipe de la semaine** | Après chaque five : le 5 type sur un terrain (GB, 2 DEF, 2 ATT), l'homme du five, l'historique des semaines et les habitués |
 | **Journal** | Deux rubriques : **Le Journal** (communiqués, unes, satire) et **Foot Sans Filtre** (vidéos et clips des meilleurs moments des lives). Likes et commentaires partout (joueurs connectés) |
 | **Five** | Date, lieu, prix, places (au choix de l'admin), bouton « Je viens », **liste d'attente automatique** (si quelqu'un se désiste, le premier en attente prend sa place) |
@@ -22,7 +23,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - créer des tournois, ouvrir ou fermer les inscriptions, changer le statut ;
 - ajouter les équipes (poule, couleur) et les joueurs (numéro, poste) ;
 - programmer les matchs ;
-- **feuille de match en direct** : passer le match « En direct », ajouter un but (le score se met à jour), désigner l'homme du match choisi par l'arbitre ; pour une finale (étape nommée « Finale »), ouvrir ou fermer le vote du public ;
+- **feuille de match en direct** : passer le match « En direct », ajouter un but (le score se met à jour), désigner l'homme du match choisi par l'arbitre ; pour une finale (étape nommée « Finale »), chaque organisateur vote pour le MVP, puis « Valider le MVP » ;
 - **publier l'équipe de la semaine** de chaque five (avec aperçu), la modifier ou la supprimer ;
 - attribuer les récompenses ;
 - publier une une ;
@@ -36,7 +37,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **Signalements** : les commentaires signalés par les joueurs, à supprimer ou à garder ;
 - **Joueurs** : liste des comptes avec les vrais noms, et saisie du **palmarès d'avant l'appli** (titres et récompenses déjà gagnés), pour que le Hall of Fame tienne compte de l'histoire de la FIFAC.
 
-Les critères du Hall of Fame se changent dans `src/config.ts` (`HALL_OF_FAME`).
+Les critères du Hall of Fame (`HALL_OF_FAME`), la saison (`SEASON`) et le barème du Ballon d'Or (`BALLON_DOR_POINTS`) se changent dans `src/config.ts`. Le vote du Ballon d'Or viendra plus tard.
 
 **Notifications** : elles partent toutes seules quand un match passe « En direct », quand l'équipe de la semaine est publiée, quand des inscriptions s'ouvrent et quand un five est créé. Le bouton « Annoncer le live » sert pour Twitch. Elles marchent sur l'appli installée (pas dans Expo Go ni sur le web) : il faut lancer `npx eas-cli@latest init` une fois pour relier le projet à Expo.
 

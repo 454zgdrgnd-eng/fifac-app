@@ -307,7 +307,6 @@ function Matches({ b, run }: { b: Bundle; run: Run }) {
                   home_score: 0,
                   away_score: 0,
                   status: 'a_venir',
-                  motm_vote_open: false,
                   motm_player_id: null,
                 });
                 setHome(null);

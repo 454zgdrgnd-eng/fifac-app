@@ -760,3 +760,60 @@ create extension if not exists unaccent;
 create or replace function public.pseudo_key(p text) returns text
 language sql immutable as $$ select regexp_replace(lower(public.unaccent('public.unaccent', p)), '[^a-z0-9]', '', 'g') $$;
 create unique index profiles_pseudo_key on public.profiles (public.pseudo_key(pseudo));
+
+-- =====================================================================
+--  Appli réservée à la communauté : code d'invitation
+--  Sans compte membre, on ne voit que les résultats des tournois
+--  (le dernier événement dans l'appli) et la page de connexion.
+-- =====================================================================
+create table public.app_settings (
+  id int primary key default 1 check (id = 1),
+  invite_code text not null default 'FIFAC2027'
+);
+insert into public.app_settings (id) values (1) on conflict do nothing;
+alter table public.app_settings enable row level security;
+create policy "admin lit et change le code" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
+
+create table public.members (
+  id uuid primary key references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now()
+);
+alter table public.members enable row level security;
+create policy "chacun se voit" on public.members for select using (id = auth.uid() or public.is_admin());
+create policy "admin gère" on public.members for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.is_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.members where id = auth.uid()) or public.is_admin();
+$$;
+
+-- Vérifie le code et ouvre l'accès membre au compte connecté
+create or replace function public.redeem_invite(code text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Connecte-toi d''abord.'; end if;
+  if not exists (select 1 from public.app_settings where upper(trim(invite_code)) = upper(trim(code))) then
+    raise exception 'Code d''invitation incorrect.';
+  end if;
+  insert into public.members (id) values (auth.uid()) on conflict do nothing;
+  return true;
+end $$;
+grant execute on function public.redeem_invite(text) to authenticated;
+
+-- Les comptes déjà créés restent membres
+insert into public.members (id) select id from public.profiles on conflict do nothing;
+
+-- Créer son profil : seulement avec un code d'invitation validé
+drop policy "créer son profil" on public.profiles;
+create policy "créer son profil" on public.profiles for insert with check (id = auth.uid() and public.is_member());
+
+-- Contenu de la communauté : lisible seulement par les membres
+do $$
+declare t text;
+begin
+  foreach t in array array['articles','weekly_teams','profiles','profile_legacy','article_likes','article_comments',
+                           'fives','five_signups','five_ratings','season_awards','photos','photo_likes','photo_comments'] loop
+    execute format('drop policy if exists "lecture publique" on public.%I', t);
+    execute format('create policy "lecture membres" on public.%I for select using (public.is_member())', t);
+  end loop;
+end $$;

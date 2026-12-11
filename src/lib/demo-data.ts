@@ -19,7 +19,9 @@ import type {
   ManagerMember,
   ManagerSquad,
   Prediction,
+  AppSettings,
   MatchPrivate,
+  Member,
   Photo,
   PhotoComment,
   PhotoLike,
@@ -77,6 +79,8 @@ export interface DemoDb {
   photo_likes: PhotoLike[];
   photo_comments: PhotoComment[];
   photo_reports: PhotoReport[];
+  members: Member[];
+  app_settings: AppSettings[];
 }
 
 const FIRST = [
@@ -419,6 +423,8 @@ export function createDemoDb(): DemoDb {
       { id: 'pc-2', photo_id: 'ph-1', user_id: 'prof-hadi', body: 'Revanche la semaine pro', created_at: '2026-12-10T23:02:00+01:00' },
     ],
     photo_reports: [],
+    members: profiles.map((p) => ({ id: p.id, joined_at: '2026-12-01T00:00:00Z' })),
+    app_settings: [{ id: '1', invite_code: 'FIFAC2027' }],
     five_ratings,
     predictions,
     manager_leagues,

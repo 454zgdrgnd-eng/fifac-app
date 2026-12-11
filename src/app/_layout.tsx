@@ -1,15 +1,34 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
 import { NotificationRouter } from '@/components/notification-router';
+import { Loading } from '@/components/ui';
 import { C } from '@/constants/theme';
+import { useMember } from '@/lib/session';
 
 const theme = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, primary: C.gold, text: C.text, border: C.border },
+  colors: {
+    ...DarkTheme.colors,
+    background: C.bg,
+    card: C.bg,
+    primary: C.gold,
+    text: C.text,
+    border: C.border,
+  },
 };
 
 export default function RootLayout() {
+  const { loading, member } = useMember();
+  // Connexion / création de profil → accueil ; déconnexion → page visiteur
+  const was = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (was.current !== null && was.current !== member) router.replace(member ? '/' : '/bienvenue');
+    was.current = member;
+  }, [loading, member]);
+  if (loading) return <Loading />;
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="light" />
@@ -23,33 +42,38 @@ export default function RootLayout() {
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: C.bg },
         }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="tournoi/[id]" options={{ title: 'Tournoi' }} />
-        <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
-        <Stack.Screen name="article/[id]" options={{ title: '' }} />
-        <Stack.Screen name="photo/[id]" options={{ title: 'Photo' }} />
-        <Stack.Screen name="photo/nouvelle" options={{ title: 'Nouvelle photo', presentation: 'modal' }} />
-        <Stack.Screen name="equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
-        <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
-        <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
-        <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
-        <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
-        <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
-        <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
-        <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />
-        <Stack.Screen name="admin/fives" options={{ title: 'Fives' }} />
-        <Stack.Screen name="classements" options={{ title: 'Classements de la saison' }} />
-        <Stack.Screen name="admin/notes/[id]" options={{ title: 'Notes du five' }} />
+        {/* Membres (code d'invitation validé) : toute l'appli */}
+        <Stack.Protected guard={member} redirectTo="/bienvenue">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="tournoi/[id]" options={{ title: 'Tournoi' }} />
+          <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
+          <Stack.Screen name="article/[id]" options={{ title: '' }} />
+          <Stack.Screen name="photo/[id]" options={{ title: 'Photo' }} />
+          <Stack.Screen name="photo/nouvelle" options={{ title: 'Nouvelle photo', presentation: 'modal' }} />
+          <Stack.Screen name="equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
+          <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
+          <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
+          <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
+          <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
+          <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
+          <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
+          <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />
+          <Stack.Screen name="admin/fives" options={{ title: 'Fives' }} />
+          <Stack.Screen name="classements" options={{ title: 'Classements de la saison' }} />
+          <Stack.Screen name="admin/notes/[id]" options={{ title: 'Notes du five' }} />
+          <Stack.Screen name="jeux/manager/index" options={{ title: 'FIFAC Manager' }} />
+          <Stack.Screen name="jeux/manager/[id]" options={{ title: 'Ligue' }} />
+          <Stack.Screen name="jeux/pronos" options={{ title: 'Pronos FIFAC' }} />
+          <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
+          <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
+          <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
+          <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
+          <Stack.Screen name="admin/article" options={{ title: 'Publier', presentation: 'modal' }} />
+          <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
+        </Stack.Protected>
         <Stack.Screen name="profil" options={{ title: '' }} />
-        <Stack.Screen name="jeux/manager/index" options={{ title: 'FIFAC Manager' }} />
-        <Stack.Screen name="jeux/manager/[id]" options={{ title: 'Ligue' }} />
-        <Stack.Screen name="jeux/pronos" options={{ title: 'Pronos FIFAC' }} />
-        <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
-        <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
-        <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
-        <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
-        <Stack.Screen name="admin/article" options={{ title: 'Publier', presentation: 'modal' }} />
-        <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
+        {/* Visiteurs : le dernier événement et la connexion, c'est tout (écran de repli, à laisser en dernier) */}
+        <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

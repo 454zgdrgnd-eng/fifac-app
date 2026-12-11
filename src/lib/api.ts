@@ -1,3 +1,5 @@
+import { DEMO_MODE } from '@/config';
+
 import { backend } from './backend';
 import type {
   Article,
@@ -109,20 +111,24 @@ export interface Me {
   profile: Profile | null;
   identity: Identity | null;
   isAdmin: boolean;
+  /** Code d'invitation validé (ou admin) : accès à toute l'appli. */
+  isMember: boolean;
   /** Compétitions où ce compte est arbitre. */
   refTournaments: string[];
 }
 
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
-  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false, refTournaments: [] };
-  const [profile, identity, isAdmin, refs] = await Promise.all([
+  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false, isMember: false, refTournaments: [] };
+  const [profile, identity, isAdmin, refs, member] = await Promise.all([
     backend.get<Profile>('profiles', userId),
     backend.get<Identity>('profile_identities', userId),
     backend.isAdmin(),
     backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
+    backend.get<{ id: string }>('members', userId).catch(() => null),
   ]);
-  return { userId, profile, identity, isAdmin, refTournaments: refs.map((r) => r.tournament_id) };
+  return { userId, profile, identity, isAdmin, // En démo tout compte est admin : on demande quand même le code aux nouveaux comptes, pour tester
+    isMember: !!member || (isAdmin && !DEMO_MODE), refTournaments: refs.map((r) => r.tournament_id) };
 }
 
 /* ---------- Vote des organisateurs (MVP de la finale) ---------- */
@@ -223,4 +229,53 @@ export function daysUntil(iso: string | null) {
   if (!iso) return null;
   const ms = new Date(iso).getTime() - Date.now();
   return Math.ceil(ms / 86_400_000);
+}
+
+/* ---------- Page visiteur : résultats du dernier événement ---------- */
+
+export interface LastEvent {
+  tournament: Tournament;
+  champion: string | null;
+  final: { home: string; away: string; homeScore: number; awayScore: number; penalties: string | null } | null;
+  mvp: string | null;
+  soulier: string | null;
+  scorers: { name: string; goals: number }[];
+}
+
+export async function getLastEvent(): Promise<LastEvent | null> {
+  const tournaments = await backend.list<Tournament>('tournaments');
+  const t = tournaments
+    .filter((x) => x.status === 'termine' && x.date)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+  if (!t) return null;
+  const [teams, players, matches, goals, awards] = await Promise.all([
+    backend.list<Team>('teams', { eq: { tournament_id: t.id } }),
+    backend.list<Player>('players'),
+    backend.list<Match>('matches', { eq: { tournament_id: t.id } }),
+    backend.list<Goal>('goals'),
+    backend.list<Award>('awards', { eq: { tournament_id: t.id } }),
+  ]);
+  const teamName = (id: string | null) => teams.find((x) => x.id === id)?.name ?? null;
+  const playerName = (id: string | null | undefined) => players.find((p) => p.id === id)?.name ?? null;
+  const f = matches.find((m) => isFinal(m.stage) && m.status === 'termine');
+  const champion =
+    teamName(t.winner_team_id ?? null) ??
+    (f && f.home_score !== f.away_score ? teamName(f.home_score > f.away_score ? f.home_team_id : f.away_team_id) : null);
+  const mIds = new Set(matches.map((m) => m.id));
+  const count = new Map<string, number>();
+  goals.filter((g) => mIds.has(g.match_id)).forEach((g) => count.set(g.player_id, (count.get(g.player_id) ?? 0) + 1));
+  const scorers = [...count.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id, n]) => ({ name: playerName(id) ?? '?', goals: n }));
+  return {
+    tournament: t,
+    champion,
+    final: f
+      ? { home: teamName(f.home_team_id) ?? '?', away: teamName(f.away_team_id) ?? '?', homeScore: f.home_score, awayScore: f.away_score, penalties: f.penalties ?? null }
+      : null,
+    mvp: playerName(f?.motm_player_id) ?? playerName(awards.find((a) => a.category === 'mvp_finale')?.player_id),
+    soulier: playerName(awards.find((a) => a.category === 'soulier_or')?.player_id) ?? scorers[0]?.name ?? null,
+    scorers,
+  };
 }

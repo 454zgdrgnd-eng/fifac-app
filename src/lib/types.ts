@@ -333,3 +333,13 @@ export interface PhotoReport {
   photo_id: string;
   reporter_id: string;
 }
+
+/** Accès membre (code d'invitation validé) */
+export interface Member {
+  id: string;
+  joined_at: string;
+}
+export interface AppSettings {
+  id: string;
+  invite_code: string;
+}

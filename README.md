@@ -34,7 +34,7 @@ Appli officielle de la FIFAC, pour iPhone et Android. Elle est construite avec E
 - **lier les joueurs à leur compte** : quand tu tapes un nom (équipe d'un tournoi ou équipe de la semaine), l'appli propose les comptes correspondants. En choisir un relie ses stats à son profil ;
 - **Arbitres** : dans chaque tournoi (Réglages), choisis les arbitres de la compétition. Retire-les à la compétition suivante pour leur enlever l'accès ;
 - **Admins** : dans Joueurs, donne ou retire les droits admin ;
-- **Notes du five** : sur la page d'un five, « Noter les joueurs » (sur 10, par demi-point ; « absent » = 0). Ces notes font les scores de FIFAC Manager ;
+- **Notes du five** : dans Espace président → Fives, « Noter les joueurs » sous chaque five joué (sur 10, par demi-point ; « absent » = 0). Ces notes font les scores de FIFAC Manager ;
 - **Fives** : crée un five (date, lieu, nombre de places, prix), ouvre ou ferme les inscriptions ; sur la page du five, coche **Payé / À payer** pour chaque joueur (visible seulement par les admins) ;
 - **Publier** : une une, un communiqué, ou une **vidéo Foot Sans Filtre** (envoyée depuis le téléphone, 50 Mo max, ou lien d'un clip Twitch/YouTube) ;
 - **Annoncer le live 🔴** : envoie une notification à tout le monde ;
@@ -128,6 +128,16 @@ Le classement de la saison reprend la feuille « Classement FIFAC » : participa
 - **Défenseur du match** et **gardien du match** : l'arbitre ou l'admin les choisit en bas de la feuille de match (cadenas « Privé »). Ils comptent dans les classements, mais **aucun joueur ne voit combien de fois quelqu'un l'a été**. Côté base, la table `match_private` et les stats importées `player_stats` ne sont lisibles que par les admins ; l'appli ne reçoit qu'un total par joueur.
 - **Homme du match** : reste visible (fiche match et profil).
 - **Classement général** : barème du site FIFAC (Coupe du Monde 100, Ligue des Champions 90, autre tournoi 15, Ballon d'Or 100/90/80, Soulier d'or ou meilleur gardien de la saison 60, récompense de tournoi 40, MVP 25, coach 15).
+
+## Accès réservé à la communauté
+
+- **Sans compte** (ou sans code), l'appli n'affiche qu'une page : les résultats du **dernier événement** (champion, finale, MVP, Soulier d'or, meilleurs buteurs) et le bouton de connexion.
+- Pour **créer un compte**, il faut le **code d'invitation** (au départ `FIFAC2027`). Tu le vois et le changes dans **Espace président → Code d'invitation**. Changer le code ne déconnecte personne : il sert seulement aux nouveaux comptes.
+- Une fois connecté, on **reste connecté** (pas de reconnexion tous les X mois), jusqu'à « Se déconnecter » ou la suppression du compte.
+- Côté base : le contenu de la commu (journal, photos, profils, fives, équipe de la semaine…) n'est lisible que par les membres ; seuls les résultats des tournois sont publics.
+- **Pseudos** : uniques, sans tenir compte des majuscules, accents, espaces et ponctuation (« AliGoal » = « ali goal »).
+- **Validation Apple** : dans les notes pour Apple, donne le code d'invitation et un compte de test.
+- **Option** : à la sortie, demande la distribution « non répertoriée » (l'appli ne se trouve qu'avec ton lien) : developer.apple.com/support/unlisted-app-distribution.
 
 ## Photos (fil Actu)
 

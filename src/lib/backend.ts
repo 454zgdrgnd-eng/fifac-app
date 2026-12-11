@@ -41,7 +41,9 @@ export type TableName =
   | 'photos'
   | 'photo_likes'
   | 'photo_comments'
-  | 'photo_reports';
+  | 'photo_reports'
+  | 'members'
+  | 'app_settings';
 
 type Row = Record<string, unknown>;
 
@@ -298,8 +300,15 @@ function demoBackend(): Backend {
       db.players.forEach((p) => p.profile_id === uid && (p.profile_id = null));
       await setUser(null);
     },
-    async rpc() {
+    async rpc(name, args) {
       await wait();
+      if (name === 'redeem_invite') {
+        const u = await loadUser();
+        if (!u) throw new FriendlyError("Connecte-toi d'abord.");
+        const code = String(args?.code ?? '').trim().toUpperCase();
+        if (code !== db.app_settings[0].invite_code.trim().toUpperCase()) throw new FriendlyError("Code d'invitation incorrect.");
+        if (!db.members.some((m) => m.id === u)) db.members.push({ id: u, joined_at: new Date().toISOString() });
+      }
     },
     async rpcRows<T>(name: string) {
       await wait();

@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/use-load';
 import { getMe, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
 import { checkPseudo } from '@/lib/pseudo';
+import { sessionChanged } from '@/lib/session';
 import { getCareers } from '@/lib/career';
 import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
@@ -20,9 +21,13 @@ export default function ProfilTab() {
   const me = useLoad(getMe);
   if (me.loading && !me.data) return <Loading />;
   const m = me.data;
-  if (!m?.userId) return <Login onDone={me.reload} />;
-  if (!m.profile) return <Onboarding me={m} onDone={me.reload} />;
-  return <MyProfile me={m} onChange={me.reload} />;
+  const changed = () => {
+    me.reload();
+    sessionChanged();
+  };
+  if (!m?.userId) return <Login onDone={changed} />;
+  if (!m.profile) return <Onboarding me={m} onDone={changed} />;
+  return <MyProfile me={m} onChange={me.reload} onSession={changed} />;
 }
 
 /* ---------------- Connexion : email puis code ---------------- */
@@ -126,13 +131,16 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const valid = first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2;
+  const [invite, setInvite] = useState('');
+  const needCode = !me.isMember;
+  const valid = first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2 && (!needCode || invite.trim().length > 0);
 
   const save = async () => {
     if (!me.userId) return;
     setBusy(true);
     setError(null);
     try {
+      if (needCode) await backend.rpc('redeem_invite', { code: invite.trim() });
       const p = await checkPseudo(pseudo, me.userId);
       await backend.upsert('profiles', { id: me.userId, pseudo: p, position });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
@@ -150,6 +158,21 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
       <Screen>
         <T variant="h1">Bienvenue !</T>
         <T style={{ color: C.muted }}>Crée ton profil joueur.</T>
+        {needCode && (
+          <>
+            <Field
+              label="Code d'invitation FIFAC"
+              value={invite}
+              onChangeText={setInvite}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="Demande-le à un organisateur"
+            />
+            <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+              L&apos;appli est réservée à la communauté FIFAC.
+            </T>
+          </>
+        )}
         <Row>
           <View style={{ flex: 1 }}>
             <Field label="Prénom" value={first} onChangeText={setFirst} autoComplete="given-name" />
@@ -177,7 +200,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
 
 /* ---------------- Mon profil ---------------- */
 
-function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
+function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; onSession: () => void }) {
   const careers = useLoad(getCareers);
   const [editing, setEditing] = useState(false);
   const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
@@ -220,7 +243,7 @@ function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
             icon="log-out-outline"
             onPress={async () => {
               await backend.signOut();
-              onChange();
+              onSession();
             }}
           />
           <Button
@@ -230,7 +253,7 @@ function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
             onPress={() =>
               confirm('Supprimer ton compte ?', 'Ton profil et ton nom seront effacés. Les résultats des matchs restent.', async () => {
                 await backend.deleteAccount();
-                onChange();
+                onSession();
               })
             }
           />

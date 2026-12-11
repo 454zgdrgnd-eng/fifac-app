@@ -8,12 +8,15 @@ import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { fmtFiveDate, getFives } from '@/lib/fives';
+import { fiveStarted, fmtFiveDate, getFives } from '@/lib/fives';
+import type { FiveRating } from '@/lib/types';
 
-/** Admin : créer un five (nombre de places au choix), l'ouvrir / le fermer. */
+/** Admin : créer un five (nombre de places au choix), l'ouvrir / le fermer, noter les joueurs après le five (FIFAC Manager). */
 export default function AdminFives() {
   const ok = useAdminGuard();
   const { data, reload } = useLoad(getFives);
+  const ratings = useLoad(() => backend.list<FiveRating>('five_ratings', { columns: 'five_id' }));
+  const rated = new Set((ratings.data ?? []).map((r) => r.five_id));
   const [date, setDate] = useState('');
   const [location, setLocation] = useState('Five Paris 18');
   const [capacity, setCapacity] = useState('10');
@@ -68,6 +71,11 @@ export default function AdminFives() {
       </Card>
 
       {!!data?.length && <SectionTitle>Fives</SectionTitle>}
+      {!!data?.length && (
+        <T variant="small" style={{ color: C.muted }}>
+          Après chaque five, note les joueurs sur 10 : ces notes font les scores de FIFAC Manager.
+        </T>
+      )}
       {data?.map((f) => (
         <Card key={f.id} onPress={() => router.push(`/five/${f.id}`)}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -99,6 +107,16 @@ export default function AdminFives() {
               <Ionicons name="trash-outline" size={20} color={C.live} />
             </Pressable>
           </Row>
+          {fiveStarted(f.date) && (
+            <View style={{ marginTop: S.md }}>
+              <Button
+                title={rated.has(f.id) ? 'Modifier les notes' : 'Noter les joueurs'}
+                icon="star-half-outline"
+                variant={rated.has(f.id) ? 'ghost' : 'gold'}
+                onPress={() => router.push(`/admin/notes/${f.id}`)}
+              />
+            </View>
+          )}
         </Card>
       ))}
     </Screen>

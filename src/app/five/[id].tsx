@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams , router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
-import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T , Button } from '@/components/ui';
+import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -66,19 +66,6 @@ export default function FiveScreen() {
       <DemoBanner />
       <FiveCard b={b} onChange={reload} />
       {!!b.five.notes && <T style={{ color: C.muted }}>{b.five.notes}</T>}
-      {admin && new Date(b.five.date).getTime() <= Date.now() && (
-        <T variant="small" style={{ color: C.muted }}>
-          Réservé aux organisateurs : les notes du five font les scores de FIFAC Manager.
-        </T>
-      )}
-      {admin && new Date(b.five.date).getTime() <= Date.now() && (
-        <Button
-          title={rated ? 'Modifier les notes du five' : 'Noter les joueurs du five'}
-          icon="star-half-outline"
-          variant={rated ? 'ghost' : 'gold'}
-          onPress={() => router.push(`/admin/notes/${b.five.id}`)}
-        />
-      )}
 
       <SectionTitle>
         {admin ? `Joueurs · ${paidCount}/${b.confirmed.length} payés` : rated ? 'Joueurs et notes' : 'Joueurs inscrits'}

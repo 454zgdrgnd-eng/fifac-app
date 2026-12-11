@@ -753,3 +753,10 @@ create policy "joueur envoie ses photos" on storage.objects for insert to authen
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "joueur ou admin supprime une photo" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
+-- Pseudos uniques sans tenir compte des majuscules, accents, espaces et ponctuation
+-- (« AliGoal », « ali goal » et « Ali-Goal » = le même pseudo).
+create extension if not exists unaccent;
+create or replace function public.pseudo_key(p text) returns text
+language sql immutable as $$ select regexp_replace(lower(public.unaccent('public.unaccent', p)), '[^a-z0-9]', '', 'g') $$;
+create unique index profiles_pseudo_key on public.profiles (public.pseudo_key(pseudo));

@@ -84,3 +84,6 @@ export async function saveRatings(fiveId: string, ratings: Record<string, number
     }),
   );
 }
+
+/** Le five a-t-il commencé ? (pour noter les joueurs) */
+export const fiveStarted = (iso: string) => new Date(iso).getTime() <= Date.now();

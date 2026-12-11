@@ -11,6 +11,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
+import { checkPseudo } from '@/lib/pseudo';
 import { getCareers } from '@/lib/career';
 import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
@@ -132,12 +133,13 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await backend.upsert('profiles', { id: me.userId, pseudo: pseudo.trim(), position });
+      const p = await checkPseudo(pseudo, me.userId);
+      await backend.upsert('profiles', { id: me.userId, pseudo: p, position });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
       enablePush().catch(() => {}); // propose les notifications au premier passage
       onDone();
     } catch (e) {
-      setError(e instanceof Error && e.message.includes('Déjà') ? 'Ce pseudo est déjà pris.' : String(e));
+      setError(e instanceof Error ? (e.message.includes('Déjà') ? 'Ce pseudo est déjà pris, choisis-en un autre.' : e.message) : String(e));
     } finally {
       setBusy(false);
     }
@@ -184,12 +186,13 @@ function MyProfile({ me, onChange }: { me: Me; onChange: () => void }) {
 
   const save = async () => {
     try {
-      await backend.update('profiles', me.userId!, { pseudo: pseudo.trim(), position });
+      const p = await checkPseudo(pseudo, me.userId!);
+      await backend.update('profiles', me.userId!, { pseudo: p, position });
       setEditing(false);
       onChange();
       careers.reload();
     } catch (e) {
-      toast('Erreur', e instanceof Error && e.message.includes('Déjà') ? 'Ce pseudo est déjà pris.' : String(e));
+      toast('Pseudo', e instanceof Error ? (e.message.includes('Déjà') ? 'Ce pseudo est déjà pris, choisis-en un autre.' : e.message) : String(e));
     }
   };
 

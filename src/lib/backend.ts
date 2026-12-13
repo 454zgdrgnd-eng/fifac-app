@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
@@ -285,6 +286,14 @@ function demoBackend(): Backend {
     await ready;
     await wait();
   };
+  // Photos de la démo : copiées dans les documents de l'app. Le dossier de l'app change d'adresse
+  // quand on la réinstalle : on remet l'adresse actuelle à la lecture.
+  const LOCAL = /file:\/\/[^"]*?\/Documents\/fifac-photos\//g;
+  const local = (r: Row): Row => {
+    const json = JSON.stringify(r);
+    if (!json.includes('/Documents/fifac-photos/')) return { ...r };
+    return JSON.parse(json.replace(LOCAL, () => `${Paths.document.uri.replace(/\/?$/, '/')}fifac-photos/`)) as Row;
+  };
 
   return {
     async list<T>(table: TableName, opts: ListOptions = {}) {
@@ -310,12 +319,12 @@ function demoBackend(): Backend {
         });
       }
       if (opts.limit) rows = rows.slice(0, opts.limit);
-      return rows.map((r) => ({ ...r })) as T[];
+      return rows.map(local) as T[];
     },
     async get<T>(table: TableName, id: string) {
       await start();
       const r = tbl(table).find((x) => x.id === id);
-      return (r ? { ...r } : null) as T | null;
+      return (r ? local(r) : null) as T | null;
     },
     async insert(table, row) {
       await start();
@@ -374,7 +383,9 @@ function demoBackend(): Backend {
       if (name === 'redeem_invite') {
         const u = await loadUser();
         if (!u) throw new FriendlyError("Connecte-toi d'abord.");
-        const code = String(args?.code ?? '').trim().toUpperCase();
+        const code = String(args?.code ?? '')
+          .trim()
+          .toUpperCase();
         if (code !== db.app_settings[0].invite_code.trim().toUpperCase()) throw new FriendlyError("Code d'invitation incorrect.");
         await run({ k: 'member', id: u, at: new Date().toISOString() });
       }
@@ -419,9 +430,14 @@ function demoBackend(): Backend {
         });
       return [...tot.values()] as T[];
     },
-    async upload(_bucket, _path, uri) {
+    async upload(_bucket, path, uri) {
       await wait();
-      return uri;
+      if (Platform.OS === 'web') return uri;
+      const dir = new Directory(Paths.document, 'fifac-photos');
+      dir.create({ idempotent: true, intermediates: true });
+      const dest = new File(dir, path.replace(/[^\w.-]/g, '_'));
+      await new File(uri).copy(dest);
+      return dest.uri;
     },
   };
 }

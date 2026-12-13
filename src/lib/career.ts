@@ -68,7 +68,9 @@ export async function getCareers(): Promise<Career[]> {
 
   // Regroupement : compte du joueur, sinon nom
   const keyOfProfile = (id: string) => id;
-  const keyOfName = (name: string) => `n:${normName(name)}`;
+  // Un compte relié à un nom de l'historique récupère tout ce qui a été fait sous ce nom
+  const linked = new Map(profiles.filter((p) => p.player_key).map((p) => [`n:${p.player_key}`, p.id]));
+  const keyOfName = (name: string) => linked.get(`n:${normName(name)}`) ?? `n:${normName(name)}`;
   const byKey = new Map<string, { profile: Profile; hasAccount: boolean; playerIds: Set<string>; teamIds: Set<string> }>();
   const get = (key: string, profile: Profile, hasAccount: boolean) => {
     if (!byKey.has(key)) byKey.set(key, { profile, hasAccount, playerIds: new Set(), teamIds: new Set() });
@@ -77,17 +79,20 @@ export async function getCareers(): Promise<Career[]> {
   profiles.forEach((p) => get(keyOfProfile(p.id), p, true));
   players.forEach((pl) => {
     const prof = pl.profile_id ? profiles.find((p) => p.id === pl.profile_id) : null;
-    const entry = prof
-      ? get(keyOfProfile(prof.id), prof, true)
+    const owner = prof ?? profiles.find((p) => p.id === keyOfName(pl.name));
+    const entry = owner
+      ? get(keyOfProfile(owner.id), owner, true)
       : get(keyOfName(pl.name), { id: keyOfName(pl.name), pseudo: displayName(pl.name), position: pl.position }, false);
     entry.playerIds.add(pl.id);
     entry.teamIds.add(pl.team_id);
   });
-  const weeklyKey = (wp: { name: string; profile_id?: string | null }) => (wp.profile_id ? keyOfProfile(wp.profile_id) : keyOfName(wp.name));
+  const weeklyKey = (wp: { name: string; profile_id?: string | null }) =>
+    wp.profile_id ? keyOfProfile(wp.profile_id) : keyOfName(wp.name);
   weekly.forEach((w) =>
     w.players.forEach((wp) => {
       if (!wp.name || wp.name === '—') return;
-      if (!byKey.has(weeklyKey(wp)) && !wp.profile_id) get(keyOfName(wp.name), { id: keyOfName(wp.name), pseudo: displayName(wp.name), position: null }, false);
+      if (!byKey.has(weeklyKey(wp)) && !wp.profile_id)
+        get(keyOfName(wp.name), { id: keyOfName(wp.name), pseudo: displayName(wp.name), position: null }, false);
     }),
   );
   seasonAwards.forEach((s) => {
@@ -129,7 +134,12 @@ export async function getCareers(): Promise<Career[]> {
       .filter((a) => ids.has(a.player_id))
       .forEach((a) => {
         awardsList.push({ label: `${AWARD_LABELS[a.category]} · ${tName(a.tournament_id)}` });
-        allTime += a.category === 'mvp_finale' ? ALL_TIME_POINTS.mvpFinal : a.category === 'meilleur_coach' ? ALL_TIME_POINTS.coach : ALL_TIME_POINTS.award;
+        allTime +=
+          a.category === 'mvp_finale'
+            ? ALL_TIME_POINTS.mvpFinal
+            : a.category === 'meilleur_coach'
+              ? ALL_TIME_POINTS.coach
+              : ALL_TIME_POINTS.award;
       });
     seasonAwards
       .filter((s) => (s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name)) === key)
@@ -150,7 +160,9 @@ export async function getCareers(): Promise<Career[]> {
     const weeklyN = weekly.filter((w) => w.players.some((p) => p.name && weeklyKey(p) === key)).length;
 
     const met =
-      Number(titles.length >= HALL_OF_FAME.titles) + Number(awardsList.length >= HALL_OF_FAME.awards) + Number(weeklyN >= HALL_OF_FAME.weekly);
+      Number(titles.length >= HALL_OF_FAME.titles) +
+      Number(awardsList.length >= HALL_OF_FAME.awards) +
+      Number(weeklyN >= HALL_OF_FAME.weekly);
     const rating = Math.min(
       99,
       Math.round(60 + Math.min(goalsN, 40) * 0.4 + titles.length * 3 + awardsList.length * 2 + weeklyN + motm * 0.5),

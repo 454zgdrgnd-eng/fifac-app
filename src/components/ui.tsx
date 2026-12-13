@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DATASET, DEMO_MODE } from '@/config';
 import { C, Fonts, R, S } from '@/constants/theme';
+import { bump, tap } from '@/lib/haptics';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -60,7 +61,16 @@ export function Screen({
       ]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
-        onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={C.gold} /> : undefined
+        onRefresh ? (
+          <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={() => {
+              bump();
+              onRefresh();
+            }}
+            tintColor={C.gold}
+          />
+        ) : undefined
       }>
       {children}
     </ScrollView>
@@ -99,7 +109,12 @@ export function Card({
   const s = [styles.card, gold && styles.cardGold, style];
   if (!onPress) return <View style={s}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { opacity: 0.75 }]}>
+    <Pressable
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [s, pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] }]}>
       {children}
     </Pressable>
   );
@@ -110,7 +125,12 @@ export function SectionTitle({ children, action, onAction }: { children: ReactNo
     <View style={styles.sectionRow}>
       <T variant="label">{children}</T>
       {action && (
-        <Pressable onPress={onAction} hitSlop={10}>
+        <Pressable
+          onPress={() => {
+            tap();
+            onAction?.();
+          }}
+          hitSlop={10}>
           <T variant="small" style={{ color: C.gold }}>
             {action}
           </T>
@@ -140,7 +160,10 @@ export function Button({
   const fg = variant === 'gold' ? C.bg : variant === 'danger' ? C.live : C.text;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.btn,
@@ -190,7 +213,10 @@ export function Chips<V extends string>({
         return (
           <Pressable
             key={o.value}
-            onPress={() => onChange(o.value)}
+            onPress={() => {
+              tap();
+              onChange(o.value);
+            }}
             style={[styles.chip, on && { backgroundColor: C.gold, borderColor: C.gold }]}>
             <Text style={[styles.chipText, on && { color: C.bg }]}>{o.label}</Text>
           </Pressable>
@@ -208,7 +234,11 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
           {label}
         </T>
       )}
-      <TextInput placeholderTextColor={C.faint} {...props} style={[styles.input, props.multiline && { minHeight: 110, textAlignVertical: 'top' }, props.style]} />
+      <TextInput
+        placeholderTextColor={C.faint}
+        {...props}
+        style={[styles.input, props.multiline && { minHeight: 110, textAlignVertical: 'top' }, props.style]}
+      />
     </View>
   );
 }
@@ -246,7 +276,8 @@ export function ErrorBox({ message }: { message: string }) {
 }
 
 export function DemoBanner() {
-  if (!DEMO_MODE) return null;
+  // Seulement pour les données fictives : avec les vraies données, rien à signaler.
+  if (!DEMO_MODE || DATASET !== 'demo') return null;
   return (
     <View style={styles.demo}>
       <Ionicons name="flask-outline" size={14} color={C.gold} />
@@ -261,6 +292,120 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 
 export function TeamDot({ color, size = 10 }: { color?: string | null; size?: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? C.muted }} />;
+}
+
+/** Liste groupée façon Réglages iPhone. */
+export function ListGroup({ children, title, footer }: { children: ReactNode; title?: string; footer?: string }) {
+  const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return (
+    <View style={{ gap: 6 }}>
+      {!!title && <Text style={styles.groupTitle}>{title}</Text>}
+      <View style={styles.group}>
+        {items.map((child, i) => (
+          <View key={i}>
+            {i > 0 && <View style={styles.sep} />}
+            {child}
+          </View>
+        ))}
+      </View>
+      {!!footer && <Text style={styles.groupFooter}>{footer}</Text>}
+    </View>
+  );
+}
+
+export function ListRow({
+  icon,
+  iconBg = C.goldSoft,
+  iconColor = C.gold,
+  title,
+  value,
+  onPress,
+  left,
+  danger,
+  chevron = true,
+}: {
+  icon?: IconName;
+  iconBg?: string;
+  iconColor?: string;
+  title: string;
+  value?: string | null;
+  onPress?: () => void;
+  left?: ReactNode;
+  danger?: boolean;
+  chevron?: boolean;
+}) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
+      style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: C.cardAlt }]}>
+      {left ??
+        (icon && (
+          <View style={[styles.listIcon, { backgroundColor: iconBg }]}>
+            <Ionicons name={icon} size={17} color={iconColor} />
+          </View>
+        ))}
+      <Text style={[styles.listTitle, danger && { color: C.live }]} numberOfLines={1}>
+        {title}
+      </Text>
+      {!!value && (
+        <Text style={styles.listValue} numberOfLines={1}>
+          {value}
+        </Text>
+      )}
+      {onPress && chevron && <Ionicons name="chevron-forward" size={16} color={C.faint} />}
+    </Pressable>
+  );
+}
+
+/** Sélecteur à onglets façon iPhone (2 à 4 choix). */
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (v: V) => void;
+}) {
+  return (
+    <View style={styles.seg}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              if (!on) tap();
+              onChange(o.value);
+            }}
+            style={[styles.segItem, on && styles.segOn]}>
+            <Text style={[styles.segText, on && { color: C.bg }]} numberOfLines={1}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Cartes à faire glisser sur le côté. */
+export function Carousel({ children, itemWidth }: { children: ReactNode; itemWidth: number }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={itemWidth + S.md}
+      decelerationRate="fast"
+      style={{ marginHorizontal: -S.lg, flexGrow: 0 }}
+      contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.md }}>
+      {children}
+    </ScrollView>
+  );
 }
 
 /** Logo FIFAC (wordmark crème et or). */
@@ -333,4 +478,16 @@ const styles = StyleSheet.create({
     borderRadius: R.pill,
   },
   demoText: { color: C.gold, fontSize: 12, fontWeight: '600' },
+  seg: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 10, padding: 3, borderWidth: 1, borderColor: C.border },
+  segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  segOn: { backgroundColor: C.gold },
+  segText: { color: C.text, fontSize: 14, fontWeight: '700' },
+  group: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  groupTitle: { color: C.muted, fontSize: 13, fontWeight: '600', marginLeft: S.md, textTransform: 'uppercase', letterSpacing: 0.6 },
+  groupFooter: { color: C.faint, fontSize: 12, marginHorizontal: S.md },
+  sep: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 56 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.md, minHeight: 52, paddingVertical: 8 },
+  listIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  listTitle: { flex: 1, color: C.text, fontSize: 16, fontWeight: '500' },
+  listValue: { color: C.muted, fontSize: 15, maxWidth: '45%' },
 });

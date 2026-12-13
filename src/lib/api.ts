@@ -1,6 +1,7 @@
 import { DEMO_MODE } from '@/config';
 
 import { backend } from './backend';
+import { normName } from './names';
 import { avatarMap, getMonthlyAwards, withAvatars } from './player-photo';
 import type {
   Article,
@@ -12,6 +13,7 @@ import type {
   Player,
   Profile,
   Registration,
+  SeasonAward,
   Team,
   Tournament,
   TournamentReferee,
@@ -21,8 +23,7 @@ import type {
 
 /* ---------- Lecture ---------- */
 
-export const getTournaments = () =>
-  backend.list<Tournament>('tournaments', { order: { column: 'date', ascending: false } });
+export const getTournaments = () => backend.list<Tournament>('tournaments', { order: { column: 'date', ascending: false } });
 
 export const getTournament = (id: string) => backend.get<Tournament>('tournaments', id);
 
@@ -130,6 +131,35 @@ export interface Me {
   refTournaments: string[];
 }
 
+/**
+ * Relie un compte à son nom dans l'historique (tournois, récompenses, équipes de la semaine),
+ * si son prénom + nom correspond à un joueur connu et que personne d'autre ne l'a déjà.
+ * Renvoie la clé trouvée, ou null.
+ */
+export async function linkHistory(userId: string, first: string, last: string): Promise<string | null> {
+  const key = normName(`${first} ${last}`);
+  if (key.length < 4) return null;
+  const [players, seasonAwards, weekly, monthly, profiles] = await Promise.all([
+    backend.list<Player>('players'),
+    backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
+    backend.list<WeeklyTeam>('weekly_teams'),
+    backend.list<MonthlyAward>('monthly_awards').catch(() => [] as MonthlyAward[]),
+    backend.list<Profile>('profiles'),
+  ]);
+  const names = [
+    ...players.map((p) => p.name),
+    ...seasonAwards.map((s) => s.player_name),
+    ...weekly.flatMap((w) => w.players.map((p) => p.name)),
+    ...monthly.map((m) => m.name),
+  ];
+  if (!names.some((n) => n && normName(n) === key)) return null;
+  if (profiles.some((p) => p.id !== userId && p.player_key === key)) return null;
+  await backend.update('profiles', userId, { player_key: key });
+  return key;
+}
+
+let linkTried = false;
+
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
   if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false, isMember: false, refTournaments: [] };
@@ -140,8 +170,20 @@ export async function getMe(): Promise<Me> {
     backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
     backend.get<{ id: string }>('members', userId).catch(() => null),
   ]);
-  return { userId, profile, identity, isAdmin, // En démo tout compte est admin : on demande quand même le code aux nouveaux comptes, pour tester
-    isMember: !!member || (isAdmin && !DEMO_MODE), refTournaments: refs.map((r) => r.tournament_id) };
+  // Comptes créés avant la liaison automatique : on la tente une fois
+  if (profile && identity && !profile.player_key && !linkTried) {
+    linkTried = true;
+    const key = await linkHistory(userId, identity.first_name, identity.last_name).catch(() => null);
+    if (key) profile.player_key = key;
+  }
+  return {
+    userId,
+    profile,
+    identity,
+    isAdmin, // En démo tout compte est admin : on demande quand même le code aux nouveaux comptes, pour tester
+    isMember: !!member || (isAdmin && !DEMO_MODE),
+    refTournaments: refs.map((r) => r.tournament_id),
+  };
 }
 
 /* ---------- Vote des organisateurs (MVP de la finale) ---------- */
@@ -156,8 +198,7 @@ export async function castOrganizerVote(matchId: string, playerId: string) {
 
 /* ---------- Inscriptions ---------- */
 
-export const submitRegistration = (r: Omit<Registration, 'id' | 'created_at'>) =>
-  backend.insert('registrations', r);
+export const submitRegistration = (r: Omit<Registration, 'id' | 'created_at'>) => backend.insert('registrations', r);
 
 /* ---------- Calculs ---------- */
 
@@ -189,19 +230,33 @@ export function computeStandings(teams: Team[], matches: Match[]): { group: stri
       const h = byTeam.get(m.home_team_id);
       const a = byTeam.get(m.away_team_id);
       if (!h || !a) return;
-      h.played++; a.played++;
-      h.gf += m.home_score; h.ga += m.away_score;
-      a.gf += m.away_score; a.ga += m.home_score;
-      if (m.home_score > m.away_score) { h.won++; a.lost++; h.points += 3; }
-      else if (m.home_score < m.away_score) { a.won++; h.lost++; a.points += 3; }
-      else { h.drawn++; a.drawn++; h.points++; a.points++; }
+      h.played++;
+      a.played++;
+      h.gf += m.home_score;
+      h.ga += m.away_score;
+      a.gf += m.away_score;
+      a.ga += m.home_score;
+      if (m.home_score > m.away_score) {
+        h.won++;
+        a.lost++;
+        h.points += 3;
+      } else if (m.home_score < m.away_score) {
+        a.won++;
+        h.lost++;
+        a.points += 3;
+      } else {
+        h.drawn++;
+        a.drawn++;
+        h.points++;
+        a.points++;
+      }
     });
 
   return [...groups.entries()]
     .sort(([x], [y]) => x.localeCompare(y))
     .map(([group, rows]) => ({
       group,
-      rows: rows.sort((x, y) => y.points - x.points || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf),
+      rows: rows.sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.gf - x.gf),
     }));
 }
 
@@ -257,9 +312,7 @@ export interface LastEvent {
 
 export async function getLastEvent(): Promise<LastEvent | null> {
   const tournaments = await backend.list<Tournament>('tournaments');
-  const t = tournaments
-    .filter((x) => x.status === 'termine' && x.date)
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+  const t = tournaments.filter((x) => x.status === 'termine' && x.date).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
   if (!t) return null;
   const [teams, players, matches, goals, awards] = await Promise.all([
     backend.list<Team>('teams', { eq: { tournament_id: t.id } }),
@@ -285,7 +338,13 @@ export async function getLastEvent(): Promise<LastEvent | null> {
     tournament: t,
     champion,
     final: f
-      ? { home: teamName(f.home_team_id) ?? '?', away: teamName(f.away_team_id) ?? '?', homeScore: f.home_score, awayScore: f.away_score, penalties: f.penalties ?? null }
+      ? {
+          home: teamName(f.home_team_id) ?? '?',
+          away: teamName(f.away_team_id) ?? '?',
+          homeScore: f.home_score,
+          awayScore: f.away_score,
+          penalties: f.penalties ?? null,
+        }
       : null,
     mvp: playerName(f?.motm_player_id) ?? playerName(awards.find((a) => a.category === 'mvp_finale')?.player_id),
     soulier: playerName(awards.find((a) => a.category === 'soulier_or')?.player_id) ?? scorers[0]?.name ?? null,

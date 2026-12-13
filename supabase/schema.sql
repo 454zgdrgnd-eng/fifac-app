@@ -847,3 +847,27 @@ begin
   return new;
 end $$;
 create trigger monthly_published after insert on public.monthly_awards for each row execute function public.trg_monthly();
+
+-- =====================================================================
+--  Liaison d'un compte à son nom dans l'historique (palmarès d'avant l'appli)
+--  L'appli la fait toute seule si prénom + nom correspondent à un joueur connu.
+--  Un joueur ne peut se relier qu'à son propre nom (l'admin peut tout corriger).
+-- =====================================================================
+alter table public.profiles add column if not exists player_key text;
+create unique index if not exists profiles_player_key on public.profiles (player_key) where player_key is not null;
+
+create or replace function public.guard_player_key() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare ident text;
+begin
+  if new.player_key is not distinct from old.player_key or new.player_key is null or public.is_admin() then
+    return new;
+  end if;
+  select public.pseudo_key(first_name || last_name) into ident from public.profile_identities where id = new.id;
+  if ident is distinct from new.player_key then
+    raise exception 'Ce nom ne correspond pas à ton identité.';
+  end if;
+  return new;
+end $$;
+create trigger trg_player_key before update of player_key on public.profiles
+  for each row execute function public.guard_player_key();

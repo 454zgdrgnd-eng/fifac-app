@@ -1,35 +1,17 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Card, DemoBanner, Logo, Row, Screen, T, type IconName } from '@/components/ui';
+import { Avatar } from '@/components/avatar';
+
+import { DemoBanner, ListGroup, ListRow, Logo, Screen, T } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
 import { enablePush, pushStatus } from '@/lib/push';
 import { toast } from '@/hooks/use-admin';
-import { PRIVACY_URL, SLOGAN, TWITCH_URL } from '@/config';
+import { PRIVACY_URL, TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
-
-function Item({ icon, title, sub, onPress }: { icon: IconName; title: string; sub?: string; onPress: () => void }) {
-  return (
-    <Card onPress={onPress}>
-      <Row>
-        <Ionicons name={icon} size={22} color={C.gold} />
-        <View style={{ flex: 1 }}>
-          <T variant="h3">{title}</T>
-          {sub && (
-            <T variant="small" style={{ color: C.muted }}>
-              {sub}
-            </T>
-          )}
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={C.faint} />
-      </Row>
-    </Card>
-  );
-}
 
 export default function Plus() {
   const me = useLoad(getMe);
@@ -41,54 +23,60 @@ export default function Plus() {
     else toast('Indisponible', 'Les notifications marchent sur iPhone et Android, pas dans le navigateur.');
     push.reload();
   };
+  const profile = me.data?.profile;
   return (
     <Screen topInset>
       <T variant="h1">Plus</T>
       <DemoBanner />
-      <Card gold onPress={() => router.push('/profil')} style={{ padding: S.lg }}>
-        <Row>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(me.data?.profile?.pseudo ?? '?').slice(0, 2).toUpperCase()}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <T variant="h3">{me.data?.profile?.pseudo ?? (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}</T>
-            <T variant="small" style={{ color: C.muted }}>
-              {me.data?.profile ? 'Mon profil, mes stats, Hall of Fame' : 'Stats, Hall of Fame, jeux, commentaires'}
-            </T>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={C.gold} />
-        </Row>
-      </Card>
-      <Item
-        icon={push.data === 'ok' ? 'notifications' : 'notifications-outline'}
-        title="Notifications"
-        sub={push.data === 'ok' ? 'Activées' : 'Matchs en direct, fives, lives…'}
-        onPress={activate}
-      />
-      <Item icon="people-outline" title="Équipe de la semaine" sub="Le 5 type de chaque five" onPress={() => router.push('/equipe-semaine')} />
-      <Item icon="podium-outline" title="Classements de la saison" sub="Ballon d'Or, Soulier d'or, Main d'or" onPress={() => router.push('/classements')} />
-      <Item icon="star-outline" title="Hall of Fame" sub="Les légendes de la FIFAC" onPress={() => router.push('/hall-of-fame')} />
-      <Item icon="create-outline" title="Inscriptions" sub="Copa Karim, sélection Euro 2027…" onPress={() => router.push('/inscription')} />
-      {!!TWITCH_URL && (
-        <Item icon="logo-twitch" title="Chaîne Twitch" sub="Les lives de la FIFAC" onPress={() => WebBrowser.openBrowserAsync(TWITCH_URL)} />
-      )}
+      <ListGroup>
+        <ListRow
+          title={profile?.pseudo ?? (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}
+          value="Mon profil"
+          onPress={() => router.push('/profil')}
+          left={<Avatar name={profile?.pseudo ?? '?'} url={profile?.avatar_url} size={44} gold />}
+        />
+      </ListGroup>
+      <ListGroup>
+        <ListRow icon="people" title="Équipe de la semaine" onPress={() => router.push('/equipe-semaine')} />
+        <ListRow icon="podium" title="Classements" onPress={() => router.push('/classements')} />
+        <ListRow icon="star" title="Hall of Fame" onPress={() => router.push('/hall-of-fame')} />
+        <ListRow icon="create" title="Inscriptions" onPress={() => router.push('/inscription')} />
+      </ListGroup>
+      <ListGroup>
+        <ListRow
+          icon={push.data === 'ok' ? 'notifications' : 'notifications-outline'}
+          title="Notifications"
+          value={push.data === 'ok' ? 'Activées' : 'Activer'}
+          onPress={activate}
+        />
+        {!!TWITCH_URL && (
+          <ListRow
+            icon="logo-twitch"
+            iconBg="rgba(145,70,255,0.18)"
+            iconColor="#A970FF"
+            title="Twitch"
+            onPress={() => WebBrowser.openBrowserAsync(TWITCH_URL)}
+          />
+        )}
+        {!!PRIVACY_URL && <ListRow icon="document-text" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />}
+      </ListGroup>
       {me.data?.isAdmin && (
-        <Item icon="shield-checkmark-outline" title="Espace président" sub="Scores, unes, joueurs" onPress={() => router.push('/admin')} />
+        <ListGroup>
+          <ListRow
+            icon="shield-checkmark"
+            iconBg={C.gold}
+            iconColor={C.bg}
+            title="Espace président"
+            onPress={() => router.push('/admin')}
+          />
+        </ListGroup>
       )}
-      {!!PRIVACY_URL && (
-        <Item icon="document-text-outline" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
-      )}
-      <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.xl }}>
-        <Logo width={150} />
-        <T variant="small" style={{ color: C.muted }}>
-          {SLOGAN} · v{Constants.expoConfig?.version ?? '1.0.0'}
+      <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.lg }}>
+        <Logo width={110} />
+        <T variant="small" style={{ color: C.faint }}>
+          v{Constants.expoConfig?.version ?? '1.0.0'}
         </T>
       </View>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: C.bg, fontWeight: '900', fontSize: 16 },
-});

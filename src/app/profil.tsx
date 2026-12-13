@@ -10,7 +10,7 @@ import { DEMO_MODE } from '@/config';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getMe, type Me } from '@/lib/api';
+import { getMe, linkHistory, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
 import { pickPlayerPhoto } from '@/lib/player-photo';
 import { checkPseudo } from '@/lib/pseudo';
@@ -146,6 +146,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
       const p = await checkPseudo(pseudo, me.userId);
       await backend.upsert('profiles', { id: me.userId, pseudo: p, position });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
+      await linkHistory(me.userId, first.trim(), last.trim()).catch(() => null);
       enablePush().catch(() => {}); // propose les notifications au premier passage
       onDone();
     } catch (e) {
@@ -230,7 +231,10 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
       onChange();
       careers.reload();
     } catch (e) {
-      toast('Pseudo', e instanceof Error ? (e.message.includes('Déjà') ? 'Ce pseudo est déjà pris, choisis-en un autre.' : e.message) : String(e));
+      toast(
+        'Pseudo',
+        e instanceof Error ? (e.message.includes('Déjà') ? 'Ce pseudo est déjà pris, choisis-en un autre.' : e.message) : String(e),
+      );
     }
   };
 
@@ -254,9 +258,11 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
               {me.identity.first_name} {me.identity.last_name}
             </T>
           )}
-          <T variant="small" style={{ color: C.faint }}>
-            {me.profile?.avatar_url || avatar ? 'Touche ta photo pour la changer' : 'Ajoute ta photo : elle apparaîtra dans l’équipe de la semaine'}
-          </T>
+          {!me.profile?.avatar_url && !avatar && (
+            <T variant="small" style={{ color: C.gold }}>
+              Ajoute ta photo
+            </T>
+          )}
         </View>
       </Row>
 
@@ -311,5 +317,17 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
 }
 
 const styles = StyleSheet.create({
-  camera: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: C.gold, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  camera: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: C.gold,
+    borderWidth: 2,
+    borderColor: C.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

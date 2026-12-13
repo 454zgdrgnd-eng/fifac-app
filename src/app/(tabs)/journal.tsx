@@ -1,26 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard } from '@/components/cards';
 import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
-import { Button, Card, Chips, DemoBanner, Empty, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
-import { C, Fonts, R, S } from '@/constants/theme';
+import { Card, DemoBanner, Empty, ErrorBox, Loading, Row, Screen, Segmented, T } from '@/components/ui';
+import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { toast } from '@/hooks/use-admin';
 import { fmtDate, getArticles, getMe } from '@/lib/api';
 import { deletePhoto, getFeed, reportPhoto, togglePhotoLike, type PhotoView } from '@/lib/photos';
+import { tap } from '@/lib/haptics';
 import { getCounts, hideUser } from '@/lib/social';
 import type { Article } from '@/lib/types';
 
 type Section = 'photos' | 'journal' | 'fsf';
-
-const TITLES: Record<Section, [string, string]> = {
-  photos: ['Le Fil FIFAC', 'Vos photos · Événements · Fives'],
-  journal: ['Le Journal FIFAC', 'Communiqués · Unes · Satire'],
-  fsf: ['Foot Sans Filtre', 'Les meilleurs moments des lives'],
-};
 
 export default function Journal() {
   const { data, error, loading, refreshing, refresh } = useLoad(() => getArticles());
@@ -70,28 +65,37 @@ export default function Journal() {
         refresh();
         feed.reload();
       }}>
-      <View style={styles.masthead}>
-        <Text style={styles.title}>{TITLES[section][0]}</Text>
-        <Text style={styles.sub}>{TITLES[section][1]}</Text>
-      </View>
-      <Chips<Section>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="h1">Actu</T>
+        {section === 'photos' && (
+          <Pressable
+            onPress={() => {
+              tap();
+              publish();
+            }}
+            style={styles.add}
+            accessibilityLabel="Publier une photo">
+            <Ionicons name="add" size={24} color={C.bg} />
+          </Pressable>
+        )}
+      </Row>
+      <Segmented<Section>
         value={section}
         onChange={setSection}
         options={[
-          { value: 'photos', label: '📸 Photos' },
-          { value: 'journal', label: 'Le Journal' },
-          { value: 'fsf', label: '🎥 Foot Sans Filtre' },
+          { value: 'photos', label: 'Photos' },
+          { value: 'journal', label: 'Journal' },
+          { value: 'fsf', label: 'Vidéos' },
         ]}
       />
       <DemoBanner />
       {error && <ErrorBox message={error} />}
       {section === 'photos' && (
         <>
-          <Button title={me.data?.profile ? 'Publier une photo' : 'Connecte-toi pour publier'} icon="camera" onPress={publish} />
-          {feed.data?.map((p) => <PhotoPost key={p.id} p={p} onLike={() => like(p)} onMenu={() => menu(p)} />)}
-          {feed.data && !feed.data.length && (
-            <Empty icon="camera-outline" title="Pas encore de photo" text="Un five, un tournoi, un but de légende : sois le premier à publier." />
-          )}
+          {feed.data?.map((p) => (
+            <PhotoPost key={p.id} p={p} onLike={() => like(p)} onMenu={() => menu(p)} />
+          ))}
+          {feed.data && !feed.data.length && <Empty icon="camera-outline" title="Pas encore de photo" />}
         </>
       )}
       {section !== 'photos' && !list.length && (
@@ -103,8 +107,8 @@ export default function Journal() {
       {section === 'photos'
         ? null
         : section === 'journal'
-        ? list.map((a, i) => <ArticleCard key={a.id} a={a} big={i === 0} counts={c(a.id)} />)
-        : list.map((a) => <VideoCard key={a.id} a={a} counts={c(a.id)} />)}
+          ? list.map((a, i) => <ArticleCard key={a.id} a={a} big={i === 0} counts={c(a.id)} />)
+          : list.map((a) => <VideoCard key={a.id} a={a} counts={c(a.id)} />)}
     </Screen>
   );
 }
@@ -145,9 +149,7 @@ function VideoCard({ a, counts }: { a: Article; counts: { likes: number; comment
 }
 
 const styles = StyleSheet.create({
-  masthead: { alignItems: 'center', borderTopWidth: 3, borderBottomWidth: 1, borderColor: C.gold, paddingVertical: 12, gap: 4 },
-  title: { color: C.text, fontFamily: Fonts.serif, fontSize: 30, fontWeight: '700' },
-  sub: { color: C.gold, fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '700' },
+  add: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   thumb: { aspectRatio: 16 / 9, backgroundColor: '#050505', alignItems: 'center', justifyContent: 'center' },
   play: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   badge: {

@@ -164,6 +164,8 @@ export interface Profile {
   pseudo: string;
   position: Position | null;
   avatar_url?: string | null; // photo de profil
+  /** Nom du joueur dans l'historique (forme normalisée) : relie le compte à son palmarès d'avant l'appli. */
+  player_key?: string | null;
 }
 
 /** Identité réelle : visible uniquement par le joueur lui-même et les admins. */

@@ -10,17 +10,17 @@ const LABEL = { joueur: 'Joueur du mois', gardien: 'Gardien du mois' } as const;
 const ICON = { joueur: 'star', gardien: 'hand-left' } as const;
 
 /** Joueur et gardien du mois, côte à côte, avec leur photo. */
-export function MonthlyCard({ awards }: { awards: MonthlyAward[] }) {
+export function MonthlyCard({ awards, compact }: { awards: MonthlyAward[]; compact?: boolean }) {
   if (!awards.length) return null;
   const order = ['joueur', 'gardien'] as const;
   const list = order.map((c) => awards.find((a) => a.category === c)).filter(Boolean) as MonthlyAward[];
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, compact && { flex: 1, padding: S.md }]}>
       <Text style={styles.month}>{monthLabel(awards[0].month).toUpperCase()}</Text>
       <View style={styles.row}>
         {list.map((a) => (
           <View key={a.id} style={styles.tile}>
-            <Avatar name={a.name} url={a.photo_url} size={84} gold />
+            <Avatar name={a.name} url={a.photo_url} size={compact ? 72 : 84} gold />
             <View style={styles.badge}>
               <Ionicons name={ICON[a.category]} size={12} color={C.bg} />
               <Text style={styles.badgeText}>{LABEL[a.category]}</Text>
@@ -28,7 +28,7 @@ export function MonthlyCard({ awards }: { awards: MonthlyAward[] }) {
             <Text style={styles.name} numberOfLines={1}>
               {a.name}
             </Text>
-            {!!a.note && (
+            {!!a.note && !compact && (
               <Text style={styles.note} numberOfLines={2}>
                 {a.note}
               </Text>

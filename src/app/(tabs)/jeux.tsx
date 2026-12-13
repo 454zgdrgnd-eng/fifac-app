@@ -22,37 +22,24 @@ export default function Jeux() {
       <Game
         icon="briefcase"
         title="FIFAC Manager"
-        text="Ligues entre potes, mercato aux enchères, compo à chaque five et duels sur les notes des joueurs."
+        text="Ligues, mercato et duels entre potes"
         badge={nL ? `${nL} ligue${nL > 1 ? 's' : ''}` : 'Rejoindre'}
         onPress={() => router.push('/jeux/manager')}
       />
       <Game
         icon="analytics"
         title="Pronos FIFAC"
-        text="Pronostique les scores des matchs FIFAC. Score exact +3, bon résultat +1, et un classement sur la saison."
+        text="Devine les scores des matchs"
         badge={nP ? `${nP} à jouer` : 'Classement'}
         onPress={() => router.push('/jeux/pronos')}
       />
-      <Card style={{ opacity: 0.6, borderStyle: 'dashed' }}>
-        <Row>
-          <View style={[styles.icon, { backgroundColor: C.cardAlt }]}>
-            <Ionicons name="sparkles" size={24} color={C.faint} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T variant="h3">Nouveau jeu</T>
-            <T variant="small" style={{ color: C.muted }}>
-              Bientôt…
-            </T>
-          </View>
-        </Row>
-      </Card>
     </Screen>
   );
 }
 
 function Game({ icon, title, text, badge, onPress }: { icon: IconName; title: string; text: string; badge: string; onPress: () => void }) {
   return (
-    <Card gold onPress={onPress} style={{ padding: S.xl, gap: S.md }}>
+    <Card gold onPress={onPress} style={{ padding: S.lg, gap: 6 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={styles.icon}>
           <Ionicons name={icon} size={26} color={C.bg} />
@@ -63,10 +50,6 @@ function Game({ icon, title, text, badge, onPress }: { icon: IconName; title: st
       <T variant="small" style={{ color: C.muted }}>
         {text}
       </T>
-      <Row>
-        <T style={{ color: C.gold, fontWeight: '800' }}>Jouer</T>
-        <Ionicons name="arrow-forward" size={16} color={C.gold} />
-      </Row>
     </Card>
   );
 }

@@ -54,7 +54,10 @@ function Dashboard() {
         status: 'a_venir',
         registrations_open: false,
       });
-      setName(''); setEdition(''); setDate(''); setLocation('');
+      setName('');
+      setEdition('');
+      setDate('');
+      setLocation('');
       setShowNew(false);
       reload();
     } catch (e) {
@@ -68,19 +71,52 @@ function Dashboard() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       <Row style={{ gap: S.md }}>
-        <Button title="Publier" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
-        <Button title="Inscriptions" icon="create-outline" variant="ghost" onPress={() => router.push('/admin/inscriptions')} style={{ flex: 1 }} />
+        <Button title="Journal" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
+        <Button
+          title="Inscriptions"
+          icon="create-outline"
+          variant="ghost"
+          onPress={() => router.push('/admin/inscriptions')}
+          style={{ flex: 1 }}
+        />
       </Row>
 
       <Row style={{ gap: S.md }}>
         <Button title="Fives" icon="football" variant="ghost" onPress={() => router.push('/admin/fives')} style={{ flex: 1 }} />
-        <Button title="Semaine / mois" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
+        <Button
+          title="Semaine / mois"
+          icon="people"
+          variant="ghost"
+          onPress={() => router.push('/admin/equipe-semaine')}
+          style={{ flex: 1 }}
+        />
       </Row>
       <Row style={{ gap: S.md }}>
         <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
-        <Button title="Signalements" icon="flag-outline" variant="ghost" onPress={() => router.push('/admin/moderation')} style={{ flex: 1 }} />
+        <Button
+          title="Signalements"
+          icon="flag-outline"
+          variant="ghost"
+          onPress={() => router.push('/admin/moderation')}
+          style={{ flex: 1 }}
+        />
       </Row>
-      <Button title="Cartes des joueurs (photos)" icon="id-card-outline" variant="ghost" onPress={() => router.push('/admin/cartes')} />
+      <Row style={{ gap: S.md }}>
+        <Button
+          title="Cartes joueurs"
+          icon="id-card-outline"
+          variant="ghost"
+          onPress={() => router.push('/admin/cartes')}
+          style={{ flex: 1 }}
+        />
+        <Button
+          title="Cartes spéciales"
+          icon="sparkles-outline"
+          variant="ghost"
+          onPress={() => router.push('/admin/cartes-speciales')}
+          style={{ flex: 1 }}
+        />
+      </Row>
 
       <Button
         title="Annoncer le live 🔴"
@@ -127,7 +163,6 @@ function Dashboard() {
           </Row>
         </Card>
       ))}
-
     </Screen>
   );
 }

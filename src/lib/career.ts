@@ -1,9 +1,9 @@
 import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
-import { cardPhotoMap, monthLabel } from './player-photo';
+import { cardDataMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
-import type { Award, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, CardType, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, SpecialCard, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
 
 export interface Career {
@@ -17,19 +17,24 @@ export interface Career {
   titles: { label: string; past?: boolean }[]; // compétitions remportées
   awards: { label: string; past?: boolean }[]; // récompenses individuelles
   podiums: string[]; // 2e / 3e du Ballon d'Or (ne comptent pas comme récompense)
-  rating: number; // note /99
+  rating: number; // note /99 (choisie par le président, sinon calculée)
+  stats: number[] | null; // 6 stats de la carte, réglées par le président
   allTime: number; // points du classement général (jamais affichés)
   monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
   /** Photo de la carte : posée par le président seul. */
   photo: string | null;
+  /** Cartes spéciales données par le président, de la plus récente à la plus ancienne. */
+  specials: (SpecialCard & { type: CardType | null })[];
+  /** Tous les types de cartes spéciales (pour montrer celles à débloquer). */
+  cardTypes: CardType[];
 }
 
 export { normName };
 
 /** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
-  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows, avatars] =
+  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows, avatars, cardTypes, specialCards] =
     await Promise.all([
       backend.list<Profile>('profiles'),
       backend.list<Player>('players'),
@@ -42,7 +47,9 @@ export async function getCareers(): Promise<Career[]> {
       backend.list<Legacy>('profile_legacy'),
       backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
       backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
-      cardPhotoMap(),
+      cardDataMap(),
+      backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
+      backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
     ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -184,7 +191,7 @@ export async function getCareers(): Promise<Career[]> {
       titles,
       awards: awardsList,
       podiums,
-      rating,
+      rating: avatars.get(key)?.rating ?? rating,
       allTime,
       monthly: monthlyRows
         .filter((m) => (m.profile_id ? keyOfProfile(m.profile_id) : keyOfName(m.name)) === key)
@@ -196,7 +203,12 @@ export async function getCareers(): Promise<Career[]> {
         met,
         inducted: met === 3,
       },
-      photo: avatars.get(key) ?? null,
+      photo: avatars.get(key)?.url ?? null,
+      stats: avatars.get(key)?.stats ?? null,
+      specials: specialCards
+        .filter((s) => s.player_key === key || (!!e.profile.player_key && s.player_key === `n:${e.profile.player_key}`))
+        .map((s) => ({ ...s, type: cardTypes.find((t) => t.id === s.type_id) ?? null })),
+      cardTypes,
     };
   });
 }

@@ -8,6 +8,7 @@ import { HALL_OF_FAME } from '@/config';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getCareers, hofProgress, type Career } from '@/lib/career';
+import { Face } from '@/components/face';
 
 export default function HallOfFame() {
   const { data, loading, refreshing, refresh } = useLoad(getCareers);
@@ -65,6 +66,7 @@ function Line({ c }: { c: Career }) {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1 }}>
           <Text style={styles.rating}>{c.rating}</Text>
+          <Face name={c.profile.pseudo} id={c.profile.id} size={36} />
           <View style={{ flex: 1 }}>
             <T variant="h3">{c.profile.pseudo}</T>
             <T variant="small" style={{ color: C.muted }}>

@@ -1,34 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
-import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useState } from 'react';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import type { Career } from '@/lib/career';
-import { tap } from '@/lib/haptics';
-import { Card, MAX_WIDTH, Row, T } from './ui';
+import { boostStats, CARD_H, CARD_W, FutCard } from './fut-card';
+import { Card, MAX_WIDTH, Row, T, type IconName } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
-
-const POS_SHORT: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' };
 
 /** Carte joueur + progression Hall of Fame + palmarès (sans buts ni matchs : l'historique n'est pas complet). */
 export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolean; photo?: string | null; onPhoto?: () => void }) {
   return (
     <>
-      <CardDeck>
-        <PlayerCard c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
-      </CardDeck>
+      <CardDeck c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
 
       <HallOfFameProgress c={c} own={own} />
 
@@ -64,31 +50,25 @@ export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolea
   );
 }
 
-/**
- * Cartes spéciales qu'un joueur pourra gagner, rangées derrière sa carte ordinaire.
- * Pour l'instant aucune n'est attribuée : on les voit, vides, « à débloquer ».
- */
-export const SPECIAL_CARDS = [
-  { key: 'semaine', label: 'Équipe de la semaine', icon: 'people' },
-  { key: 'joueur_mois', label: 'Joueur du mois', icon: 'star' },
-  { key: 'gardien_mois', label: 'Gardien du mois', icon: 'hand-left' },
-  { key: 'mvp_finale', label: 'MVP de la finale', icon: 'trophy' },
-] as const;
-
-const CARD_W = 200;
 const GAP = 16;
 
-/** La carte ordinaire devant, les cartes spéciales derrière : on fait glisser pour les voir. */
-function CardDeck({ children }: { children: ReactNode }) {
+/**
+ * La collection du joueur, façon FUT : la carte ordinaire devant, puis ses cartes spéciales
+ * (données par le président), puis celles qu'il n'a pas encore, à débloquer.
+ */
+function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onPhoto?: () => void }) {
   const { width } = useWindowDimensions();
   const inner = Math.min(width, MAX_WIDTH);
   const side = Math.max(S.lg, (inner - CARD_W) / 2);
   const [index, setIndex] = useState(0);
-  const total = SPECIAL_CARDS.length + 1;
+  const owned = new Set(c.specials.map((s) => s.type_id));
+  const locked = c.cardTypes.filter((t) => !owned.has(t.id));
+  const total = 1 + c.specials.length + locked.length;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / (CARD_W + GAP));
     if (i !== index) setIndex(Math.max(0, Math.min(total - 1, i)));
   };
+  const pos = c.profile.position;
   return (
     <View style={{ gap: S.sm }}>
       <ScrollView
@@ -100,11 +80,30 @@ function CardDeck({ children }: { children: ReactNode }) {
         scrollEventThrottle={32}
         style={{ marginHorizontal: -S.lg, flexGrow: 0 }}
         contentContainerStyle={{ paddingHorizontal: side, gap: GAP }}>
-        <View style={{ width: CARD_W }}>{children}</View>
-        {SPECIAL_CARDS.map((s) => (
-          <View key={s.key} style={styles.locked}>
-            <Ionicons name={s.icon} size={34} color={C.faint} />
-            <Text style={styles.lockedTitle}>{s.label}</Text>
+        <FutCard
+          name={c.profile.pseudo}
+          rating={c.rating}
+          position={pos}
+          photo={photo}
+          stats={c.stats}
+          hallOfFame={c.hof.inducted}
+          onPhoto={onPhoto}
+        />
+        {c.specials.map((s) => (
+          <FutCard
+            key={s.id}
+            name={c.profile.pseudo}
+            rating={s.rating}
+            position={pos}
+            photo={s.photo_url ?? photo}
+            stats={boostStats(c.stats, c.rating, s.rating)}
+            special={{ type: s.type, period: s.period }}
+          />
+        ))}
+        {locked.map((t) => (
+          <View key={t.id} style={styles.locked}>
+            <Ionicons name={t.icon as IconName} size={34} color={C.faint} />
+            <Text style={styles.lockedTitle}>{t.name}</Text>
             <View style={styles.lockedPill}>
               <Ionicons name="lock-closed" size={11} color={C.faint} />
               <Text style={styles.lockedText}>À débloquer</Text>
@@ -117,56 +116,11 @@ function CardDeck({ children }: { children: ReactNode }) {
           <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
         ))}
       </View>
-    </View>
-  );
-}
-
-function PlayerCard({ c, photo, onPhoto }: { c: Career; photo?: string | null; onPhoto?: () => void }) {
-  const inducted = c.hof.inducted;
-  return (
-    <View style={[styles.card, inducted && { borderColor: C.goldLight }]}>
-      {!!photo && (
-        <>
-          <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" />
-          <View style={styles.shade} />
-        </>
+      {c.specials.length > 0 && (
+        <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+          {c.specials.length + 1} cartes dans sa collection
+        </T>
       )}
-      {onPhoto && (
-        <Pressable
-          onPress={() => {
-            tap();
-            onPhoto();
-          }}
-          style={styles.camera}
-          hitSlop={10}
-          accessibilityLabel="Changer la photo de la carte">
-          <Ionicons name="camera" size={16} color={C.bg} />
-        </Pressable>
-      )}
-      <View style={styles.cardTop}>
-        <View>
-          <Text style={styles.rating}>{c.rating}</Text>
-          <Text style={styles.pos}>{c.profile.position ? POS_SHORT[c.profile.position] : '—'}</Text>
-        </View>
-        {inducted && (
-          <View style={styles.hofBadge}>
-            <Ionicons name="star" size={12} color={C.bg} />
-            <Text style={styles.hofBadgeText}>HALL OF FAME</Text>
-          </View>
-        )}
-      </View>
-      {photo ? (
-        <View />
-      ) : (
-        <Text style={styles.initials}>
-          {(c.profile.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.profile.pseudo).slice(0, 2).toUpperCase()}
-        </Text>
-      )}
-      <View style={styles.nameBar}>
-        <Text numberOfLines={1} style={styles.pseudo}>
-          {c.profile.pseudo}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -225,7 +179,7 @@ const styles = StyleSheet.create({
   },
   locked: {
     width: CARD_W,
-    height: 260,
+    height: CARD_H,
     borderRadius: 22,
     borderWidth: 2,
     borderStyle: 'dashed',

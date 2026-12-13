@@ -2,10 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { backend, FriendlyError } from './backend';
 import { normName } from './names';
-import type { MonthlyAward, PlayerPhoto, Profile, WeeklyTeam } from './types';
+import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
 /** Choisit une photo dans la galerie (carrée) et l'envoie. Renvoie son adresse, ou null si annulé. */
-export async function pickPlayerPhoto(kind: 'avatar' | 'joueur'): Promise<string | null> {
+export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<string | null> {
   const me = await backend.userId();
   if (!me) throw new FriendlyError('Connecte-toi pour ajouter une photo.');
   const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
@@ -18,14 +18,14 @@ export async function pickPlayerPhoto(kind: 'avatar' | 'joueur'): Promise<string
 }
 
 /** Photos des cartes joueurs, posées par le président seul : par id de compte ou par nom (« n:nom-normalisé »). */
-export async function cardPhotoMap() {
+export async function cardDataMap() {
   const [profiles, cards] = await Promise.all([
     backend.list<Profile>('profiles').catch(() => [] as Profile[]),
-    backend.list<PlayerPhoto>('player_photos').catch(() => [] as PlayerPhoto[]),
+    backend.list<PlayerCardData>('player_cards').catch(() => [] as PlayerCardData[]),
   ]);
-  const map = new Map<string, string>();
-  cards.forEach((c) => c.url && map.set(c.id, c.url));
-  // Un compte relié à son nom de l'historique retrouve la photo posée sous ce nom, et inversement
+  const map = new Map<string, PlayerCardData>();
+  cards.forEach((c) => map.set(c.id, c));
+  // Un compte relié à son nom de l'historique retrouve la carte réglée sous ce nom, et inversement
   profiles.forEach((p) => {
     if (!p.player_key) return;
     const byName = map.get(`n:${p.player_key}`);
@@ -35,6 +35,39 @@ export async function cardPhotoMap() {
   });
   return map;
 }
+
+export async function cardPhotoMap() {
+  const data = await cardDataMap();
+  const map = new Map<string, string>();
+  data.forEach((c, key) => c.url && map.set(key, c.url));
+  return map;
+}
+
+/**
+ * Têtes des joueurs, pour les petites photos rondes à côté des noms (classements, listes) :
+ * la photo de profil du joueur d'abord, sinon la photo de sa carte.
+ */
+export async function getFaces() {
+  const [profiles, cards] = await Promise.all([backend.list<Profile>('profiles').catch(() => [] as Profile[]), cardPhotoMap()]);
+  const map = new Map<string, string>(cards);
+  profiles.forEach((p) => {
+    if (!p.avatar_url) return;
+    map.set(p.id, p.avatar_url);
+    if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
+  });
+  return map;
+}
+
+let facesCache: { at: number; p: Promise<Map<string, string>> } | null = null;
+/** getFaces partagé entre toutes les petites photos d'un écran (rechargé toutes les 20 s). */
+export function getFacesCached() {
+  if (!facesCache || Date.now() - facesCache.at > 20_000) facesCache = { at: Date.now(), p: getFaces() };
+  return facesCache.p;
+}
+
+/** Règle la note et les stats de la carte ordinaire d'un joueur (président seulement). */
+export const setCardStats = (key: string, rating: number | null, stats: number[] | null) =>
+  backend.upsert('player_cards', { id: key, rating, stats });
 
 /**
  * Photos pour l'équipe de la semaine et les joueurs du mois : la photo de carte (président),
@@ -64,16 +97,48 @@ export function withAvatars(teams: WeeklyTeam[], avatars: Map<string, string>): 
   }));
 }
 
+/**
+ * Équipe de la semaine : retrouve, pour chaque joueur, la carte spéciale « Équipe de la semaine »
+ * que le président lui a donnée (la première donnée après la date du five, sinon la plus récente).
+ */
+export async function withTotw(teams: WeeklyTeam[]): Promise<WeeklyTeam[]> {
+  const [cards, types, profiles] = await Promise.all([
+    backend.list<SpecialCard>('special_cards').catch(() => [] as SpecialCard[]),
+    backend.list<CardType>('card_types').catch(() => [] as CardType[]),
+    backend.list<Profile>('profiles').catch(() => [] as Profile[]),
+  ]);
+  const totw = cards.filter((c) => c.type_id === 'semaine').sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!totw.length) return teams;
+  const color = types.find((t) => t.id === 'semaine')?.color ?? '#0F5132';
+  const keysOf = (p: { name: string; profile_id?: string | null }) => {
+    const keys = [`n:${normName(p.name)}`];
+    if (p.profile_id) {
+      keys.push(p.profile_id);
+      const pk = profiles.find((x) => x.id === p.profile_id)?.player_key;
+      if (pk) keys.push(`n:${pk}`);
+    }
+    return keys;
+  };
+  return teams.map((w) => ({
+    ...w,
+    players: w.players.map((p) => {
+      const mine = totw.filter((c) => keysOf(p).includes(c.player_key));
+      const card = mine.find((c) => c.created_at >= w.date) ?? mine[mine.length - 1];
+      return card ? { ...p, totw: { rating: card.rating, color }, photo_url: card.photo_url ?? p.photo_url } : p;
+    }),
+  }));
+}
+
 /** Change la photo de la carte d'un joueur (président seulement). Renvoie l'adresse, ou null si annulé. */
 export async function setCardPhoto(key: string): Promise<string | null> {
-  const url = await pickPlayerPhoto('joueur');
+  const url = await pickPlayerCardData('joueur');
   if (!url) return null;
-  await backend.upsert('player_photos', { id: key, url });
+  await backend.upsert('player_cards', { id: key, url });
   return url;
 }
 
 /** Retire la photo de la carte d'un joueur (président seulement). */
-export const removeCardPhoto = (key: string) => backend.remove('player_photos', key);
+export const removeCardPhoto = (key: string) => backend.upsert('player_cards', { id: key, url: null });
 
 /** Joueurs et gardiens du mois, du plus récent au plus ancien, avec leur photo. */
 export async function getMonthlyAwards(): Promise<MonthlyAward[]> {

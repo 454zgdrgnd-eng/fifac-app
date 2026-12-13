@@ -13,7 +13,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe, linkHistory, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
-import { pickPlayerPhoto } from '@/lib/player-photo';
+import { pickPlayerCardData } from '@/lib/player-photo';
 import { checkPseudo } from '@/lib/pseudo';
 import { sessionChanged } from '@/lib/session';
 import { getCareers } from '@/lib/career';
@@ -214,7 +214,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
 
   const changePhoto = async () => {
     try {
-      const url = await pickPlayerPhoto('avatar');
+      const url = await pickPlayerCardData('avatar');
       if (!url) return;
       await backend.update('profiles', me.userId!, { avatar_url: url });
       setAvatar(url);

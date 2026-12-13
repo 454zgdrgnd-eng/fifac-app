@@ -98,6 +98,8 @@ export interface WeeklyPlayer {
   profile_id?: string | null;
   note?: string | null; // ex. « Doublé », « Arrêts décisifs »
   photo_url?: string | null; // photo ajoutée par l'admin (sinon : photo de profil)
+  /** Carte spéciale « Équipe de la semaine » donnée par le président pour cette semaine. */
+  totw?: { rating: number; color: string } | null;
 }
 
 /** Équipe de la semaine d'un five : 5 joueurs dans l'ordre des postes FIVE_SLOTS, + 1 remplaçant (facultatif). */
@@ -169,10 +171,36 @@ export interface Profile {
   player_key?: string | null;
 }
 
-/** Photo de carte d'un joueur sans compte (posée par le président). id = « n:nom-normalisé ». */
-export interface PlayerPhoto {
+/** Type de carte spéciale (Équipe de la semaine, Joueur du mois… ou créé par le président). */
+export interface CardType {
   id: string;
-  url: string;
+  name: string;
+  icon: string; // nom d'icône Ionicons
+  color: string; // couleur de fond de la carte
+  sort: number;
+}
+
+/** Carte spéciale donnée par le président à un joueur. */
+export interface SpecialCard {
+  id: string;
+  type_id: string;
+  player_key: string; // id du compte, ou « n:nom-normalisé »
+  player_name: string; // nom affiché au moment où la carte est donnée
+  period: string; // ex. « Semaine du 10 déc. », « Novembre 2026 », « CDM 6 »
+  rating: number; // note choisie par le président
+  photo_url?: string | null; // photo propre à cette carte (sinon : photo de la carte ordinaire)
+  created_at: string;
+}
+
+/**
+ * Carte ordinaire d'un joueur, réglée par le président seul : photo, note et stats (façon FUT).
+ * id = id du compte, ou « n:nom-normalisé » pour un joueur sans compte.
+ */
+export interface PlayerCardData {
+  id: string;
+  url?: string | null;
+  rating?: number | null; // note choisie (sinon : note calculée)
+  stats?: number[] | null; // 6 stats : VIT TIR PAS DRI DÉF PHY (gardien : PLO JMA DÉG RÉF VIT PLA)
 }
 
 /** Identité réelle : visible uniquement par le joueur lui-même et les admins. */

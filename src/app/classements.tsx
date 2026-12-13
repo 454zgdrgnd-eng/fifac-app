@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Face } from '@/components/face';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
 import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
@@ -21,7 +22,6 @@ export default function Classements() {
   const { data, loading, refresh, refreshing } = useLoad(getSeason);
   const [tab, setTab] = useState<Tab>(params.tab === 'soulier' || params.tab === 'main' ? params.tab : 'ballon');
   const [view, setView] = useState<BallonView>((params.tab as string) === 'saisons' ? 'palmares' : 'saison');
-  const [why, setWhy] = useState(false);
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Pas encore de classement" />;
 
@@ -72,28 +72,6 @@ export default function Classements() {
                 ))}
                 {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
               </Card>
-              <Pressable onPress={() => setWhy(!why)}>
-                <Row>
-                  <Ionicons name="information-circle-outline" size={18} color={C.gold} />
-                  <T variant="small" style={{ color: C.gold }}>
-                    Comment c&apos;est calculé ?
-                  </T>
-                </Row>
-              </Pressable>
-              {why && (
-                <Card style={{ gap: 6 }}>
-                  <T variant="small">
-                    Chaque match et chaque tournoi rapportent des points : participation, victoires et nuls, clean sheets, buts, homme du
-                    match, parcours (1er de poule, demi-finale, finale, titre), récompenses (Soulier d&apos;or, meilleur gardien, meilleur
-                    défenseur, MVP de la finale) et sélections dans l&apos;équipe de la semaine.
-                  </T>
-                  <T variant="small" style={{ color: C.muted }}>
-                    Les points servent au classement mais ne sont pas affichés. Les chances sont une estimation à l&apos;instant T : en
-                    début de saison tout reste ouvert, et plus la saison avance, plus l&apos;avance au classement pèse. Le vrai Ballon
-                    d&apos;Or sera voté en fin de saison.
-                  </T>
-                </Card>
-              )}
             </>
           )}
         </>
@@ -107,31 +85,24 @@ export default function Classements() {
               icon="football"
               title="En tête du Soulier d'or"
               value={`${data.soulierDor[0].goals} buts`}
-              sub={`${data.soulierDor[0].matches} matchs`}
+              sub=""
+              noTeam
               onPress={() => open(data.soulierDor[0])}
             />
           )}
           <Card style={{ gap: S.sm }}>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
-              <Text style={[styles.h, styles.cell]}>MJ</Text>
-              <Text style={[styles.h, styles.cell]}>Moy.</Text>
               <Text style={[styles.h, styles.cell]}>Buts</Text>
             </Row>
             {data.soulierDor.slice(0, 20).map((p, i) => (
               <Pressable key={p.key} onPress={() => open(p)}>
                 <Row style={{ paddingVertical: 4 }}>
                   <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+                  <Face name={p.name} id={p.profileId ?? p.key} />
                   <View style={{ flex: 1 }}>
                     <T style={{ fontWeight: '700' }}>{p.name}</T>
-                    {!!p.team && (
-                      <T variant="small" style={{ color: C.muted }}>
-                        {p.team}
-                      </T>
-                    )}
                   </View>
-                  <Text style={[styles.v, styles.cell]}>{p.matches}</Text>
-                  <Text style={[styles.v, styles.cell]}>{p.matches ? (p.goals / p.matches).toFixed(1) : '–'}</Text>
                   <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900', fontSize: 18 }]}>{p.goals}</Text>
                 </Row>
               </Pressable>
@@ -216,6 +187,7 @@ function AllTime({ onOpen }: { onOpen: (id: string) => void }) {
             <Pressable key={c.profile.id} onPress={() => onOpen(c.profile.id)}>
               <Row>
                 <Text style={[styles.rank, i < 3 && { color: C.gold }]}>{i + 1}</Text>
+                <Face name={c.profile.pseudo} id={c.profile.id} />
                 <View style={{ flex: 1 }}>
                   <T style={{ fontWeight: i < 3 ? '900' : '700' }}>{c.profile.pseudo}</T>
                   <T variant="small" style={{ color: C.muted }}>
@@ -257,6 +229,7 @@ function PastSeasons() {
                 <Text style={[styles.big, { fontSize: s.rank === 1 ? 30 : 22, width: 34, color: s.rank === 1 ? C.gold : C.muted }]}>
                   {s.rank}
                 </Text>
+                <Face name={s.player_name} id={s.profile_id} size={s.rank === 1 ? 40 : 30} />
                 <View style={{ flex: 1 }}>
                   <T variant={s.rank === 1 ? 'h2' : 'h3'}>{displayName(s.player_name)}</T>
                   {s.rank === 1 && (
@@ -273,7 +246,10 @@ function PastSeasons() {
                 <T variant="small" style={{ color: C.muted }}>
                   {s.title}
                 </T>
-                <T style={{ fontWeight: '800' }}>{displayName(s.player_name)}</T>
+                <Row>
+                  <Face name={s.player_name} id={s.profile_id} size={24} />
+                  <T style={{ fontWeight: '800' }}>{displayName(s.player_name)}</T>
+                </Row>
               </Row>
             ))}
           </Card>
@@ -289,13 +265,15 @@ function Leader({
   title,
   value,
   sub,
+  noTeam,
   onPress,
 }: {
   p: SeasonPlayer;
   icon: IconName;
   title: string;
   value: string;
-  sub: string;
+  sub: string | null;
+  noTeam?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -308,10 +286,17 @@ function Leader({
               {title}
             </T>
           </Row>
-          <T variant="h2">{p.name}</T>
-          <T variant="small" style={{ color: C.muted }}>
-            {[p.team, sub].filter(Boolean).join(' · ')}
-          </T>
+          <Row style={{ marginTop: 4 }}>
+            <Face name={p.name} id={p.profileId ?? p.key} size={40} />
+            <T variant="h2" style={{ flex: 1 }} numberOfLines={1}>
+              {p.name}
+            </T>
+          </Row>
+          {!!(noTeam ? sub : [p.team, sub].filter(Boolean).join(' · ')) && (
+            <T variant="small" style={{ color: C.muted }}>
+              {noTeam ? sub : [p.team, sub].filter(Boolean).join(' · ')}
+            </T>
+          )}
         </View>
         <Text style={styles.big}>{value}</Text>
       </Row>
@@ -337,6 +322,7 @@ function ChanceRow({
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1 }}>
           <Text style={[styles.rank, rank === 1 && { color: C.gold }]}>{rank}</Text>
+          <Face name={p.name} id={p.profileId ?? p.key} />
           <View style={{ flex: 1 }}>
             <T style={{ fontWeight: '700' }} numberOfLines={1}>
               {p.name}

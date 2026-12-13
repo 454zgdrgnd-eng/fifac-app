@@ -2,7 +2,7 @@ import { DEMO_MODE } from '@/config';
 
 import { backend } from './backend';
 import { normName } from './names';
-import { avatarMap, getMonthlyAwards, withAvatars } from './player-photo';
+import { avatarMap, getMonthlyAwards, withAvatars, withTotw } from './player-photo';
 import type {
   Article,
   Award,
@@ -87,7 +87,7 @@ export const getWeeklyTeams = async () => {
     backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false } }),
     avatarMap(),
   ]);
-  return withAvatars(teams, avatars);
+  return withTotw(withAvatars(teams, avatars));
 };
 
 export interface HomeData {
@@ -112,7 +112,7 @@ export async function getHome(): Promise<HomeData> {
   ]);
   const teamIds = [...new Set([...live, ...recent].flatMap((m) => [m.home_team_id, m.away_team_id]))];
   const teams = teamIds.length ? await backend.list<Team>('teams', { in: { column: 'id', values: teamIds } }) : [];
-  const weekly = withAvatars(weeklyRaw, avatars);
+  const weekly = await withTotw(withAvatars(weeklyRaw, avatars));
   const lastMonth = monthlyAll[0]?.month;
   const monthly = monthlyAll.filter((m) => m.month === lastMonth);
   return { weekly: weekly[0] ?? null, monthly, tournaments, live, recent, teams, article: articles[0] ?? null };

@@ -12,7 +12,7 @@ import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from 
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { pickPlayerPhoto } from '@/lib/player-photo';
+import { pickPlayerCardData } from '@/lib/player-photo';
 import { FIVE_SLOTS, SUB_INDEX, type WeeklyTeam } from '@/lib/types';
 
 type Slot = { name: string; note: string; profile_id: string | null; photo_url: string | null };
@@ -56,7 +56,7 @@ export default function AdminEquipeSemaine() {
 
   const addPhoto = async (i: number) => {
     try {
-      const url = await pickPlayerPhoto('joueur');
+      const url = await pickPlayerCardData('joueur');
       if (url) setP(i, 'photo_url', url);
     } catch (e) {
       toast('Photo', e instanceof Error ? e.message : String(e));

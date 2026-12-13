@@ -5,7 +5,7 @@
  * Pour les éditions précédentes, seuls les vainqueurs, leurs joueurs et les récompenses sont connus.
  */
 import { buildCdm6 } from './cdm6-data';
-import type { DemoDb } from './demo-data';
+import { DEFAULT_CARD_TYPES, type DemoDb } from './demo-data';
 import type { Article, Award, AwardCategory, Goal, Match, Player, Registration, SeasonAward, Team, Tournament } from './types';
 
 interface Edition {
@@ -765,6 +765,8 @@ export function createRealDb(): DemoDb {
     members: [],
     app_settings: [{ id: '1', invite_code: 'FIFAC2027' }],
     monthly_awards: [],
-    player_photos: [],
+    player_cards: [],
+    card_types: DEFAULT_CARD_TYPES,
+    special_cards: [],
   };
 }

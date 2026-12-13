@@ -7,6 +7,7 @@ import { normName } from '@/lib/names';
 import type { TournamentBundle } from '@/lib/api';
 import type { Player, Team } from '@/lib/types';
 import { MatchCard } from './cards';
+import { Face } from './face';
 import { Card, Row, Segmented, T, TeamDot } from './ui';
 
 const LINES = [
@@ -63,12 +64,14 @@ function Line({ label, players, muted }: { label: string; players: Player[]; mut
     <View style={{ gap: 4 }}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
       {players.map((p) => (
-        <Text
-          key={p.id}
-          style={[styles.name, muted && { color: C.muted }]}
-          onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: p.profile_id ?? `n:${normName(p.name)}` } })}>
-          {p.name}
-        </Text>
+        <Row key={p.id}>
+          <Face name={p.name} id={p.profile_id} size={26} />
+          <Text
+            style={[styles.name, muted && { color: C.muted }]}
+            onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: p.profile_id ?? `n:${normName(p.name)}` } })}>
+            {p.name}
+          </Text>
+        </Row>
       ))}
     </View>
   );

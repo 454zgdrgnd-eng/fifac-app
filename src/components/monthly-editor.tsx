@@ -7,7 +7,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { monthLabel, pickPlayerPhoto } from '@/lib/player-photo';
+import { monthLabel, pickPlayerCardData } from '@/lib/player-photo';
 import type { MonthlyAward } from '@/lib/types';
 import { Avatar } from './avatar';
 import { PlayerNameInput } from './profile-picker';
@@ -48,7 +48,7 @@ export function MonthlyEditor() {
 
   const photo = async (c: Cat) => {
     try {
-      const url = await pickPlayerPhoto('joueur');
+      const url = await pickPlayerCardData('joueur');
       if (url) set(c, { photo_url: url });
     } catch (e) {
       toast('Photo', e instanceof Error ? e.message : String(e));

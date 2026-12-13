@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
 import { Button, Chips, Field, Loading, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
@@ -19,6 +19,19 @@ export default function AdminArticle() {
   const [video, setVideo] = useState<{ uri: string; mime: string; size?: number } | null>(null);
   const [link, setLink] = useState('');
   const fsf = category === 'fsf';
+  const [pages, setPages] = useState<{ uri: string; mime: string }[]>([]);
+
+  const pickPages = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsMultipleSelection: true,
+      selectionLimit: 12,
+      orderedSelection: true,
+    });
+    if (r.canceled || !r.assets.length) return;
+    setPages(r.assets.map((a) => ({ uri: a.uri, mime: a.mimeType ?? 'image/jpeg' })));
+  };
 
   const pickVideo = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1 });
@@ -41,7 +54,14 @@ export default function AdminArticle() {
         const ext = video.mime.includes('quicktime') ? 'mov' : 'mp4';
         video_url = await backend.upload('videos', `fsf/${Date.now()}.${ext}`, video.uri, video.mime);
       }
+      // Pages de la une (images), envoyées dans l'ordre choisi
+      const pageUrls: string[] = [];
+      for (const [i, pg] of (fsf ? [] : pages).entries()) {
+        const ext = pg.mime.includes('png') ? 'png' : 'jpg';
+        pageUrls.push(await backend.upload('photos', `journal/${Date.now()}-${i + 1}.${ext}`, pg.uri, pg.mime));
+      }
       await backend.insert('articles', {
+        pages: pageUrls.length ? pageUrls : null,
         video_url,
         link_url: fsf && link.trim() ? link.trim() : null,
         category,
@@ -85,24 +105,60 @@ export default function AdminArticle() {
                 {(video.size / 1024 / 1024).toFixed(1)} Mo
               </T>
             )}
-            <Field label="ou lien du clip (Twitch, YouTube…)" value={link} onChangeText={setLink} autoCapitalize="none" placeholder="https://clips.twitch.tv/…" />
+            <Field
+              label="ou lien du clip (Twitch, YouTube…)"
+              value={link}
+              onChangeText={setLink}
+              autoCapitalize="none"
+              placeholder="https://clips.twitch.tv/…"
+            />
+          </View>
+        )}
+        {!fsf && (
+          <View style={{ gap: S.sm }}>
+            <Button
+              title={
+                pages.length
+                  ? `${pages.length} page${pages.length > 1 ? 's' : ''} choisie${pages.length > 1 ? 's' : ''} ✓ (changer)`
+                  : 'Choisir les pages de la une (images)'
+              }
+              icon="images-outline"
+              variant={pages.length ? 'gold' : 'ghost'}
+              onPress={pickPages}
+            />
+            {pages.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+                {pages.map((p, i) => (
+                  <View key={p.uri}>
+                    <Image source={{ uri: p.uri }} style={{ width: 72, height: 128, borderRadius: 6 }} />
+                    <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+                      {i + 1}
+                    </T>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+            <T variant="small" style={{ color: C.faint }}>
+              Choisis les pages dans l&apos;ordre (1, 2, 3…). La nouvelle une passe tout de suite « À la une » ; les précédentes restent
+              dans le Journal.
+            </T>
           </View>
         )}
         <Field label="Titre" value={title} onChangeText={setTitle} placeholder="Le titre qui claque" />
         {!fsf && <Field label="Chapeau (optionnel)" value={subtitle} onChangeText={setSubtitle} placeholder="Une phrase de résumé" />}
         <Field
-          label={fsf ? 'Description (optionnel)' : 'Texte (saute une ligne entre les paragraphes)'}
+          label={fsf ? 'Description (optionnel)' : pages.length ? 'Texte (optionnel)' : 'Texte (saute une ligne entre les paragraphes)'}
           value={body}
           onChangeText={setBody}
           multiline
           style={{ minHeight: fsf ? 110 : 220 }}
         />
         <Button
-          title={busy && video ? 'Envoi de la vidéo…' : 'Publier'}
+          title={busy && video ? 'Envoi de la vidéo…' : busy && pages.length ? 'Envoi des pages…' : 'Publier'}
           icon="send"
           onPress={publish}
           loading={busy}
-          disabled={title.trim().length < 3 || (fsf ? !video && !link.trim() : body.trim().length < 10)}
+          disabled={title.trim().length < 3 || (fsf ? !video && !link.trim() : !pages.length && body.trim().length < 10)}
         />
       </Screen>
     </KeyboardAvoidingView>

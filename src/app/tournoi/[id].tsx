@@ -9,6 +9,7 @@ import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } fro
 import { C } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
+import { Face } from '@/components/face';
 
 type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses' | 'inscrits';
 
@@ -79,10 +80,11 @@ export default function TournoiScreen() {
             <Card style={{ gap: 6 }}>
               {regs.data?.map((r, i) => (
                 <Row key={i} style={{ justifyContent: 'space-between' }}>
-                  <T>
-                    <Text style={{ color: C.faint }}>{i + 1}. </Text>
-                    {r.full_name}
-                  </T>
+                  <Row>
+                    <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
+                    <Face name={r.full_name} size={26} />
+                    <T>{r.full_name}</T>
+                  </Row>
                   {!!r.position && (
                     <T variant="small" style={{ color: C.muted }}>
                       {r.position}

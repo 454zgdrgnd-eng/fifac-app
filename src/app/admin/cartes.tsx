@@ -1,20 +1,19 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Field, ListGroup, ListRow, Loading, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
-import { toast, useAdminGuard } from '@/hooks/use-admin';
+import { useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getCareers } from '@/lib/career';
-import { setCardPhoto } from '@/lib/player-photo';
 
 /** Espace président : tous les joueurs (avec ou sans compte) et la photo de leur carte. Seul le président la change. */
 export default function AdminCartes() {
   const ok = useAdminGuard();
-  const { data, reload } = useLoad(getCareers);
+  const { data } = useLoad(getCareers);
   const [q, setQ] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
   if (!ok || !data) return <Loading />;
 
   const n = q.trim().toLowerCase();
@@ -22,17 +21,6 @@ export default function AdminCartes() {
     .filter((c) => !n || c.profile.pseudo.toLowerCase().includes(n))
     .sort((a, b) => Number(!!a.photo) - Number(!!b.photo) || a.profile.pseudo.localeCompare(b.profile.pseudo));
   const withPhoto = data.filter((c) => c.photo).length;
-
-  const change = async (key: string) => {
-    setBusy(key);
-    try {
-      if (await setCardPhoto(key)) reload();
-    } catch (e) {
-      toast('Photo', e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   return (
     <Screen>
@@ -46,9 +34,9 @@ export default function AdminCartes() {
           <ListRow
             key={c.profile.id}
             title={c.profile.pseudo}
-            value={busy === c.profile.id ? 'Envoi…' : c.photo ? null : 'Pas de photo'}
-            onPress={() => change(c.profile.id)}
-            chevron={false}
+            value={c.photo ? null : 'Pas de photo'}
+            onPress={() => router.push({ pathname: '/admin/carte/[key]', params: { key: c.profile.id } })}
+
             left={
               <View>
                 <Avatar name={c.profile.pseudo} url={c.photo} size={40} gold={!!c.photo} />

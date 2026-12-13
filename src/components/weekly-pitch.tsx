@@ -16,6 +16,7 @@ export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
       photo={team.players[i]?.photo_url ?? null}
       pos={FIVE_SLOTS[i].short}
       star={team.star_index === i}
+      totw={team.players[i]?.totw ?? null}
     />
   );
   const sub = team.players[SUB_INDEX];
@@ -54,16 +55,23 @@ function PlayerCard({
   pos,
   star,
   photo,
+  totw,
 }: {
   name: string;
   note: string | null;
   pos: string;
   star: boolean;
   photo: string | null;
+  totw: { rating: number; color: string } | null;
 }) {
   return (
     <View style={styles.slot}>
-      <View style={[styles.card, star && styles.cardStar]}>
+      <View style={[styles.card, star && styles.cardStar, !!totw && !star && { backgroundColor: totw.color, borderColor: '#E5C66B' }]}>
+        {!!totw && (
+          <View style={styles.totw}>
+            <Text style={styles.totwText}>{totw.rating}</Text>
+          </View>
+        )}
         {star && (
           <View style={styles.starBadge}>
             <Ionicons name="star" size={12} color={C.bg} />
@@ -93,6 +101,18 @@ function PlayerCard({
 const LINE = 'rgba(238,229,204,0.22)';
 
 const styles = StyleSheet.create({
+  totw: {
+    position: 'absolute',
+    top: -8,
+    left: -8,
+    zIndex: 2,
+    backgroundColor: '#E5C66B',
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    borderWidth: 2,
+    borderColor: '#0E0D0C',
+  },
+  totwText: { color: '#0E0D0C', fontSize: 11, fontWeight: '900' },
   pitch: {
     aspectRatio: 0.78,
     borderRadius: R.md,

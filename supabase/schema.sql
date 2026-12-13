@@ -875,15 +875,18 @@ create trigger trg_player_key before update of player_key on public.profiles
 -- Pages des unes du Journal (images), dans l'ordre
 alter table public.articles add column if not exists pages text[];
 
--- Photos de carte des joueurs sans compte (posées par le président), clé « n:nom-normalisé »
-create table if not exists public.player_photos (
+-- Cartes des joueurs (façon FUT), réglées par le président seul : photo, note, 6 stats.
+-- Clé : id du compte, ou « n:nom-normalisé » pour un joueur sans compte.
+create table if not exists public.player_cards (
   id text primary key,
-  url text not null,
+  url text,
+  rating int check (rating between 1 and 99),
+  stats int[] check (stats is null or array_length(stats, 1) = 6),
   updated_at timestamptz not null default now()
 );
-alter table public.player_photos enable row level security;
-create policy "membres lisent" on public.player_photos for select using (public.is_member() or public.is_admin());
-create policy "admin écrit" on public.player_photos for all using (public.is_admin()) with check (public.is_admin());
+alter table public.player_cards enable row level security;
+create policy "membres lisent" on public.player_cards for select using (public.is_member() or public.is_admin());
+create policy "admin écrit" on public.player_cards for all using (public.is_admin()) with check (public.is_admin());
 
 -- Noms des inscrits d'un tournoi, lisibles par les membres (sans téléphone ni paiement)
 create or replace function public.registered_names(tid uuid)
@@ -893,3 +896,34 @@ language sql stable security definer set search_path = public as $$
   where r.tournament_id = tid and (public.is_member() or public.is_admin())
   order by r.created_at
 $$;
+
+-- Cartes spéciales (façon FUT : équipe de la semaine, joueur du mois…), données par le président seul
+create table if not exists public.card_types (
+  id text primary key,
+  name text not null,
+  icon text not null default 'star',
+  color text not null default '#5B2C83',
+  sort int not null default 100
+);
+insert into public.card_types (id, name, icon, color, sort) values
+  ('semaine', 'Équipe de la semaine', 'people', '#0F5132', 1),
+  ('joueur_mois', 'Joueur du mois', 'star', '#5B2C83', 2),
+  ('gardien_mois', 'Gardien du mois', 'hand-left', '#0B4EA2', 3),
+  ('mvp_finale', 'MVP de la finale', 'trophy', '#8A1C1C', 4)
+on conflict (id) do nothing;
+create table if not exists public.special_cards (
+  id uuid primary key default gen_random_uuid(),
+  type_id text not null references public.card_types(id) on delete cascade,
+  player_key text not null,
+  player_name text not null,
+  period text not null,
+  rating int not null check (rating between 1 and 99),
+  photo_url text,
+  created_at timestamptz not null default now()
+);
+alter table public.card_types enable row level security;
+alter table public.special_cards enable row level security;
+create policy "membres lisent" on public.card_types for select using (public.is_member() or public.is_admin());
+create policy "admin écrit" on public.card_types for all using (public.is_admin()) with check (public.is_admin());
+create policy "membres lisent" on public.special_cards for select using (public.is_member() or public.is_admin());
+create policy "admin écrit" on public.special_cards for all using (public.is_admin()) with check (public.is_admin());

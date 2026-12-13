@@ -1,9 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
 import { CareerView } from '@/components/career-view';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { DEMO_MODE } from '@/config';
@@ -245,26 +244,12 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         <Button title={editing ? 'Fermer' : 'Modifier'} variant="ghost" onPress={() => setEditing(!editing)} style={{ height: 38 }} />
       </Row>
       <DemoBanner />
-      <Row>
-        <Pressable onPress={changePhoto} accessibilityLabel="Changer ma photo">
-          <Avatar name={me.profile?.pseudo ?? '?'} url={avatar ?? me.profile?.avatar_url} size={64} gold />
-          <View style={styles.camera}>
-            <Ionicons name="camera" size={12} color={C.bg} />
-          </View>
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          {me.identity && (
-            <T style={{ color: C.muted }}>
-              {me.identity.first_name} {me.identity.last_name}
-            </T>
-          )}
-          {!me.profile?.avatar_url && !avatar && (
-            <T variant="small" style={{ color: C.gold }}>
-              Ajoute ta photo
-            </T>
-          )}
-        </View>
-      </Row>
+      {me.identity && (
+        <T style={{ color: C.muted }}>
+          {me.identity.first_name} {me.identity.last_name}
+          {!me.profile?.avatar_url && !avatar ? ' · touche 📷 sur ta carte pour ajouter ta photo' : ''}
+        </T>
+      )}
 
       {editing && (
         <Card style={{ gap: S.md }}>
@@ -309,25 +294,9 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         </Card>
       )}
 
-      {c ? <CareerView c={c} own /> : <Loading />}
+      {c ? <CareerView c={c} own photo={avatar ?? me.profile?.avatar_url ?? c.photo} onPhoto={changePhoto} /> : <Loading />}
 
       <Button title="Voir le Hall of Fame" icon="star-outline" variant="ghost" onPress={() => router.push('/hall-of-fame')} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  camera: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: C.gold,
-    borderWidth: 2,
-    borderColor: C.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

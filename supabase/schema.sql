@@ -874,3 +874,13 @@ create trigger trg_player_key before update of player_key on public.profiles
 
 -- Pages des unes du Journal (images), dans l'ordre
 alter table public.articles add column if not exists pages text[];
+
+-- Photos de carte des joueurs sans compte (posées par le président), clé « n:nom-normalisé »
+create table if not exists public.player_photos (
+  id text primary key,
+  url text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.player_photos enable row level security;
+create policy "membres lisent" on public.player_photos for select using (public.is_member() or public.is_admin());
+create policy "admin écrit" on public.player_photos for all using (public.is_admin()) with check (public.is_admin());

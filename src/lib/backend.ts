@@ -45,7 +45,8 @@ export type TableName =
   | 'photo_reports'
   | 'members'
   | 'app_settings'
-  | 'monthly_awards';
+  | 'monthly_awards'
+  | 'player_photos';
 
 type Row = Record<string, unknown>;
 

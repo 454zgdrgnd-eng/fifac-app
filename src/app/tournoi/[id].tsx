@@ -2,12 +2,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { TournamentStatusPill } from '@/components/cards';
-import { DraftFaceOff } from '@/components/draft-face-off';
+import { DraftView } from '@/components/draft-view';
 import { AwardsView, MatchesView, StandingsView, TeamsView } from '@/components/tournament-views';
 import { Button, Card, Chips, Empty, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getTournamentBundle } from '@/lib/api';
+import { fmtDate, getTournamentBundle, isEightVsEight } from '@/lib/api';
 
 type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses';
 
@@ -19,6 +19,8 @@ export default function TournoiScreen() {
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Tournoi introuvable" />;
   const t = b.tournament;
+  // 8 contre 8 en draft : deux équipes, un match. Pas de poules ni de classement.
+  const draft = isEightVsEight(t.name) && b.teams.length === 2;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -51,25 +53,27 @@ export default function TournoiScreen() {
         )}
       </Card>
 
-      {t.status === 'a_venir' && b.teams.length === 2 && (
-        <DraftFaceOff teams={[...b.teams].sort((x, y) => y.name.localeCompare(x.name))} players={b.players} />
+      {draft ? (
+        <DraftView b={b} />
+      ) : (
+        <>
+          <Chips<Tab>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'matchs', label: 'Matchs' },
+              { value: 'classement', label: 'Classement' },
+              { value: 'equipes', label: 'Équipes' },
+              { value: 'recompenses', label: 'Récompenses' },
+            ]}
+          />
+
+          {tab === 'matchs' && <MatchesView b={b} />}
+          {tab === 'classement' && <StandingsView b={b} />}
+          {tab === 'equipes' && <TeamsView b={b} />}
+          {tab === 'recompenses' && <AwardsView b={b} />}
+        </>
       )}
-
-      <Chips<Tab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'matchs', label: 'Matchs' },
-          { value: 'classement', label: 'Classement' },
-          { value: 'equipes', label: 'Équipes' },
-          { value: 'recompenses', label: 'Récompenses' },
-        ]}
-      />
-
-      {tab === 'matchs' && <MatchesView b={b} />}
-      {tab === 'classement' && <StandingsView b={b} />}
-      {tab === 'equipes' && <TeamsView b={b} />}
-      {tab === 'recompenses' && <AwardsView b={b} />}
     </Screen>
   );
 }

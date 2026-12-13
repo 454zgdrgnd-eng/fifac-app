@@ -4,14 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
-import { DraftFaceOff } from '@/components/draft-face-off';
 import { FiveCard } from '@/components/five-card';
 import { Laurel } from '@/components/laurel';
 import { MonthlyCard } from '@/components/monthly-card';
 import { Card, Carousel, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { daysUntil, fmtDate, getChampions, getHome, getNextDraft, type Champion } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions, getHome, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
 import type { WeeklyTeam } from '@/lib/types';
@@ -22,7 +21,6 @@ export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
   const champs = useLoad(() => getChampions(1, /coupe du monde/i));
-  const draft = useLoad(getNextDraft, [], 60_000);
 
   if (loading && !data) return <Loading />;
 
@@ -38,7 +36,6 @@ export default function Home() {
         refresh();
         five.reload();
         champs.reload();
-        draft.reload();
       }}>
       <Logo width={120} />
       <DemoBanner />
@@ -72,10 +69,6 @@ export default function Home() {
             <MatchCard key={m.id} match={m} teams={data.teams} />
           ))}
         </>
-      )}
-
-      {draft.data && draft.data.tournament.id === next?.id && (
-        <DraftFaceOff teams={draft.data.teams} players={draft.data.players} tournamentId={draft.data.tournament.id} compact />
       )}
 
       {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}

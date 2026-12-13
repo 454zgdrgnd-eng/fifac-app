@@ -23,6 +23,7 @@ import type {
   MatchPrivate,
   Member,
   MonthlyAward,
+  PlayerPhoto,
   Photo,
   PhotoComment,
   PhotoLike,
@@ -83,6 +84,7 @@ export interface DemoDb {
   members: Member[];
   app_settings: AppSettings[];
   monthly_awards: MonthlyAward[];
+  player_photos: PlayerPhoto[];
 }
 
 const FIRST = [
@@ -427,6 +429,7 @@ export function createDemoDb(): DemoDb {
     photo_reports: [],
     members: profiles.map((p) => ({ id: p.id, joined_at: '2026-12-01T00:00:00Z' })),
     app_settings: [{ id: '1', invite_code: 'FIFAC2027' }],
+    player_photos: [],
     monthly_awards: [
       { id: 'mo-1', month: '2026-11', category: 'joueur', name: 'Rayane B.', profile_id: 'prof-rayane', note: '3 fois dans l’équipe de la semaine, 7 buts', photo_url: null },
       { id: 'mo-2', month: '2026-11', category: 'gardien', name: 'Hadi K.', profile_id: 'prof-hadi', note: '2 clean sheets', photo_url: null },

@@ -1,7 +1,7 @@
 import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
-import { monthLabel } from './player-photo';
+import { avatarMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
 import type { Award, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
@@ -21,25 +21,29 @@ export interface Career {
   allTime: number; // points du classement général (jamais affichés)
   monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
+  /** Photo de la carte (compte, sinon photo posée par le président). */
+  photo: string | null;
 }
 
 export { normName };
 
 /** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
-  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows] = await Promise.all([
-    backend.list<Profile>('profiles'),
-    backend.list<Player>('players'),
-    backend.list<Team>('teams'),
-    backend.list<Tournament>('tournaments'),
-    backend.list<Match>('matches'),
-    backend.list<Goal>('goals'),
-    backend.list<Award>('awards'),
-    backend.list<WeeklyTeam>('weekly_teams'),
-    backend.list<Legacy>('profile_legacy'),
-    backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
-    backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
-  ]);
+  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows, avatars] =
+    await Promise.all([
+      backend.list<Profile>('profiles'),
+      backend.list<Player>('players'),
+      backend.list<Team>('teams'),
+      backend.list<Tournament>('tournaments'),
+      backend.list<Match>('matches'),
+      backend.list<Goal>('goals'),
+      backend.list<Award>('awards'),
+      backend.list<WeeklyTeam>('weekly_teams'),
+      backend.list<Legacy>('profile_legacy'),
+      backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
+      backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
+      avatarMap(),
+    ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const isEightVsEight = (tid: string) => isEight(tournaments.find((t) => t.id === tid)?.name ?? '');
@@ -192,6 +196,7 @@ export async function getCareers(): Promise<Career[]> {
         met,
         inducted: met === 3,
       },
+      photo: avatars.get(key) ?? null,
     };
   });
 }

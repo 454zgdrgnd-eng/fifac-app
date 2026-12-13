@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -74,6 +75,12 @@ export default function AdminJoueurs() {
                   <Field label="Récompenses avant" value={awards} onChangeText={setAwards} keyboardType="number-pad" />
                 </View>
               </Row>
+              <Button
+                title="Sa carte (changer la photo)"
+                icon="camera-outline"
+                variant="ghost"
+                onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: c.profile.id } })}
+              />
               {c.profile.id !== data.me && (
                 <Button
                   title={data.admins.includes(c.profile.id) ? 'Retirer les droits admin' : 'Donner les droits admin'}

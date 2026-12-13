@@ -169,6 +169,12 @@ export interface Profile {
   player_key?: string | null;
 }
 
+/** Photo de carte d'un joueur sans compte (posée par le président). id = « n:nom-normalisé ». */
+export interface PlayerPhoto {
+  id: string;
+  url: string;
+}
+
 /** Identité réelle : visible uniquement par le joueur lui-même et les admins. */
 export interface Identity {
   id: string;

@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import type { Career } from '@/lib/career';
+import { tap } from '@/lib/haptics';
 import { Card, Row, T } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -11,10 +12,10 @@ export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const POS_SHORT: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' };
 
 /** Carte joueur + progression Hall of Fame + palmarès (sans buts ni matchs : l'historique n'est pas complet). */
-export function CareerView({ c, own }: { c: Career; own?: boolean }) {
+export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolean; photo?: string | null; onPhoto?: () => void }) {
   return (
     <>
-      <PlayerCard c={c} />
+      <PlayerCard c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
 
       <HallOfFameProgress c={c} own={own} />
 
@@ -30,7 +31,13 @@ export function CareerView({ c, own }: { c: Career; own?: boolean }) {
               ? [{ label: plural(c.titles.filter((x) => x.past).length, 'titre') + ' avant l’appli', icon: 'trophy' as const, past: true }]
               : []),
             ...(c.awards.some((x) => x.past)
-              ? [{ label: plural(c.awards.filter((x) => x.past).length, 'récompense') + ' avant l’appli', icon: 'medal' as const, past: true }]
+              ? [
+                  {
+                    label: plural(c.awards.filter((x) => x.past).length, 'récompense') + ' avant l’appli',
+                    icon: 'medal' as const,
+                    past: true,
+                  },
+                ]
               : []),
           ].map((x, i) => (
             <Row key={i}>
@@ -44,10 +51,28 @@ export function CareerView({ c, own }: { c: Career; own?: boolean }) {
   );
 }
 
-function PlayerCard({ c }: { c: Career }) {
+function PlayerCard({ c, photo, onPhoto }: { c: Career; photo?: string | null; onPhoto?: () => void }) {
   const inducted = c.hof.inducted;
   return (
     <View style={[styles.card, inducted && { borderColor: C.goldLight }]}>
+      {!!photo && (
+        <>
+          <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" />
+          <View style={styles.shade} />
+        </>
+      )}
+      {onPhoto && (
+        <Pressable
+          onPress={() => {
+            tap();
+            onPhoto();
+          }}
+          style={styles.camera}
+          hitSlop={10}
+          accessibilityLabel="Changer la photo de la carte">
+          <Ionicons name="camera" size={16} color={C.bg} />
+        </Pressable>
+      )}
       <View style={styles.cardTop}>
         <View>
           <Text style={styles.rating}>{c.rating}</Text>
@@ -60,7 +85,13 @@ function PlayerCard({ c }: { c: Career }) {
           </View>
         )}
       </View>
-      <Text style={styles.initials}>{(c.profile.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.profile.pseudo).slice(0, 2).toUpperCase()}</Text>
+      {photo ? (
+        <View />
+      ) : (
+        <Text style={styles.initials}>
+          {(c.profile.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.profile.pseudo).slice(0, 2).toUpperCase()}
+        </Text>
+      )}
       <View style={styles.nameBar}>
         <Text numberOfLines={1} style={styles.pseudo}>
           {c.profile.pseudo}
@@ -121,6 +152,22 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  photo: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 40 },
+  shade: { position: 'absolute', left: 0, right: 0, top: 0, height: 90, backgroundColor: 'rgba(0,0,0,0.35)' },
+  camera: {
+    position: 'absolute',
+    right: 10,
+    bottom: 50,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.gold,
+    borderWidth: 2,
+    borderColor: C.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
   },
   cardTop: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', padding: S.md },
   rating: { color: C.gold, fontSize: 40, fontWeight: '900', lineHeight: 42 },

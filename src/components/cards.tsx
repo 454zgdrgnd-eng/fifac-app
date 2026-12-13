@@ -5,7 +5,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { daysUntil, fmtDate, fmtTime } from '@/lib/api';
 import { CATEGORY_LABELS, type Article, type Match, type Team, type Tournament } from '@/lib/types';
 import { C, Fonts, S } from '@/constants/theme';
+import { pagesOf } from '@/lib/journal-pages';
 import { Card, Pill, Row, T, TeamDot } from './ui';
+import { UneCover } from './une-pages';
 
 export function MatchStatusPill({ match }: { match: Match }) {
   if (match.status === 'en_direct') return <Pill label="En direct" color={C.live} dot />;
@@ -83,6 +85,7 @@ export function TournamentCard({ t }: { t: Tournament }) {
 export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; counts?: { likes: number; comments: number } }) {
   return (
     <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
+      {!!pagesOf(a)[0] && <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />}
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={styles.kicker}>{CATEGORY_LABELS[a.category]}</Text>
         <T variant="small" style={{ color: C.faint }}>

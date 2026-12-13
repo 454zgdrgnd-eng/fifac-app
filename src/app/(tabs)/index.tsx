@@ -3,22 +3,24 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { MatchCard } from '@/components/cards';
+import { ArticleCard, MatchCard } from '@/components/cards';
 import { FiveCard } from '@/components/five-card';
+import { Laurel } from '@/components/laurel';
 import { MonthlyCard } from '@/components/monthly-card';
-import { Card, Carousel, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
+import { Card, Carousel, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { daysUntil, fmtDate, getHome } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions, getHome, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
-import type { Match, Team, WeeklyTeam } from '@/lib/types';
+import type { WeeklyTeam } from '@/lib/types';
 
 const TILE = 280;
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
+  const champs = useLoad(() => getChampions(3));
 
   if (loading && !data) return <Loading />;
 
@@ -34,6 +36,7 @@ export default function Home() {
       onRefresh={() => {
         refresh();
         five.reload();
+        champs.reload();
       }}>
       <Logo width={120} />
       <DemoBanner />
@@ -86,6 +89,15 @@ export default function Home() {
         </Pressable>
       )}
 
+      {data?.article && (
+        <>
+          <SectionTitle action="Le Journal" onAction={() => router.push('/journal')}>
+            À la une
+          </SectionTitle>
+          <ArticleCard a={data.article} big />
+        </>
+      )}
+
       {hasWeek && data && (
         <>
           <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
@@ -107,14 +119,14 @@ export default function Home() {
         </>
       )}
 
-      {!!data?.recent.length && (
+      {!!champs.data?.length && (
         <>
           <SectionTitle action="Tournois" onAction={() => router.push('/tournois')}>
-            Résultats
+            Derniers champions
           </SectionTitle>
-          <Carousel itemWidth={200}>
-            {data.recent.map((m) => (
-              <ScoreTile key={m.id} match={m} teams={data.teams} />
+          <Carousel itemWidth={TILE}>
+            {champs.data.map((c) => (
+              <ChampionCard key={c.tournament.id} c={c} />
             ))}
           </Carousel>
         </>
@@ -158,39 +170,29 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
   );
 }
 
-/** Score d'un match, en petite tuile. */
-function ScoreTile({ match, teams }: { match: Match; teams: Team[] }) {
-  const line = (id: string, score: number, win: boolean) => {
-    const t = teams.find((x) => x.id === id);
-    return (
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ flex: 1 }}>
-          <TeamDot color={t?.color} />
-          <Text style={[styles.team, !win && { color: C.muted, fontWeight: '500' }]} numberOfLines={1}>
-            {t?.name ?? '?'}
-          </Text>
-        </Row>
-        <Text style={[styles.score, !win && { color: C.muted }]}>{score}</Text>
-      </Row>
-    );
-  };
-  const homeWin = match.home_score > match.away_score || (match.home_score === match.away_score && penHome(match.penalties));
+/** Vainqueur d'une compétition, dans une couronne de laurier. */
+function ChampionCard({ c }: { c: Champion }) {
   return (
-    <Card style={{ width: 200, gap: 6 }} onPress={() => router.push(`/match/${match.id}`)}>
-      <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
-        {match.stage}
-        {match.penalties ? ' · tab' : ''}
-      </T>
-      {line(match.home_team_id, match.home_score, homeWin)}
-      {line(match.away_team_id, match.away_score, !homeWin)}
+    <Card
+      style={{ width: TILE, alignItems: 'center', gap: 2, paddingVertical: S.md }}
+      onPress={() => router.push(`/tournoi/${c.tournament.id}`)}>
+      <Laurel size={170}>
+        <Ionicons name="trophy" size={18} color={C.gold} />
+        <Text style={styles.champ} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {c.team}
+        </Text>
+      </Laurel>
+      <Text style={styles.champT} numberOfLines={1}>
+        {c.tournament.name}
+      </Text>
+      {!!c.tournament.edition && (
+        <T variant="small" style={{ color: C.muted }}>
+          {c.tournament.edition}
+        </T>
+      )}
     </Card>
   );
 }
-
-const penHome = (p?: string | null) => {
-  const m = p?.match(/(\d+)\s*[–-]\s*(\d+)/);
-  return !!m && Number(m[1]) > Number(m[2]);
-};
 
 const styles = StyleSheet.create({
   countdown: { color: C.gold, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
@@ -222,6 +224,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.bg,
   },
-  team: { color: C.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },
-  score: { color: C.text, fontSize: 18, fontWeight: '900' },
+  champ: { color: C.text, fontSize: 20, fontWeight: '900', textAlign: 'center', marginTop: 4 },
+  champT: { color: C.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
 });

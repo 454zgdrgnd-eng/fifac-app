@@ -2,7 +2,7 @@ import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
 import { monthLabel } from './player-photo';
-import { isFinal } from './api';
+import { isEightVsEight as isEight, isFinal } from './api';
 import type { Award, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
 
@@ -42,7 +42,7 @@ export async function getCareers(): Promise<Career[]> {
   ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
-  const isEightVsEight = (tid: string) => /\b8\s*(v|vs|contre|c)\s*8\b|8v8/i.test(tournaments.find((t) => t.id === tid)?.name ?? '');
+  const isEightVsEight = (tid: string) => isEight(tournaments.find((t) => t.id === tid)?.name ?? '');
   const tName = (id: string) => {
     const t = tournaments.find((x) => x.id === id);
     return t ? [t.name, t.edition].filter(Boolean).join(' · ') : 'Tournoi';

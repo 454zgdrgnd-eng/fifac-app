@@ -79,6 +79,7 @@ export interface Article {
   published_at: string;
   video_url?: string | null; // vidéo envoyée (Foot Sans Filtre)
   link_url?: string | null; // ou lien (clip Twitch, YouTube…)
+  pages?: string[] | null; // pages de la une, en images (sinon intégrées à l'appli)
 }
 
 export interface Registration {

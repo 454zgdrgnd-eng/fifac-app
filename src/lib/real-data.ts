@@ -225,43 +225,21 @@ export function createRealDb(): DemoDb {
     ["Les Soldats d'Al-Montazar", '#F1F1F1'],
   ].forEach(([name, color], i) => teams.push({ id: `copa-team-${i}`, tournament_id: 't-copa1', name, group_name: null, color }));
 
+  // Les vraies unes du Journal FIFAC (pages dans assets/journal)
   const articles: Article[] = [
-    {
-      id: 'art-president',
-      title: 'Le président reste !',
-      subtitle: 'Coup de théâtre à la FIFAC : le poste avait été déclaré vacant, le président rempile.',
-      body:
-        "On le disait sur le départ, le poste de président avait été déclaré vacant… Finalement, le président de la FIFAC reste en poste.\n\nAu programme : la première Copa Karim pendant le Ramadan, la sélection de la communauté pour l'Euro 2027, et le lancement de l'application officielle de la FIFAC.",
-      category: 'une',
-      published_at: '2026-12-11T15:00:00+01:00',
-    },
-    {
-      id: 'art-cdm6',
-      title: 'La DDT championne du monde !',
-      subtitle: '6e Coupe du Monde FIFAC : victoire aux tirs au but en finale contre FIFAC Corrompue FC.',
-      body:
-        "Finale sous tension à Paris 18e : 2–2 à la fin du temps réglementaire, puis 3–1 aux tirs au but pour La DDT.\n\nLes champions : Ahmad Sbeyti, Ali Sbeyti, Ali Zaiter, Nadir Lajoie, Rayan Zaiter et Zein Monheim.\n\nLes récompenses : Soulier d'or pour Ahmad Sbeyti, meilleur défenseur Jawad Kataya, meilleur gardien Hady Halaoui, et Zein Monheim MVP de la finale.",
-      category: 'une',
-      published_at: '2026-12-06T10:00:00+01:00',
-    },
-    {
-      id: 'art-copa',
-      title: 'Copa Karim : le tournoi du Ramadan',
-      subtitle: 'Première édition le samedi 20 février 2027. Les inscriptions sont ouvertes.',
-      body:
-        "La FIFAC lance la Copa Karim, un nouveau tournoi organisé chaque année pendant le Ramadan, pour rassembler tout le monde.\n\nLe programme : iftar tous ensemble à la mosquée, puis le tournoi, puis le suhour ensemble.\n\nSix équipes de six joueurs : les Partisans d'Al-Moustafa, les Lions d'Al-Mourtada, les Lumières d'Al-Zahra, les Chevaliers d'Al-Moujtaba, les Héros d'Al-Hussein et les Soldats d'Al-Montazar. Un ancien de la génération des Hajj jouera dans chaque équipe.\n\nInscriptions dans l'appli : Plus → Inscriptions.",
-      category: 'communique',
-      published_at: '2026-12-06T22:00:00+01:00',
-    },
-    {
-      id: 'art-twitch',
-      title: 'Monétisation Twitch : une grande première',
-      subtitle: 'La chaîne de la FIFAC débloque la monétisation.',
-      body:
-        "C'est officiel depuis le 6 décembre 2026 : la chaîne Twitch de la FIFAC (twitch.tv/lafifac) est monétisée. Une grande première pour la FIFAC.\n\nMerci à tous ceux qui suivent les lives.",
-      category: 'communique',
-      published_at: '2026-12-06T20:00:00+01:00',
-    },
+    { id: 'une-8v8', title: 'Le calme avant la tempête', subtitle: 'Spécial 8v8 : le compte à rebours est lancé. Coach Rami et Coach Imad se livrent.', body: 'Spécial 8v8 : le compte à rebours est lancé. Coach Rami et Coach Imad se livrent.', category: 'une', published_at: '2026-12-07T09:00:00+01:00' },
+    { id: 'une-merci', title: 'Merci à vous tous', subtitle: 'La chaîne Twitch de la FIFAC débloque la monétisation. Et la Copa Karim est née : les inscriptions sont ouvertes.', body: 'La chaîne Twitch de la FIFAC débloque la monétisation. Et la Copa Karim est née : les inscriptions sont ouvertes.', category: 'une', published_at: '2026-12-06T21:00:00+01:00' },
+    { id: 'une-bilan', title: 'La DDT championne du monde', subtitle: 'Le bilan de la 6e Coupe du Monde FIFAC : la finale aux tirs au but, les récompenses et les chiffres.', body: 'Le bilan de la 6e Coupe du Monde FIFAC : la finale aux tirs au but, les récompenses et les chiffres.', category: 'une', published_at: '2026-12-06T12:00:00+01:00' },
+    { id: 'une-reverence', title: 'Le président tire sa révérence', subtitle: 'Communiqué officiel : la lettre du président à la famille FIFAC.', body: 'Communiqué officiel : la lettre du président à la famille FIFAC.', category: 'une', published_at: '2026-12-06T10:00:00+01:00' },
+    { id: 'une-jourj', title: 'Jour J', subtitle: 'Ce soir, une équipe sera sacrée championne du monde. Le tirage des poules et les capitaines.', body: 'Ce soir, une équipe sera sacrée championne du monde. Le tirage des poules et les capitaines.', category: 'une', published_at: '2026-12-05T09:00:00+01:00' },
+    { id: 'une-otage', title: 'Pris en otage, le président cède', subtitle: 'Édition exceptionnelle : menacé et ligoté chez lui, le président de la FIFAC a fini par plier.', body: 'Édition exceptionnelle : menacé et ligoté chez lui, le président de la FIFAC a fini par plier.', category: 'une', published_at: '2026-12-02T09:00:00+01:00' },
+    { id: 'une-equipes', title: 'Les 6 équipes sont connues', subtitle: 'Révélées en live : trente-six joueurs, six couleurs, une seule coupe. Et le mot du président.', body: 'Révélées en live : trente-six joueurs, six couleurs, une seule coupe. Et le mot du président.', category: 'une', published_at: '2026-12-01T22:00:00+01:00' },
+    { id: 'une-defenseurs', title: 'Ils ne passeront pas', subtitle: 'Édition spéciale défenseurs : Jawad Kataya, Haidar Charif et Jad Fahda prennent la parole.', body: 'Édition spéciale défenseurs : Jawad Kataya, Haidar Charif et Jad Fahda prennent la parole.', category: 'une', published_at: '2026-11-30T09:00:00+01:00' },
+    { id: 'une-cdm', title: 'Six équipes, une seule coupe', subtitle: 'La Coupe du Monde FIFAC s\'annonce comme la plus folle. Les arbitres Bilal Reda et Alexandre Wehbi se présentent.', body: 'La Coupe du Monde FIFAC s\'annonce comme la plus folle. Les arbitres Bilal Reda et Alexandre Wehbi se présentent.', category: 'une', published_at: '2026-11-27T12:00:00+01:00' },
+    { id: 'une-arbitre', title: 'C’est lui la loi', subtitle: 'Interview : Bilal Reda, premier arbitre officiellement dévoilé de la Coupe du Monde.', body: 'Interview : Bilal Reda, premier arbitre officiellement dévoilé de la Coupe du Monde.', category: 'une', published_at: '2026-11-27T09:00:00+01:00' },
+    { id: 'une-euro', title: 'Objectif Euro 2027', subtitle: 'Le président de la FIFAC s\'est confié en conférence de presse. Et les annonces sont lourdes.', body: 'Le président de la FIFAC s\'est confié en conférence de presse. Et les annonces sont lourdes.', category: 'une', published_at: '2026-11-25T21:00:00+01:00' },
+    { id: 'une-halaoui', title: 'Halaoui raccroche les gants', subtitle: 'Élu meilleur gardien en 2024, il veut désormais jouer… numéro 9.', body: 'Élu meilleur gardien en 2024, il veut désormais jouer… numéro 9.', category: 'une', published_at: '2026-11-22T12:00:00+01:00' },
+    { id: 'une-transfert', title: 'Neffati chez Rami, Halaoui chez Imad', subtitle: 'Coup de tonnerre : le président a tranché, les deux joueurs changent d\'équipe.', body: 'Coup de tonnerre : le président a tranché, les deux joueurs changent d\'équipe.', category: 'une', published_at: '2026-11-22T09:00:00+01:00' },
   ];
 
   return {

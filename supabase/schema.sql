@@ -871,3 +871,6 @@ begin
 end $$;
 create trigger trg_player_key before update of player_key on public.profiles
   for each row execute function public.guard_player_key();
+
+-- Pages des unes du Journal (images), dans l'ordre
+alter table public.articles add column if not exists pages text[];

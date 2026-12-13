@@ -310,6 +310,42 @@ export interface LastEvent {
   scorers: { name: string; goals: number }[];
 }
 
+/** Le 8 contre 8 n'est pas une compétition officielle (pas de titre). */
+export const isEightVsEight = (name: string) => /\b8\s*(v|vs|contre|c)\s*8\b|8v8/i.test(name);
+
+export interface Champion {
+  tournament: Tournament;
+  team: string;
+}
+
+/** Vainqueurs des dernières compétitions terminées (sans le 8 contre 8). */
+export async function getChampions(limit = 3): Promise<Champion[]> {
+  const tournaments = (await backend.list<Tournament>('tournaments'))
+    .filter((t) => t.status === 'termine' && t.date && !isEightVsEight(t.name))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .slice(0, limit);
+  if (!tournaments.length) return [];
+  const ids = tournaments.map((t) => t.id);
+  const [teams, matches] = await Promise.all([
+    backend.list<Team>('teams', { in: { column: 'tournament_id', values: ids } }),
+    backend.list<Match>('matches', { in: { column: 'tournament_id', values: ids } }),
+  ]);
+  const name = (id: string | null | undefined) => teams.find((x) => x.id === id)?.name ?? null;
+  return tournaments
+    .map((t) => {
+      const f = matches.find((m) => m.tournament_id === t.id && isFinal(m.stage) && m.status === 'termine');
+      let winner = t.winner_team_id ?? null;
+      if (!winner && f) {
+        const pens = f.penalties?.match(/(\d+)\s*[–-]\s*(\d+)/);
+        if (f.home_score !== f.away_score) winner = f.home_score > f.away_score ? f.home_team_id : f.away_team_id;
+        else if (pens) winner = Number(pens[1]) > Number(pens[2]) ? f.home_team_id : f.away_team_id;
+      }
+      const team = name(winner);
+      return team ? { tournament: t, team } : null;
+    })
+    .filter(Boolean) as Champion[];
+}
+
 export async function getLastEvent(): Promise<LastEvent | null> {
   const tournaments = await backend.list<Tournament>('tournaments');
   const t = tournaments.filter((x) => x.status === 'termine' && x.date).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];

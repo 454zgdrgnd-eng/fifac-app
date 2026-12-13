@@ -79,17 +79,10 @@ export default function TournoiScreen() {
           {tab === 'inscrits' && (
             <Card style={{ gap: 6 }}>
               {regs.data?.map((r, i) => (
-                <Row key={i} style={{ justifyContent: 'space-between' }}>
-                  <Row>
-                    <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
-                    <Face name={r.full_name} size={26} />
-                    <T>{r.full_name}</T>
-                  </Row>
-                  {!!r.position && (
-                    <T variant="small" style={{ color: C.muted }}>
-                      {r.position}
-                    </T>
-                  )}
+                <Row key={i}>
+                  <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
+                  <Face name={r.full_name} size={26} />
+                  <T>{r.full_name}</T>
                 </Row>
               ))}
             </Card>

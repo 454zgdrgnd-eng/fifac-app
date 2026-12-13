@@ -8,7 +8,6 @@ import { Button, Chips, Empty, ErrorBox, Field, Loading, Screen, T } from '@/com
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments, submitRegistration } from '@/lib/api';
-import { POSITIONS, type Position } from '@/lib/types';
 
 export default function Inscription() {
   const params = useLocalSearchParams<{ t?: string }>();
@@ -18,7 +17,6 @@ export default function Inscription() {
   const [picked, setTid] = useState<string | null>(params.t ?? null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [position, setPosition] = useState<Position | null>(null);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +43,12 @@ export default function Inscription() {
             <PayButton label="Payer mon inscription" price={selected.price} reference={`${name.trim()} – ${selected.name}`} />
           </View>
         )}
-        <Button title="Fermer" variant={selected?.price ? 'ghost' : 'gold'} onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
+        <Button
+          title="Fermer"
+          variant={selected?.price ? 'ghost' : 'gold'}
+          onPress={() => router.back()}
+          style={{ alignSelf: 'stretch' }}
+        />
       </Screen>
     );
   }
@@ -61,7 +64,7 @@ export default function Inscription() {
         tournament_id: tid,
         full_name: name.trim(),
         phone: phone.trim(),
-        position,
+        position: null,
         message: message.trim() || null,
       });
       setDone(true);
@@ -87,14 +90,21 @@ export default function Inscription() {
           )}
         </View>
         <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
-        <Field label="Téléphone" value={phone} onChangeText={setPhone} placeholder="06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" />
-        <View style={{ gap: S.sm }}>
-          <T variant="small" style={{ color: C.muted }}>
-            Poste préféré
-          </T>
-          <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
-        </View>
-        <Field label="Un mot pour la FIFAC (optionnel)" value={message} onChangeText={setMessage} multiline placeholder="Équipe souhaitée, dispo…" />
+        <Field
+          label="Téléphone"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="06 12 34 56 78"
+          keyboardType="phone-pad"
+          autoComplete="tel"
+        />
+        <Field
+          label="Un mot pour la FIFAC (optionnel)"
+          value={message}
+          onChangeText={setMessage}
+          multiline
+          placeholder="Équipe souhaitée, dispo…"
+        />
         {error && <ErrorBox message={error} />}
         <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />
         <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>

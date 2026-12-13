@@ -37,7 +37,7 @@ export default function AdminInscriptions() {
                 <View style={{ flex: 1 }}>
                   <T variant="h3">{r.full_name}</T>
                   <T variant="small" style={{ color: C.muted }}>
-                    {[r.position, fmtDate(r.created_at)].filter(Boolean).join(' · ')}
+                    {fmtDate(r.created_at)}
                   </T>
                 </View>
                 {/\d{6}/.test(r.phone) && (

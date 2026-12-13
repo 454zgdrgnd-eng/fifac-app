@@ -7,6 +7,20 @@ import { C, S } from '@/constants/theme';
 import { MatchCard } from './cards';
 import { Card, Empty, Row, SectionTitle, T, TeamDot, type IconName } from './ui';
 
+/** Équipe technique qui range les joueurs récompensés hors de l'équipe gagnante : jamais affichée. */
+export const OTHERS_TEAM = 'Autres joueurs récompensés';
+export const realTeams = (b: TournamentBundle) => b.teams.filter((t) => t.name !== OTHERS_TEAM);
+
+/** Onglets qui ont quelque chose à montrer (on cache ceux sans données). */
+export function availableTabs(b: TournamentBundle) {
+  const tabs: ('matchs' | 'classement' | 'equipes' | 'recompenses')[] = [];
+  if (b.matches.length) tabs.push('matchs');
+  if (computeStandings(realTeams(b), b.matches).some((g) => g.rows.some((r) => r.played > 0))) tabs.push('classement');
+  if (realTeams(b).length) tabs.push('equipes');
+  if (b.awards.length || topScorers(b.goals, b.players).length) tabs.push('recompenses');
+  return tabs;
+}
+
 export function MatchesView({ b }: { b: TournamentBundle }) {
   if (!b.matches.length) {
     return b.tournament.status === 'termine' ? (
@@ -78,7 +92,8 @@ export function StandingsView({ b }: { b: TournamentBundle }) {
   );
 }
 
-export function TeamsView({ b }: { b: TournamentBundle }) {
+export function TeamsView({ b: all }: { b: TournamentBundle }) {
+  const b = { ...all, teams: realTeams(all) };
   if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
   const rank = (g: string | null) => (g?.includes('Vainqueur') ? 0 : g === 'Finaliste' ? 1 : g === null ? 3 : 2);
   const sorted = [...b.teams].sort((x, y) => rank(x.group_name) - rank(y.group_name) || x.name.localeCompare(y.name));
@@ -146,7 +161,7 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
     .forEach((a) => {
       const p = b.players.find((x) => x.id === a.player_id);
       const team = teamOf(p?.id ?? '');
-      if (p) awards.push({ cat: a.category, name: p.name, team: team && team.name !== 'Autres joueurs récompensés' ? team.name : undefined });
+      if (p) awards.push({ cat: a.category, name: p.name, team: team && team.name !== OTHERS_TEAM ? team.name : undefined });
     });
 
   return (

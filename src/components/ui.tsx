@@ -383,7 +383,7 @@ export function Segmented<V extends string>({
               onChange(o.value);
             }}
             style={[styles.segItem, on && styles.segOn]}>
-            <Text style={[styles.segText, on && { color: C.bg }]} numberOfLines={1}>
+            <Text style={[styles.segText, on && { color: C.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {o.label}
             </Text>
           </Pressable>

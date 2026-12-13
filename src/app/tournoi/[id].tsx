@@ -3,8 +3,8 @@ import { useState } from 'react';
 
 import { TournamentStatusPill } from '@/components/cards';
 import { DraftView } from '@/components/draft-view';
-import { AwardsView, MatchesView, StandingsView, TeamsView } from '@/components/tournament-views';
-import { Button, Card, Chips, Empty, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
+import { availableTabs, AwardsView, MatchesView, StandingsView, TeamsView } from '@/components/tournament-views';
+import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getTournamentBundle, isEightVsEight } from '@/lib/api';
@@ -14,13 +14,17 @@ type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses';
 export default function TournoiScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, error, loading, refreshing, refresh } = useLoad(() => getTournamentBundle(id), [id], 30_000);
-  const [tab, setTab] = useState<Tab>('matchs');
+  const [picked, setTab] = useState<Tab | null>(null);
 
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Tournoi introuvable" />;
   const t = b.tournament;
   // 8 contre 8 en draft : deux équipes, un match. Pas de poules ni de classement.
   const draft = isEightVsEight(t.name) && b.teams.length === 2;
+  // Seulement les onglets qui ont des données (pas de « matchs non saisis » ni de classement vide)
+  const tabs = availableTabs(b);
+  const tab = picked && tabs.includes(picked) ? picked : tabs[0];
+  const LABELS: Record<Tab, string> = { matchs: 'Matchs', classement: 'Classement', equipes: 'Équipes', recompenses: 'Récompenses' };
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -57,16 +61,7 @@ export default function TournoiScreen() {
         <DraftView b={b} />
       ) : (
         <>
-          <Chips<Tab>
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'matchs', label: 'Matchs' },
-              { value: 'classement', label: 'Classement' },
-              { value: 'equipes', label: 'Équipes' },
-              { value: 'recompenses', label: 'Récompenses' },
-            ]}
-          />
+          {tabs.length > 1 && <Segmented<Tab> value={tab!} onChange={setTab} options={tabs.map((x) => ({ value: x, label: LABELS[x] }))} />}
 
           {tab === 'matchs' && <MatchesView b={b} />}
           {tab === 'classement' && <StandingsView b={b} />}

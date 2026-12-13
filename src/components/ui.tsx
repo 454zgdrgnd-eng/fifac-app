@@ -120,6 +120,18 @@ export function Card({
   );
 }
 
+/** Étiquette du type d'événement : « Compétition » en or, « Five » en vert. */
+export function KindChip({ kind }: { kind: 'competition' | 'five' }) {
+  const five = kind === 'five';
+  const color = five ? C.five : C.gold;
+  return (
+    <View style={[styles.kind, { borderColor: color, backgroundColor: five ? 'rgba(95,212,154,0.10)' : C.goldSoft }]}>
+      <Ionicons name={five ? 'football' : 'trophy'} size={12} color={color} />
+      <Text style={[styles.kindText, { color }]}>{five ? 'FIVE' : 'COMPÉTITION'}</Text>
+    </View>
+  );
+}
+
 export function SectionTitle({ children, action, onAction }: { children: ReactNode; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionRow}>
@@ -152,12 +164,12 @@ export function Button({
   title: string;
   onPress: () => void;
   icon?: IconName;
-  variant?: 'gold' | 'ghost' | 'danger';
+  variant?: 'gold' | 'five' | 'ghost' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fg = variant === 'gold' ? C.bg : variant === 'danger' ? C.live : C.text;
+  const fg = variant === 'gold' || variant === 'five' ? C.bg : variant === 'danger' ? C.live : C.text;
   return (
     <Pressable
       onPress={() => {
@@ -168,7 +180,8 @@ export function Button({
       style={({ pressed }) => [
         styles.btn,
         variant === 'gold' && { backgroundColor: C.gold },
-        variant !== 'gold' && { backgroundColor: C.cardAlt, borderWidth: 1, borderColor: C.border },
+        variant === 'five' && { backgroundColor: C.five },
+        variant !== 'gold' && variant !== 'five' && { backgroundColor: C.cardAlt, borderWidth: 1, borderColor: C.border },
         (pressed || disabled) && { opacity: 0.6 },
         style,
       ]}>
@@ -451,6 +464,17 @@ export function Logo({ width = 220 }: { width?: number }) {
 }
 
 const styles = StyleSheet.create({
+  kind: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  kindText: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   t: { color: C.text, fontSize: 15 },
   h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
   h2: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },

@@ -6,16 +6,14 @@ import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
 import { FiveCard } from '@/components/five-card';
 import { Laurel } from '@/components/laurel';
-import { MonthlyCard } from '@/components/monthly-card';
-import { Card, Carousel, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
+import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysUntil, fmtDate, getChampions, getHome, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
 import type { WeeklyTeam } from '@/lib/types';
-
-const TILE = 280;
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
@@ -26,7 +24,27 @@ export default function Home() {
 
   const next = data?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
   const d = next ? daysUntil(next.date) : null;
-  const hasWeek = !!data?.weekly || !!data?.monthly.length;
+
+  const compCard = next && (
+    <Card key="c" gold onPress={() => router.push(`/tournoi/${next.id}`)} style={{ gap: S.md }}>
+      <KindChip kind="competition" />
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="h2" numberOfLines={2}>
+            {next.name}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            {fmtDate(next.date)}
+          </T>
+        </View>
+        {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
+      </Row>
+    </Card>
+  );
+  const fiveCard = five.data && <FiveCard key="f" b={five.data} onChange={five.reload} compact />;
+  // Le rendez-vous le plus proche passe toujours en premier.
+  const fiveFirst = !!five.data && (!next || new Date(five.data.five.date).getTime() < new Date(next.date!).getTime());
+  const events = fiveFirst ? [fiveCard, compCard] : [compCard, fiveCard];
 
   return (
     <Screen
@@ -41,24 +59,7 @@ export default function Home() {
       <DemoBanner />
       {error && <ErrorBox message={error} />}
 
-      {next && (
-        <Card gold onPress={() => router.push(`/tournoi/${next.id}`)}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T variant="label" style={{ color: C.gold }}>
-                Prochain rendez-vous
-              </T>
-              <T variant="h2" numberOfLines={1}>
-                {next.name}
-              </T>
-              <T variant="small" style={{ color: C.muted }}>
-                {fmtDate(next.date)}
-              </T>
-            </View>
-            {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
-          </Row>
-        </Card>
-      )}
+      {events}
 
       {!!data?.live.length && (
         <>
@@ -70,8 +71,6 @@ export default function Home() {
           ))}
         </>
       )}
-
-      {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}
 
       {data?.article && (
         <>
@@ -87,27 +86,23 @@ export default function Home() {
           <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
             Équipe de la semaine
           </SectionTitle>
-          {!hasWeek && (
+          {data.weekly ? (
+            <WeeklyMini team={data.weekly} />
+          ) : (
             <Card onPress={() => router.push('/equipe-semaine')} style={{ alignItems: 'center', paddingVertical: S.xl }}>
               <Ionicons name="people" size={28} color={C.gold} />
               <T style={{ color: C.muted }}>Publiée après le prochain five</T>
             </Card>
           )}
-          {hasWeek && (
-            <Carousel itemWidth={TILE}>
-              {data.weekly && <WeeklyMini team={data.weekly} />}
-              {!!data.monthly.length && (
-                <Pressable
-                  style={{ width: TILE }}
-                  onPress={() => {
-                    tap();
-                    router.push('/equipe-semaine');
-                  }}>
-                  <MonthlyCard awards={data.monthly} compact />
-                </Pressable>
-              )}
-            </Carousel>
-          )}
+
+          <SectionTitle>Joueurs du mois</SectionTitle>
+          <Pressable
+            onPress={() => {
+              tap();
+              router.push('/equipe-semaine');
+            }}>
+            {data.monthly.length ? <MonthlyCard awards={data.monthly} /> : <MonthlyPlaceholder />}
+          </Pressable>
         </>
       )}
 
@@ -127,7 +122,7 @@ export default function Home() {
 function WeeklyMini({ team }: { team: WeeklyTeam }) {
   const players = team.players.filter((p) => p?.name && p.name !== '—');
   return (
-    <Card style={{ width: TILE, gap: S.md }} onPress={() => router.push('/equipe-semaine')}>
+    <Card style={{ gap: S.md }} onPress={() => router.push('/equipe-semaine')}>
       <View>
         <T variant="h3">Équipe de la semaine</T>
         <T variant="small" style={{ color: C.muted }}>
@@ -140,7 +135,7 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
           return (
             <View key={i} style={styles.cell}>
               <View>
-                <Avatar name={p.name} url={p.photo_url} size={52} gold={star} />
+                <Avatar name={p.name} url={p.photo_url} size={64} gold={star} />
                 {star && (
                   <View style={styles.star}>
                     <Ionicons name="star" size={10} color={C.bg} />
@@ -196,7 +191,7 @@ const styles = StyleSheet.create({
   regText: { flex: 1, color: C.text, fontSize: 14, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: S.md },
   cell: { width: '33.33%', alignItems: 'center', gap: 4 },
-  cellName: { color: C.text, fontSize: 12, fontWeight: '700', maxWidth: 80 },
+  cellName: { color: C.text, fontSize: 13, fontWeight: '700', maxWidth: '92%' },
   star: {
     position: 'absolute',
     right: -2,

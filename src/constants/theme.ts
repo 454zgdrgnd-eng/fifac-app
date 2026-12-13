@@ -14,6 +14,10 @@ export const C = {
   faint: '#6B645A',
   live: '#FF5A52',
   green: '#5FD49A',
+  // Le five (course au Ballon d'Or, équipe de la semaine) a sa propre couleur, pour ne pas le confondre avec les compétitions (or).
+  five: '#5FD49A',
+  fiveBg: '#111A14',
+  fiveBorder: '#2B5A40',
 } as const;
 
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

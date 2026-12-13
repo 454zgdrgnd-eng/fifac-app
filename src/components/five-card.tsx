@@ -7,7 +7,8 @@ import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
 import { PayButton } from './pay-button';
-import { Button, Card, Row, T } from './ui';
+import { daysUntil } from '@/lib/api';
+import { Button, Card, KindChip, Row, T } from './ui';
 
 /** Carte « prochain five » : places restantes + bouton Je viens. */
 export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: () => void; compact?: boolean }) {
@@ -33,23 +34,29 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
   };
 
   return (
-    <Card gold={!closed} onPress={compact ? () => router.push(`/five/${five.id}`) : undefined} style={{ gap: S.md }}>
+    <Card
+      onPress={compact ? () => router.push(`/five/${five.id}`) : undefined}
+      style={[{ gap: S.md, backgroundColor: C.fiveBg, borderColor: closed ? C.border : C.fiveBorder }]}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="label" style={{ color: C.gold }}>
-          {closed ? 'Five · complet / fermé' : 'Prochain five'}
+        <KindChip kind="five" />
+        <T variant="small" style={{ color: C.muted }}>
+          {closed ? 'Complet / fermé' : five.price}
         </T>
-        {!!five.price && (
-          <T variant="small" style={{ color: C.muted }}>
-            {five.price}
-          </T>
-        )}
       </Row>
-      <View style={{ gap: 2 }}>
-        <T variant="h3" style={{ textTransform: 'capitalize' }}>
-          {fmtFiveDate(five.date)}
-        </T>
-        {!!five.location && <T style={{ color: C.muted }}>{five.location}</T>}
-      </View>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="h3" style={{ textTransform: 'capitalize' }}>
+            {fmtFiveDate(five.date)}
+          </T>
+          {!!five.location && <T style={{ color: C.muted }}>{five.location}</T>}
+          {compact && (
+            <T variant="small" style={{ color: C.five }}>
+              {"Ballon d'Or · Équipe de la semaine"}
+            </T>
+          )}
+        </View>
+        {(daysUntil(five.date) ?? 0) > 0 && <Text style={styles.count}>J-{daysUntil(five.date)}</Text>}
+      </Row>
 
       <View style={{ gap: 6 }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -67,7 +74,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
 
       {mine && (
         <Row>
-          <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.gold : C.green} />
+          <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.five : C.green} />
           <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
         </Row>
       )}
@@ -78,7 +85,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
         <Button
           title={mine ? 'Je ne viens plus' : left > 0 ? 'Je viens' : "M'inscrire en liste d'attente"}
           icon={mine ? 'close-outline' : 'football'}
-          variant={mine ? 'ghost' : 'gold'}
+          variant={mine ? 'ghost' : 'five'}
           loading={busy}
           onPress={act}
         />
@@ -91,5 +98,6 @@ const styles = StyleSheet.create({
   places: { color: C.text, fontSize: 24, fontWeight: '900' },
   placesSub: { color: C.muted, fontSize: 14, fontWeight: '500' },
   track: { height: 8, borderRadius: R.pill, backgroundColor: C.cardAlt, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: C.gold, borderRadius: R.pill },
+  count: { color: C.five, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
+  fill: { height: '100%', backgroundColor: C.five, borderRadius: R.pill },
 });

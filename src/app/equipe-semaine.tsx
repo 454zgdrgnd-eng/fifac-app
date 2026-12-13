@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { MonthlyCard } from '@/components/monthly-card';
+import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
@@ -22,13 +22,14 @@ export default function EquipeSemaine() {
   const [picked, setPicked] = useState<string | null>(params.id ?? null);
 
   if (loading && !data) return <Loading />;
-  if (!data?.length && !monthly.data?.length) return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
+  if (!data?.length && !monthly.data?.length)
+    return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
 
   const months = [...new Set((monthly.data ?? []).map((m) => m.month))];
-  const monthlyBlock = months.length > 0 && (
+  const monthlyBlock = (
     <>
       <SectionTitle>Joueur et gardien du mois</SectionTitle>
-      <MonthlyCard awards={(monthly.data ?? []).filter((m) => m.month === months[0])} />
+      {months.length ? <MonthlyCard awards={(monthly.data ?? []).filter((m) => m.month === months[0])} /> : <MonthlyPlaceholder />}
       {months.length > 1 && (
         <Card style={{ gap: S.md }}>
           <T variant="label">Les mois précédents</T>
@@ -61,7 +62,10 @@ export default function EquipeSemaine() {
   // Joueurs les plus souvent dans l'équipe de la semaine
   const count = new Map<string, number>();
   data.forEach((w) => w.players.forEach((p) => p.name && count.set(p.name, (count.get(p.name) ?? 0) + 1)));
-  const regulars = [...count.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const regulars = [...count.entries()]
+    .filter(([, n]) => n > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>

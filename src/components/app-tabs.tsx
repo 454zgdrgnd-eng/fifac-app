@@ -21,11 +21,11 @@ export default function AppTabs() {
         <TabTrigger name="tournois" href="/tournois" asChild>
           <TabButton icon="trophy">Tournois</TabButton>
         </TabTrigger>
-        <TabTrigger name="jeux" href="/jeux" asChild>
-          <TabButton icon="game-controller">Jeux</TabButton>
-        </TabTrigger>
         <TabTrigger name="journal" href="/journal" asChild>
           <TabButton icon="camera">Actu</TabButton>
+        </TabTrigger>
+        <TabTrigger name="jeux" href="/jeux" asChild>
+          <TabButton icon="game-controller">Jeux</TabButton>
         </TabTrigger>
         <TabTrigger name="plus" href="/plus" asChild>
           <TabButton icon="ellipsis-horizontal-circle">Plus</TabButton>

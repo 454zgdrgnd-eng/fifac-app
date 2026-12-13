@@ -55,7 +55,9 @@ export default function Home() {
         five.reload();
         champs.reload();
       }}>
-      <Logo width={120} />
+      <View style={{ alignItems: 'center' }}>
+        <Logo width={140} />
+      </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
 

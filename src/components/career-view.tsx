@@ -1,11 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useState, type ReactNode } from 'react';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import type { Career } from '@/lib/career';
 import { tap } from '@/lib/haptics';
-import { Card, Row, T } from './ui';
+import { Card, MAX_WIDTH, Row, T } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
@@ -15,7 +26,9 @@ const POS_SHORT: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Mi
 export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolean; photo?: string | null; onPhoto?: () => void }) {
   return (
     <>
-      <PlayerCard c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
+      <CardDeck>
+        <PlayerCard c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
+      </CardDeck>
 
       <HallOfFameProgress c={c} own={own} />
 
@@ -48,6 +61,63 @@ export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolea
         </Card>
       )}
     </>
+  );
+}
+
+/**
+ * Cartes spéciales qu'un joueur pourra gagner, rangées derrière sa carte ordinaire.
+ * Pour l'instant aucune n'est attribuée : on les voit, vides, « à débloquer ».
+ */
+export const SPECIAL_CARDS = [
+  { key: 'semaine', label: 'Équipe de la semaine', icon: 'people' },
+  { key: 'joueur_mois', label: 'Joueur du mois', icon: 'star' },
+  { key: 'gardien_mois', label: 'Gardien du mois', icon: 'hand-left' },
+  { key: 'mvp_finale', label: 'MVP de la finale', icon: 'trophy' },
+] as const;
+
+const CARD_W = 200;
+const GAP = 16;
+
+/** La carte ordinaire devant, les cartes spéciales derrière : on fait glisser pour les voir. */
+function CardDeck({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const inner = Math.min(width, MAX_WIDTH);
+  const side = Math.max(S.lg, (inner - CARD_W) / 2);
+  const [index, setIndex] = useState(0);
+  const total = SPECIAL_CARDS.length + 1;
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / (CARD_W + GAP));
+    if (i !== index) setIndex(Math.max(0, Math.min(total - 1, i)));
+  };
+  return (
+    <View style={{ gap: S.sm }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={CARD_W + GAP}
+        decelerationRate="fast"
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        style={{ marginHorizontal: -S.lg, flexGrow: 0 }}
+        contentContainerStyle={{ paddingHorizontal: side, gap: GAP }}>
+        <View style={{ width: CARD_W }}>{children}</View>
+        {SPECIAL_CARDS.map((s) => (
+          <View key={s.key} style={styles.locked}>
+            <Ionicons name={s.icon} size={34} color={C.faint} />
+            <Text style={styles.lockedTitle}>{s.label}</Text>
+            <View style={styles.lockedPill}>
+              <Ionicons name="lock-closed" size={11} color={C.faint} />
+              <Text style={styles.lockedText}>À débloquer</Text>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.dots}>
+        {Array.from({ length: total }).map((_, i) => (
+          <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -153,6 +223,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  locked: {
+    width: CARD_W,
+    height: 260,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: C.border,
+    backgroundColor: C.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: S.md,
+  },
+  lockedTitle: { color: C.muted, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  lockedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  lockedText: { color: C.faint, fontSize: 11, fontWeight: '700' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.border },
+  dotOn: { backgroundColor: C.gold, width: 16 },
   photo: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 40 },
   shade: { position: 'absolute', left: 0, right: 0, top: 0, height: 90, backgroundColor: 'rgba(0,0,0,0.35)' },
   camera: {

@@ -310,6 +310,10 @@ export interface LastEvent {
   scorers: { name: string; goals: number }[];
 }
 
+/** Noms des inscrits d'un tournoi (visibles par les membres ; téléphones et paiements restent au président). */
+export const getRegisteredNames = (tid: string) =>
+  backend.rpcRows<{ full_name: string; position: Registration['position'] }>('registered_names', { tid }).catch(() => []);
+
 /** Le 8 contre 8 n'est pas une compétition officielle (pas de titre). */
 export const isEightVsEight = (name: string) => /\b8\s*(v|vs|contre|c)\s*8\b|8v8/i.test(name);
 

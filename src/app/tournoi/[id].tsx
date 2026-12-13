@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Text } from 'react-native';
 
 import { TournamentStatusPill } from '@/components/cards';
 import { DraftView } from '@/components/draft-view';
@@ -7,13 +8,14 @@ import { availableTabs, AwardsView, MatchesView, StandingsView, TeamsView } from
 import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getTournamentBundle, isEightVsEight } from '@/lib/api';
+import { fmtDate, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
 
-type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses';
+type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses' | 'inscrits';
 
 export default function TournoiScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, error, loading, refreshing, refresh } = useLoad(() => getTournamentBundle(id), [id], 30_000);
+  const regs = useLoad(() => getRegisteredNames(id), [id]);
   const [picked, setTab] = useState<Tab | null>(null);
 
   if (loading && !b) return <Loading />;
@@ -22,9 +24,15 @@ export default function TournoiScreen() {
   // 8 contre 8 en draft : deux équipes, un match. Pas de poules ni de classement.
   const draft = isEightVsEight(t.name) && b.teams.length === 2;
   // Seulement les onglets qui ont des données (pas de « matchs non saisis » ni de classement vide)
-  const tabs = availableTabs(b);
+  const tabs: Tab[] = [...availableTabs(b), ...(regs.data?.length ? (['inscrits'] as const) : [])];
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
-  const LABELS: Record<Tab, string> = { matchs: 'Matchs', classement: 'Classement', equipes: 'Équipes', recompenses: 'Récompenses' };
+  const LABELS: Record<Tab, string> = {
+    matchs: 'Matchs',
+    classement: 'Classement',
+    equipes: 'Équipes',
+    recompenses: 'Récompenses',
+    inscrits: `Inscrits (${regs.data?.length ?? 0})`,
+  };
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -67,6 +75,23 @@ export default function TournoiScreen() {
           {tab === 'classement' && <StandingsView b={b} />}
           {tab === 'equipes' && <TeamsView b={b} />}
           {tab === 'recompenses' && <AwardsView b={b} />}
+          {tab === 'inscrits' && (
+            <Card style={{ gap: 6 }}>
+              {regs.data?.map((r, i) => (
+                <Row key={i} style={{ justifyContent: 'space-between' }}>
+                  <T>
+                    <Text style={{ color: C.faint }}>{i + 1}. </Text>
+                    {r.full_name}
+                  </T>
+                  {!!r.position && (
+                    <T variant="small" style={{ color: C.muted }}>
+                      {r.position}
+                    </T>
+                  )}
+                </Row>
+              ))}
+            </Card>
+          )}
         </>
       )}
     </Screen>

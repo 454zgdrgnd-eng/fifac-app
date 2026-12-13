@@ -884,3 +884,12 @@ create table if not exists public.player_photos (
 alter table public.player_photos enable row level security;
 create policy "membres lisent" on public.player_photos for select using (public.is_member() or public.is_admin());
 create policy "admin écrit" on public.player_photos for all using (public.is_admin()) with check (public.is_admin());
+
+-- Noms des inscrits d'un tournoi, lisibles par les membres (sans téléphone ni paiement)
+create or replace function public.registered_names(tid uuid)
+returns table (full_name text, "position" text)
+language sql stable security definer set search_path = public as $$
+  select r.full_name, r.position from public.registrations r
+  where r.tournament_id = tid and (public.is_member() or public.is_admin())
+  order by r.created_at
+$$;

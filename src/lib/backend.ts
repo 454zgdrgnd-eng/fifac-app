@@ -391,8 +391,15 @@ function demoBackend(): Backend {
         await run({ k: 'member', id: u, at: new Date().toISOString() });
       }
     },
-    async rpcRows<T>(name: string) {
+    async rpcRows<T>(name: string, args?: Row) {
       await start();
+      if (name === 'registered_names') {
+        // Même chose que la fonction SQL : les noms des inscrits, sans téléphone ni paiement
+        return db.registrations
+          .filter((r) => r.tournament_id === args?.tid)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .map((r) => ({ full_name: r.full_name, position: r.position })) as T[];
+      }
       if (name !== 'season_bonus') return [] as T[];
       // Même calcul que la fonction SQL season_bonus : un total par joueur, sans le détail.
       const BP = BALLON_DOR_POINTS;

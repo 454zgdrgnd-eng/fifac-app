@@ -369,3 +369,38 @@ begin
   insert into public.teams (tournament_id, name, color) values (t, 'Équipe Coach Imad', '#3E63DD') returning id into e;
   insert into public.players (team_id, name, position) values (e, 'Brayan Mortada', 'Gardien'), (e, 'Jad Fahda', 'Défenseur'), (e, 'Atef', 'Défenseur'), (e, 'Ali Fahda', 'Défenseur'), (e, 'Mido Brahim', 'Milieu'), (e, 'Mehdi Neffati', 'Milieu'), (e, 'Ahmad Sbeyti', 'Milieu'), (e, 'Hady Halaoui', 'Attaquant'), (e, 'Nadir Lajoie', null), (e, 'Rida Nassar', null), (e, 'Mohamed Baiz', null);
 end $$;
+
+-- ---------- Copa Karim : inscrits (sans téléphone ; le président les complète dans l'appli) ----------
+insert into public.registrations (tournament_id, full_name, phone, position, paid)
+select t.id, x.n, 'à compléter', x.pos, false from public.tournaments t,
+(values ('Zein Monheim', 'Défenseur'),
+        ('Hassan Hobollah', null),
+        ('Rami Hamdan', 'Défenseur'),
+        ('Atef', 'Défenseur'),
+        ('Ali Zaiter', null),
+        ('Daniel Bou Hamdan', 'Défenseur'),
+        ('Rayan Wehbi', 'Attaquant'),
+        ('Amer Zbib', null),
+        ('Mohamed Baiz', 'Défenseur'),
+        ('Hady Halaoui', 'Gardien'),
+        ('Hussein Hobollah', null),
+        ('Imad Koaik', 'Milieu'),
+        ('Mohamed Farhat', null),
+        ('Mohamed Hamade', 'Milieu'),
+        ('Nadir Lajoie', null),
+        ('Ahmad Bou Hamdan', null),
+        ('Hossein Koaik', 'Attaquant'),
+        ('Roda Mehsen', null),
+        ('Rami Chiri', 'Milieu'),
+        ('Jad Fahda', 'Défenseur'),
+        ('Dany Assaf', null),
+        ('Mahdi Charif', null),
+        ('Ali Fahda', 'Attaquant'),
+        ('Rayan Zaiter', 'Attaquant'),
+        ('Ahmad Sbeyti', null),
+        ('Yacine Fer', 'Attaquant')) as x(n, pos)
+where t.name = 'Copa Karim';
+
+-- La sélection pour l'Euro 2027 est faite par le président : pas d'inscription
+update public.tournaments set registrations_open = false where name like 'Euro 2027%';
+update public.tournaments set price = '20 €' where name = 'Copa Karim';

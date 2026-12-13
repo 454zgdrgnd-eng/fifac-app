@@ -22,9 +22,7 @@ export default function AdminInscriptions() {
   if (!ok || !data) return <Loading />;
   if (!data.regs.length) return <Empty icon="people-outline" title="Aucune inscription pour l'instant" />;
 
-  const groups = data.tournaments
-    .map((t) => ({ t, regs: data.regs.filter((r) => r.tournament_id === t.id) }))
-    .filter((g) => g.regs.length);
+  const groups = data.tournaments.map((t) => ({ t, regs: data.regs.filter((r) => r.tournament_id === t.id) })).filter((g) => g.regs.length);
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -42,9 +40,11 @@ export default function AdminInscriptions() {
                     {[r.position, fmtDate(r.created_at)].filter(Boolean).join(' · ')}
                   </T>
                 </View>
-                <Pressable hitSlop={10} onPress={() => Linking.openURL(`tel:${r.phone.replace(/\s/g, '')}`)}>
-                  <Ionicons name="call" size={20} color={C.gold} />
-                </Pressable>
+                {/\d{6}/.test(r.phone) && (
+                  <Pressable hitSlop={10} onPress={() => Linking.openURL(`tel:${r.phone.replace(/\s/g, '')}`)}>
+                    <Ionicons name="call" size={20} color={C.gold} />
+                  </Pressable>
+                )}
                 <Pressable
                   hitSlop={10}
                   style={{ marginLeft: 16 }}

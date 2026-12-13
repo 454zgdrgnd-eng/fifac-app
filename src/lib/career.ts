@@ -1,7 +1,7 @@
 import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
-import { avatarMap, monthLabel } from './player-photo';
+import { cardPhotoMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
 import type { Award, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
@@ -21,7 +21,7 @@ export interface Career {
   allTime: number; // points du classement général (jamais affichés)
   monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
-  /** Photo de la carte (compte, sinon photo posée par le président). */
+  /** Photo de la carte : posée par le président seul. */
   photo: string | null;
 }
 
@@ -42,7 +42,7 @@ export async function getCareers(): Promise<Career[]> {
       backend.list<Legacy>('profile_legacy'),
       backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
       backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
-      avatarMap(),
+      cardPhotoMap(),
     ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));

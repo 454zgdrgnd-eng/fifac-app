@@ -55,6 +55,7 @@ export default function RootLayout() {
           <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
           <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
           <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
+          <Stack.Screen name="admin/cartes" options={{ title: 'Cartes des joueurs' }} />
           <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
           <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
           <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />

@@ -48,7 +48,7 @@ export function Screen({
         {
           padding: S.lg,
           paddingTop: topInset ? insets.top + S.md : S.lg,
-          paddingBottom: 120,
+          paddingBottom: 48,
           paddingLeft: Math.max(S.lg, insets.left),
           paddingRight: Math.max(S.lg, insets.right),
           gap: S.lg,

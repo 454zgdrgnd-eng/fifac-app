@@ -76,7 +76,7 @@ export default function AdminJoueurs() {
                 </View>
               </Row>
               <Button
-                title="Sa carte (changer la photo)"
+                title="Sa carte (photo)"
                 icon="camera-outline"
                 variant="ghost"
                 onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: c.profile.id } })}

@@ -80,6 +80,7 @@ function Dashboard() {
         <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
         <Button title="Signalements" icon="flag-outline" variant="ghost" onPress={() => router.push('/admin/moderation')} style={{ flex: 1 }} />
       </Row>
+      <Button title="Cartes des joueurs (photos)" icon="id-card-outline" variant="ghost" onPress={() => router.push('/admin/cartes')} />
 
       <Button
         title="Annoncer le live 🔴"

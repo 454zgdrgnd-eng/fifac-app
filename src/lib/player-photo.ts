@@ -17,22 +17,38 @@ export async function pickPlayerPhoto(kind: 'avatar' | 'joueur'): Promise<string
   return backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);
 }
 
-/**
- * Photos de carte : par id de compte, et par nom (« n:nom-normalisé ») pour les joueurs sans compte
- * ou les comptes reliés à leur nom de l'historique.
- */
-export async function avatarMap() {
-  const [profiles, named] = await Promise.all([
+/** Photos des cartes joueurs, posées par le président seul : par id de compte ou par nom (« n:nom-normalisé »). */
+export async function cardPhotoMap() {
+  const [profiles, cards] = await Promise.all([
     backend.list<Profile>('profiles').catch(() => [] as Profile[]),
     backend.list<PlayerPhoto>('player_photos').catch(() => [] as PlayerPhoto[]),
   ]);
   const map = new Map<string, string>();
-  named.forEach((n) => n.url && map.set(n.id, n.url));
+  cards.forEach((c) => c.url && map.set(c.id, c.url));
+  // Un compte relié à son nom de l'historique retrouve la photo posée sous ce nom, et inversement
+  profiles.forEach((p) => {
+    if (!p.player_key) return;
+    const byName = map.get(`n:${p.player_key}`);
+    const byId = map.get(p.id);
+    if (byId) map.set(`n:${p.player_key}`, byId);
+    else if (byName) map.set(p.id, byName);
+  });
+  return map;
+}
+
+/**
+ * Photos pour l'équipe de la semaine et les joueurs du mois : la photo de carte (président),
+ * sinon la photo de profil du joueur.
+ */
+export async function avatarMap() {
+  const [profiles, cards] = await Promise.all([backend.list<Profile>('profiles').catch(() => [] as Profile[]), cardPhotoMap()]);
+  const map = new Map<string, string>();
   profiles.forEach((p) => {
     if (!p.avatar_url) return;
     map.set(p.id, p.avatar_url);
     if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
   });
+  cards.forEach((url, key) => map.set(key, url));
   return map;
 }
 
@@ -48,17 +64,16 @@ export function withAvatars(teams: WeeklyTeam[], avatars: Map<string, string>): 
   }));
 }
 
-/**
- * Change la photo de la carte d'un joueur (lui-même ou le président) : photo du compte s'il en a un,
- * sinon photo rangée sous son nom. Renvoie l'adresse, ou null si annulé.
- */
+/** Change la photo de la carte d'un joueur (président seulement). Renvoie l'adresse, ou null si annulé. */
 export async function setCardPhoto(key: string): Promise<string | null> {
-  const url = await pickPlayerPhoto(key.startsWith('n:') ? 'joueur' : 'avatar');
+  const url = await pickPlayerPhoto('joueur');
   if (!url) return null;
-  if (key.startsWith('n:')) await backend.upsert('player_photos', { id: key, url });
-  else await backend.update('profiles', key, { avatar_url: url });
+  await backend.upsert('player_photos', { id: key, url });
   return url;
 }
+
+/** Retire la photo de la carte d'un joueur (président seulement). */
+export const removeCardPhoto = (key: string) => backend.remove('player_photos', key);
 
 /** Joueurs et gardiens du mois, du plus récent au plus ancien, avec leur photo. */
 export async function getMonthlyAwards(): Promise<MonthlyAward[]> {

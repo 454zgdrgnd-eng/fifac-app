@@ -1,36 +1,69 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { C } from '@/constants/theme';
+import { tap } from '@/lib/haptics';
+import type { IconName } from './ui';
 
-/** Barre d'onglets native (iOS : style système, Android : Material). */
+/** Barre d'onglets toujours en bas de l'écran (iPhone, Android et web). */
 export default function AppTabs() {
+  const insets = useSafeAreaInsets();
   return (
-    <NativeTabs
-      tintColor={C.gold}
-      backgroundColor={C.bg}
-      iconColor={{ default: C.muted, selected: C.gold }}
-      labelStyle={{ default: { color: C.muted }, selected: { color: C.gold } }}
-      indicatorColor={C.goldSoft}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Accueil</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="tournois">
-        <NativeTabs.Trigger.Label>Tournois</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="emoji_events" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="jeux">
-        <NativeTabs.Trigger.Label>Jeux</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'gamecontroller', selected: 'gamecontroller.fill' }} md="sports_esports" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="journal">
-        <NativeTabs.Trigger.Label>Actu</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'camera', selected: 'camera.fill' }} md="photo_camera" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="plus">
-        <NativeTabs.Trigger.Label>Plus</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="ellipsis.circle.fill" md="more_horiz" />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs>
+      <TabSlot style={{ flex: 1 }} />
+      <TabList style={StyleSheet.flatten([styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }])}>
+        <TabTrigger name="index" href="/" asChild>
+          <TabButton icon="home">Accueil</TabButton>
+        </TabTrigger>
+        <TabTrigger name="tournois" href="/tournois" asChild>
+          <TabButton icon="trophy">Tournois</TabButton>
+        </TabTrigger>
+        <TabTrigger name="jeux" href="/jeux" asChild>
+          <TabButton icon="game-controller">Jeux</TabButton>
+        </TabTrigger>
+        <TabTrigger name="journal" href="/journal" asChild>
+          <TabButton icon="camera">Actu</TabButton>
+        </TabTrigger>
+        <TabTrigger name="plus" href="/plus" asChild>
+          <TabButton icon="ellipsis-horizontal-circle">Plus</TabButton>
+        </TabTrigger>
+      </TabList>
+    </Tabs>
   );
 }
+
+type Props = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'> & { icon: IconName };
+
+function TabButton({ children, isFocused, icon, onPress, ...props }: Props) {
+  const color = isFocused ? C.gold : C.muted;
+  return (
+    <Pressable
+      {...props}
+      onPress={(e) => {
+        if (!isFocused) tap();
+        onPress?.(e);
+      }}
+      style={styles.btn}>
+      <View style={[styles.pill, isFocused && { backgroundColor: C.goldSoft }]}>
+        <Ionicons name={isFocused ? icon : (`${icon}-outline` as IconName)} size={22} color={color} />
+      </View>
+      <Text style={[styles.label, { color }]}>{children}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(14,13,12,0.98)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
+    paddingTop: 6,
+  },
+  btn: { flex: 1, alignItems: 'center', gap: 2 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 10, fontWeight: '700' },
+});

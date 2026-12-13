@@ -927,3 +927,13 @@ create policy "membres lisent" on public.card_types for select using (public.is_
 create policy "admin écrit" on public.card_types for all using (public.is_admin()) with check (public.is_admin());
 create policy "membres lisent" on public.special_cards for select using (public.is_member() or public.is_admin());
 create policy "admin écrit" on public.special_cards for all using (public.is_admin()) with check (public.is_admin());
+
+-- Unes du Journal en PDF (importées par le président)
+alter table public.articles add column if not exists pdf_url text;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('journal', 'journal', true, 52428800, array['application/pdf'])
+on conflict (id) do nothing;
+create policy "admin envoie les unes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'journal' and public.is_admin());
+create policy "admin supprime les unes" on storage.objects for delete to authenticated
+  using (bucket_id = 'journal' and public.is_admin());

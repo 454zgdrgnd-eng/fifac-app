@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 
 import { ArticleSocialBlock } from '@/components/article-social';
+import { PdfReader } from '@/components/pdf-reader';
 import { UnePages } from '@/components/une-pages';
 import { VideoPlayer } from '@/components/video-player';
 import { Button, Empty, Loading, Screen, T } from '@/components/ui';
@@ -35,7 +36,9 @@ export default function ArticleScreen() {
           {a.category === 'fsf' ? 'Foot Sans Filtre' : 'La rédaction FIFAC'} · {fmtDate(a.published_at)}
         </T>
       </View>
-      {pages.length ? (
+      {a.pdf_url ? (
+        <PdfReader uri={a.pdf_url} />
+      ) : pages.length ? (
         <UnePages pages={pages} />
       ) : (
         a.body

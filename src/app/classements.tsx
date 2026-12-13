@@ -9,13 +9,12 @@ import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getAllTime } from '@/lib/career';
 import { displayName } from '@/lib/names';
 import { fmtChance, getSeason, type SeasonPlayer } from '@/lib/season';
 import type { SeasonAward } from '@/lib/types';
 
 type Tab = 'ballon' | 'soulier' | 'main';
-type BallonView = 'saison' | 'palmares' | 'general';
+type BallonView = 'saison' | 'palmares';
 
 export default function Classements() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
@@ -49,11 +48,9 @@ export default function Classements() {
             options={[
               { value: 'saison', label: 'Saison' },
               { value: 'palmares', label: 'Années passées' },
-              { value: 'general', label: 'Général' },
             ]}
           />
           {view === 'palmares' && <PastSeasons />}
-          {view === 'general' && <AllTime onOpen={(id) => router.push({ pathname: '/joueur/[id]', params: { id } })} />}
           {view === 'saison' && (
             <>
               {data.ballonDor[0] && (
@@ -201,48 +198,6 @@ function seasonLine(p: SeasonPlayer, withTeam = true) {
   if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} HdM`);
   if (p.monthly) bits.push(`🏅 ${p.monthly} du mois`);
   return bits.filter(Boolean).join(' · ');
-}
-
-function AllTime({ onOpen }: { onOpen: (id: string) => void }) {
-  const { data } = useLoad(getAllTime);
-  if (!data) return <Loading />;
-  if (!data.length) return <Empty icon="trophy-outline" title="Pas encore de palmarès" />;
-  return (
-    <>
-      <Card style={{ gap: S.md }}>
-        {data.slice(0, 30).map((c, i) => {
-          const ballons = c.awards.filter((a) => /ballon d'or/i.test(a.label)).length;
-          const line = [
-            c.titles.length ? `🏆 ${c.titles.length} titre${c.titles.length > 1 ? 's' : ''}` : null,
-            c.awards.length ? `${c.awards.length} récompense${c.awards.length > 1 ? 's' : ''}` : null,
-            ballons ? `Ballon d'Or ×${ballons}` : null,
-            c.podiums.length ? `${c.podiums.length} podium${c.podiums.length > 1 ? 's' : ''} du Ballon d'Or` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ');
-          return (
-            <Pressable key={c.profile.id} onPress={() => onOpen(c.profile.id)}>
-              <Row>
-                <Text style={[styles.rank, i < 3 && { color: C.gold }]}>{i + 1}</Text>
-                <Face name={c.profile.pseudo} id={c.profile.id} />
-                <View style={{ flex: 1 }}>
-                  <T style={{ fontWeight: i < 3 ? '900' : '700' }}>{c.profile.pseudo}</T>
-                  <T variant="small" style={{ color: C.muted }}>
-                    {line}
-                  </T>
-                </View>
-                {i === 0 && <Ionicons name="trophy" size={20} color={C.gold} />}
-              </Row>
-            </Pressable>
-          );
-        })}
-      </Card>
-      <T variant="small" style={{ color: C.muted }}>
-        Classement de tous les temps, toutes compétitions confondues : titres (Coupe du Monde, Ligue des Champions, autres tournois),
-        Ballons d&apos;Or, récompenses de la saison et récompenses de tournoi. Les points servent au classement mais ne sont pas affichés.
-      </T>
-    </>
-  );
 }
 
 function PastSeasons() {

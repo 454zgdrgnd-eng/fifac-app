@@ -80,6 +80,7 @@ export interface Article {
   video_url?: string | null; // vidéo envoyée (Foot Sans Filtre)
   link_url?: string | null; // ou lien (clip Twitch, YouTube…)
   pages?: string[] | null; // pages de la une, en images (sinon intégrées à l'appli)
+  pdf_url?: string | null; // la une en PDF (importée par le président)
 }
 
 export interface Registration {

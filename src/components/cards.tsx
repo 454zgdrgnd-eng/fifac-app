@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, type Article, type Match, type Team, type Tournament }
 import { C, Fonts, S } from '@/constants/theme';
 import { pagesOf } from '@/lib/journal-pages';
 import { Card, Pill, Row, T, TeamDot } from './ui';
+import { PdfView } from './pdf-view';
 import { UneCover } from './une-pages';
 
 export function MatchStatusPill({ match }: { match: Match }) {
@@ -85,7 +86,18 @@ export function TournamentCard({ t }: { t: Tournament }) {
 export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; counts?: { likes: number; comments: number } }) {
   return (
     <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
-      {!!pagesOf(a)[0] && <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />}
+      {a.pdf_url ? (
+        big ? (
+          <PdfView uri={a.pdf_url} style={{ height: 360, borderRadius: 8 }} />
+        ) : (
+          <Row>
+            <Ionicons name="document-text" size={18} color={C.gold} />
+            <Text style={styles.kicker}>Une en PDF</Text>
+          </Row>
+        )
+      ) : (
+        !!pagesOf(a)[0] && <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />
+      )}
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={styles.kicker}>{CATEGORY_LABELS[a.category]}</Text>
         <T variant="small" style={{ color: C.faint }}>

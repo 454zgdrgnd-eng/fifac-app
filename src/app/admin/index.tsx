@@ -71,7 +71,7 @@ function Dashboard() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       <Row style={{ gap: S.md }}>
-        <Button title="Journal" icon="newspaper-outline" onPress={() => router.push('/admin/article')} style={{ flex: 1 }} />
+        <Button title="Journal" icon="newspaper-outline" onPress={() => router.push('/admin/journal')} style={{ flex: 1 }} />
         <Button
           title="Inscriptions"
           icon="create-outline"

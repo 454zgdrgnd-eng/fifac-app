@@ -68,6 +68,16 @@ npx expo start
 
 Installe **Expo Go** sur ton iPhone, puis scanne le QR code qui s'affiche dans le terminal. L'appli s'ouvre en mode démo.
 
+## 1 bis. Installer la vraie appli sur ton iPhone, gratuitement (Mac + Xcode)
+
+Avec un identifiant Apple gratuit (sans abonnement) : l'appli marche 7 jours, puis il faut la réinstaller ; pas de notifications.
+
+1. Installe **Xcode** (App Store du Mac), ouvre-le une fois, accepte la licence et installe la plateforme iOS proposée.
+2. Xcode → Réglages → Comptes → **+** → Identifiant Apple.
+3. Branche l'iPhone, « Faire confiance à cet ordinateur ». Sur l'iPhone : Réglages → Confidentialité et sécurité → **Mode développeur** → activé (redémarrage).
+4. Double-clique sur **`installer-sur-mon-iphone.command`** dans le dossier `fifac-app` (ou lance-le depuis le Terminal).
+5. Sur l'iPhone, au premier lancement : Réglages → Général → **VPN et gestion de l'appareil** → ton identifiant → **Faire confiance**.
+
 ## 2. Brancher la vraie base de données (gratuit)
 
 1. Crée un compte sur [supabase.com](https://supabase.com), puis un projet (région : Europe/Paris).

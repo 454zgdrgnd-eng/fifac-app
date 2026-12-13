@@ -318,10 +318,10 @@ export interface Champion {
   team: string;
 }
 
-/** Vainqueurs des dernières compétitions terminées (sans le 8 contre 8). */
-export async function getChampions(limit = 3): Promise<Champion[]> {
+/** Vainqueurs des dernières compétitions terminées (sans le 8 contre 8), éventuellement d'un seul type. */
+export async function getChampions(limit = 3, only?: RegExp): Promise<Champion[]> {
   const tournaments = (await backend.list<Tournament>('tournaments'))
-    .filter((t) => t.status === 'termine' && t.date && !isEightVsEight(t.name))
+    .filter((t) => t.status === 'termine' && t.date && !isEightVsEight(t.name) && (!only || only.test(t.name)))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     .slice(0, limit);
   if (!tournaments.length) return [];
@@ -344,6 +344,20 @@ export async function getChampions(limit = 3): Promise<Champion[]> {
       return team ? { tournament: t, team } : null;
     })
     .filter(Boolean) as Champion[];
+}
+
+/** Prochain tournoi à venir dont les deux équipes sont déjà faites (draft du 8 contre 8). */
+export async function getNextDraft(): Promise<{ tournament: Tournament; teams: Team[]; players: Player[] } | null> {
+  const next = (await backend.list<Tournament>('tournaments'))
+    .filter((t) => t.status === 'a_venir' && t.date)
+    .sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
+  if (!next) return null;
+  const teams = await backend.list<Team>('teams', { eq: { tournament_id: next.id } });
+  if (teams.length !== 2) return null;
+  const players = await backend.list<Player>('players', { in: { column: 'team_id', values: teams.map((t) => t.id) } });
+  // Coach Rami à gauche, comme sur la une
+  teams.sort((a, b) => b.name.localeCompare(a.name));
+  return { tournament: next, teams, players };
 }
 
 export async function getLastEvent(): Promise<LastEvent | null> {

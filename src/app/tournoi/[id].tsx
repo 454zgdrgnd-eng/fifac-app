@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { TournamentStatusPill } from '@/components/cards';
+import { DraftFaceOff } from '@/components/draft-face-off';
 import { AwardsView, MatchesView, StandingsView, TeamsView } from '@/components/tournament-views';
 import { Button, Card, Chips, Empty, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -42,9 +43,17 @@ export default function TournoiScreen() {
         )}
         {t.description && <T variant="small">{t.description}</T>}
         {t.registrations_open && (
-          <Button title={t.price ? `S'inscrire · ${t.price}` : "S'inscrire"} icon="create-outline" onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })} />
+          <Button
+            title={t.price ? `S'inscrire · ${t.price}` : "S'inscrire"}
+            icon="create-outline"
+            onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
+          />
         )}
       </Card>
+
+      {t.status === 'a_venir' && b.teams.length === 2 && (
+        <DraftFaceOff teams={[...b.teams].sort((x, y) => y.name.localeCompare(x.name))} players={b.players} />
+      )}
 
       <Chips<Tab>
         value={tab}

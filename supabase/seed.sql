@@ -326,7 +326,7 @@ insert into public.season_awards (season, title, rank, player_name) values
 
 -- ---------- Événements à venir ----------
 insert into public.tournaments (name, edition, date, location, description, status, registrations_open, price) values
-('8 vs 8 : La tactique du Coach', 'Format draft', '2027-01-24 16:00:00+01', 'À définir', 'Format draft : les deux entraîneurs composent leur équipe.', 'a_venir', true, '15 €'),
+('8 vs 8 : La tactique du Coach', 'Format draft', '2027-02-07 16:00:00+01', 'À définir', 'Format draft : les deux entraîneurs ont composé leur équipe.', 'a_venir', false, '15 €'),
 ('Copa Karim', '1re édition', '2027-02-20 00:00:00+01', 'À confirmer',
  'Le tournoi du Ramadan. Iftar tous ensemble à la mosquée, puis le tournoi, puis le suhour ensemble. 6 équipes de 6 joueurs (8 s''il y a plus d''inscrits), avec un ancien par équipe. Barrages et demi-finales en aller-retour.',
  'a_venir', true, null),
@@ -358,3 +358,14 @@ insert into public.articles (title, subtitle, body, category, published_at) valu
 ('Objectif Euro 2027', 'Le président de la FIFAC s''est confié en conférence de presse. Et les annonces sont lourdes.', 'Le président de la FIFAC s''est confié en conférence de presse. Et les annonces sont lourdes.', 'une', '2026-11-25T21:00:00+01:00'),
 ('Halaoui raccroche les gants', 'Élu meilleur gardien en 2024, il veut désormais jouer… numéro 9.', 'Élu meilleur gardien en 2024, il veut désormais jouer… numéro 9.', 'une', '2026-11-22T12:00:00+01:00'),
 ('Neffati chez Rami, Halaoui chez Imad', 'Coup de tonnerre : le président a tranché, les deux joueurs changent d''équipe.', 'Coup de tonnerre : le président a tranché, les deux joueurs changent d''équipe.', 'une', '2026-11-22T09:00:00+01:00');
+
+-- ---------- 8 vs 8 : les équipes du draft ----------
+do $$
+declare t uuid; e uuid;
+begin
+  select id into t from public.tournaments where name = '8 vs 8 : La tactique du Coach';
+  insert into public.teams (tournament_id, name, color) values (t, 'Équipe Coach Rami', '#E5484D') returning id into e;
+  insert into public.players (team_id, name, position) values (e, 'Zein Monheim', 'Gardien'), (e, 'Dany Assaf', 'Défenseur'), (e, 'Jawad Kataya', 'Défenseur'), (e, 'Mohamed Farhat', 'Défenseur'), (e, 'Ali Mohamadou', 'Milieu'), (e, 'Yacine Fer', 'Milieu'), (e, 'Haidar Charif', 'Milieu'), (e, 'Maxime Boutari', 'Attaquant'), (e, 'Ali Sbeyti', null), (e, 'Hady Darwish', null), (e, 'Rami Hamdan', null);
+  insert into public.teams (tournament_id, name, color) values (t, 'Équipe Coach Imad', '#3E63DD') returning id into e;
+  insert into public.players (team_id, name, position) values (e, 'Brayan Mortada', 'Gardien'), (e, 'Jad Fahda', 'Défenseur'), (e, 'Atef', 'Défenseur'), (e, 'Ali Fahda', 'Défenseur'), (e, 'Mido Brahim', 'Milieu'), (e, 'Mehdi Neffati', 'Milieu'), (e, 'Ahmad Sbeyti', 'Milieu'), (e, 'Hady Halaoui', 'Attaquant'), (e, 'Nadir Lajoie', null), (e, 'Rida Nassar', null), (e, 'Mohamed Baiz', null);
+end $$;

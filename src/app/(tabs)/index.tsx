@@ -4,13 +4,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
+import { DraftFaceOff } from '@/components/draft-face-off';
 import { FiveCard } from '@/components/five-card';
 import { Laurel } from '@/components/laurel';
 import { MonthlyCard } from '@/components/monthly-card';
 import { Card, Carousel, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { daysUntil, fmtDate, getChampions, getHome, type Champion } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions, getHome, getNextDraft, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
 import type { WeeklyTeam } from '@/lib/types';
@@ -20,12 +21,12 @@ const TILE = 280;
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
-  const champs = useLoad(() => getChampions(3));
+  const champs = useLoad(() => getChampions(1, /coupe du monde/i));
+  const draft = useLoad(getNextDraft, [], 60_000);
 
   if (loading && !data) return <Loading />;
 
   const next = data?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
-  const openReg = data?.tournaments.filter((t) => t.registrations_open) ?? [];
   const d = next ? daysUntil(next.date) : null;
   const hasWeek = !!data?.weekly || !!data?.monthly.length;
 
@@ -37,6 +38,7 @@ export default function Home() {
         refresh();
         five.reload();
         champs.reload();
+        draft.reload();
       }}>
       <Logo width={120} />
       <DemoBanner />
@@ -72,22 +74,11 @@ export default function Home() {
         </>
       )}
 
-      {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}
-
-      {openReg.length > 0 && (
-        <Pressable
-          onPress={() => {
-            tap();
-            router.push('/inscription');
-          }}
-          style={({ pressed }) => [styles.reg, pressed && { opacity: 0.8 }]}>
-          <Ionicons name="create" size={18} color={C.green} />
-          <Text style={styles.regText} numberOfLines={1}>
-            Inscriptions ouvertes · {openReg.map((t) => t.name).join(', ')}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={C.faint} />
-        </Pressable>
+      {draft.data && draft.data.tournament.id === next?.id && (
+        <DraftFaceOff teams={draft.data.teams} players={draft.data.players} tournamentId={draft.data.tournament.id} compact />
       )}
+
+      {five.data && <FiveCard b={five.data} onChange={five.reload} compact />}
 
       {data?.article && (
         <>
@@ -98,37 +89,41 @@ export default function Home() {
         </>
       )}
 
-      {hasWeek && data && (
+      {data && (
         <>
           <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
-            Les meilleurs
+            Équipe de la semaine
           </SectionTitle>
-          <Carousel itemWidth={TILE}>
-            {data.weekly && <WeeklyMini team={data.weekly} />}
-            {!!data.monthly.length && (
-              <Pressable
-                style={{ width: TILE }}
-                onPress={() => {
-                  tap();
-                  router.push('/equipe-semaine');
-                }}>
-                <MonthlyCard awards={data.monthly} compact />
-              </Pressable>
-            )}
-          </Carousel>
+          {!hasWeek && (
+            <Card onPress={() => router.push('/equipe-semaine')} style={{ alignItems: 'center', paddingVertical: S.xl }}>
+              <Ionicons name="people" size={28} color={C.gold} />
+              <T style={{ color: C.muted }}>Publiée après le prochain five</T>
+            </Card>
+          )}
+          {hasWeek && (
+            <Carousel itemWidth={TILE}>
+              {data.weekly && <WeeklyMini team={data.weekly} />}
+              {!!data.monthly.length && (
+                <Pressable
+                  style={{ width: TILE }}
+                  onPress={() => {
+                    tap();
+                    router.push('/equipe-semaine');
+                  }}>
+                  <MonthlyCard awards={data.monthly} compact />
+                </Pressable>
+              )}
+            </Carousel>
+          )}
         </>
       )}
 
-      {!!champs.data?.length && (
+      {!!champs.data?.[0] && (
         <>
           <SectionTitle action="Tournois" onAction={() => router.push('/tournois')}>
-            Derniers champions
+            Dernier champion du monde
           </SectionTitle>
-          <Carousel itemWidth={TILE}>
-            {champs.data.map((c) => (
-              <ChampionCard key={c.tournament.id} c={c} />
-            ))}
-          </Carousel>
+          <ChampionCard c={champs.data[0]} />
         </>
       )}
     </Screen>
@@ -173,10 +168,8 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
 /** Vainqueur d'une compétition, dans une couronne de laurier. */
 function ChampionCard({ c }: { c: Champion }) {
   return (
-    <Card
-      style={{ width: TILE, alignItems: 'center', gap: 2, paddingVertical: S.md }}
-      onPress={() => router.push(`/tournoi/${c.tournament.id}`)}>
-      <Laurel size={170}>
+    <Card gold style={{ alignItems: 'center', gap: 2, paddingVertical: S.lg }} onPress={() => router.push(`/tournoi/${c.tournament.id}`)}>
+      <Laurel size={200}>
         <Ionicons name="trophy" size={18} color={C.gold} />
         <Text style={styles.champ} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
           {c.team}

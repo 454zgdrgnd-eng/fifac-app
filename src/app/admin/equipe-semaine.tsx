@@ -4,11 +4,11 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 
 import { Avatar } from '@/components/avatar';
 import { MonthlyEditor } from '@/components/monthly-editor';
-import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, DateField, Chips, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { PlayerNameInput } from '@/components/profile-picker';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
 import { backend } from '@/lib/backend';
@@ -113,7 +113,7 @@ export default function AdminEquipeSemaine() {
           <T variant="label" style={{ color: C.gold }}>
             {editing ? 'Modifier l’équipe' : 'Nouvelle équipe de la semaine'}
           </T>
-          <Field label="Date du five (AAAA-MM-JJ HH:MM)" value={date} onChangeText={setDate} />
+          <DateField label="Date du five" value={date} onChangeText={setDate} preview={previewDateTime(date)} />
           <Row>
             <View style={{ flex: 1 }}>
               <Field label="Titre" value={title} onChangeText={setTitle} />

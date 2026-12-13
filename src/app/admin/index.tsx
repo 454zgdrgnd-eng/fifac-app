@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { TournamentStatusPill } from '@/components/cards';
-import { Button, Card, DemoBanner, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, DateField, DemoBanner, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, toast } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, previewDateTime, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getMe, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
@@ -143,7 +143,7 @@ function Dashboard() {
         <Card gold style={{ gap: S.md }}>
           <Field label="Nom" value={name} onChangeText={setName} placeholder="Ex. Coupe du Monde FIFAC" />
           <Field label="Édition" value={edition} onChangeText={setEdition} placeholder="Ex. 7e édition" />
-          <Field label="Date et heure (AAAA-MM-JJ HH:MM)" value={date} onChangeText={setDate} placeholder="2027-06-12 21:00" />
+          <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
           <Field label="Lieu" value={location} onChangeText={setLocation} placeholder="Paris 18e" />
           <Button title="Créer le tournoi" onPress={create} loading={busy} disabled={name.trim().length < 2} />
         </Card>

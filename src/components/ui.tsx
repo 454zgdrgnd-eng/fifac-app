@@ -243,6 +243,36 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+/** Champ de date et heure à la française (heure d'abord), avec l'aperçu en toutes lettres en dessous. */
+export function DateField({
+  label = 'Heure et date',
+  value,
+  onChangeText,
+  preview,
+}: {
+  label?: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  preview: string;
+}) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Field
+        label={`${label} (HH:MM JJ/MM/AAAA)`}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder="21:00 17/12/2026"
+        keyboardType="numbers-and-punctuation"
+      />
+      {!!preview && (
+        <T variant="small" style={{ color: preview.startsWith('Format') ? C.live : C.gold }}>
+          {preview}
+        </T>
+      )}
+    </View>
+  );
+}
+
 export function Loading() {
   return (
     <View style={styles.center}>

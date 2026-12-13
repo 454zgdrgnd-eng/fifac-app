@@ -3,9 +3,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Button, Card, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, toast, useAdminGuard } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, previewDateTime, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { fiveStarted, fmtFiveDate, getFives } from '@/lib/fives';
@@ -56,7 +56,7 @@ export default function AdminFives() {
         <T variant="label" style={{ color: C.gold }}>
           Nouveau five
         </T>
-        <Field label="Date et heure (AAAA-MM-JJ HH:MM)" value={date} onChangeText={setDate} placeholder="2026-12-17 21:00" />
+        <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
         <Row>
           <View style={{ flex: 1 }}>

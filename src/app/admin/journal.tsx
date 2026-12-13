@@ -93,7 +93,10 @@ export default function AdminJournal() {
       {list.data?.map((a) => (
         <Row key={a.id} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: C.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1} onPress={() => router.push(`/article/${a.id}`)}>
+            <Text
+              style={{ color: C.text, fontWeight: '700', fontSize: 15 }}
+              numberOfLines={1}
+              onPress={() => router.push(`/article/${a.id}`)}>
               {a.title}
             </Text>
             <T variant="small" style={{ color: C.muted }}>

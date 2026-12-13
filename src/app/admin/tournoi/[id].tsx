@@ -6,9 +6,9 @@ import { Pressable, View } from 'react-native';
 import { MatchCard } from '@/components/cards';
 import { PlayerNameInput, ProfilePicker } from '@/components/profile-picker';
 import { RefereesCard } from '@/components/referees-card';
-import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
+import { Button, Card, DateField, Chips, Field, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getTournamentBundle } from '@/lib/api';
 import { backend } from '@/lib/backend';
@@ -94,7 +94,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
       <Card style={{ gap: S.md }}>
         <Field label="Nom" value={name} onChangeText={setName} />
         <Field label="Édition" value={edition} onChangeText={setEdition} />
-        <Field label="Date et heure (AAAA-MM-JJ HH:MM)" value={date} onChangeText={setDate} />
+        <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
         <Field label="Arbitres (texte affiché)" value={referees} onChangeText={setReferees} />
         <Field label="Prix de l'inscription (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="10 €" />
@@ -217,29 +217,29 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
               <View style={{ gap: S.sm, marginTop: S.sm }}>
                 {ps.map((p) => (
                   <View key={p.id} style={{ gap: 6 }}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <T style={{ flex: 1 }}>
-                      {p.number != null ? `#${p.number} ` : ''}
-                      {p.name}
-                      <T variant="small" style={{ color: C.muted }}>
-                        {p.position ? `  ${p.position}` : ''}
+                    <Row style={{ justifyContent: 'space-between' }}>
+                      <T style={{ flex: 1 }}>
+                        {p.number != null ? `#${p.number} ` : ''}
+                        {p.name}
+                        <T variant="small" style={{ color: C.muted }}>
+                          {p.position ? `  ${p.position}` : ''}
+                        </T>
                       </T>
-                    </T>
-                    <Pressable hitSlop={10} onPress={() => setLinking(linking === p.id ? null : p.id)} style={{ marginRight: 14 }}>
-                      <Ionicons name={p.profile_id ? 'link' : 'link-outline'} size={20} color={p.profile_id ? C.gold : C.faint} />
-                    </Pressable>
-                    <Pressable
-                      hitSlop={10}
-                      onPress={() => confirm(`Retirer ${p.name} ?`, '', () => run(() => backend.remove('players', p.id)))}>
-                      <Ionicons name="close-circle-outline" size={20} color={C.live} />
-                    </Pressable>
-                  </Row>
-                  {linking === p.id && (
-                    <ProfilePicker
-                      value={p.profile_id}
-                      onChange={(pr) => run(() => backend.update('players', p.id, { profile_id: pr?.id ?? null }))}
-                    />
-                  )}
+                      <Pressable hitSlop={10} onPress={() => setLinking(linking === p.id ? null : p.id)} style={{ marginRight: 14 }}>
+                        <Ionicons name={p.profile_id ? 'link' : 'link-outline'} size={20} color={p.profile_id ? C.gold : C.faint} />
+                      </Pressable>
+                      <Pressable
+                        hitSlop={10}
+                        onPress={() => confirm(`Retirer ${p.name} ?`, '', () => run(() => backend.remove('players', p.id)))}>
+                        <Ionicons name="close-circle-outline" size={20} color={C.live} />
+                      </Pressable>
+                    </Row>
+                    {linking === p.id && (
+                      <ProfilePicker
+                        value={p.profile_id}
+                        onChange={(pr) => run(() => backend.update('players', p.id, { profile_id: pr?.id ?? null }))}
+                      />
+                    )}
                   </View>
                 ))}
                 <View style={{ gap: S.sm, borderTopWidth: 1, borderTopColor: C.border, paddingTop: S.md }}>
@@ -254,11 +254,18 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
                   />
                   <Field label="" value={pNum} onChangeText={setPNum} keyboardType="number-pad" placeholder="Numéro (optionnel)" />
                   <Chips value={pPos} onChange={setPPos} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
-                  <Button title="Ajouter le joueur" icon="person-add-outline" disabled={pName.trim().length < 2} onPress={() => addPlayer(t.id)} />
+                  <Button
+                    title="Ajouter le joueur"
+                    icon="person-add-outline"
+                    disabled={pName.trim().length < 2}
+                    onPress={() => addPlayer(t.id)}
+                  />
                   <Button
                     title="Supprimer l'équipe"
                     variant="danger"
-                    onPress={() => confirm(`Supprimer ${t.name} ?`, 'Ses joueurs seront supprimés.', () => run(() => backend.remove('teams', t.id)))}
+                    onPress={() =>
+                      confirm(`Supprimer ${t.name} ?`, 'Ses joueurs seront supprimés.', () => run(() => backend.remove('teams', t.id)))
+                    }
                   />
                 </View>
               </View>
@@ -295,7 +302,7 @@ function Matches({ b, run }: { b: Bundle; run: Run }) {
           </T>
           <Chips value={away} onChange={setAway} options={teamOpts.filter((o) => o.value !== home)} />
           <Field label="Étape" value={stage} onChangeText={setStage} placeholder="Poule A, Demi-finale, Finale…" />
-          <Field label="Coup d'envoi (AAAA-MM-JJ HH:MM)" value={kickoff} onChangeText={setKickoff} />
+          <DateField label="Coup d'envoi" value={kickoff} onChangeText={setKickoff} preview={previewDateTime(kickoff)} />
           <Button
             title="Ajouter le match"
             disabled={!home || !away || home === away || !stage.trim()}
@@ -359,7 +366,12 @@ function Awards({ b, run }: { b: Bundle; run: Run }) {
                 </T>
                 <T variant="h3">{current?.name ?? '—'}</T>
               </View>
-              <Button title={picking === cat ? 'Fermer' : 'Choisir'} variant="ghost" onPress={() => setPicking(picking === cat ? null : cat)} style={{ height: 38 }} />
+              <Button
+                title={picking === cat ? 'Fermer' : 'Choisir'}
+                variant="ghost"
+                onPress={() => setPicking(picking === cat ? null : cat)}
+                style={{ height: 38 }}
+              />
             </Row>
             {picking === cat &&
               b.teams.map((t) => (

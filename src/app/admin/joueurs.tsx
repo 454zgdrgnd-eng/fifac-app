@@ -34,13 +34,16 @@ export default function AdminJoueurs() {
   const rows = data.careers
     .filter((c) => c.hasAccount)
     .map((c) => ({ c, id: data.ids.find((i) => i.id === c.profile.id), past: data.legacy.find((l) => l.id === c.profile.id) }))
-    .filter(({ c, id }) => !n || c.profile.pseudo.toLowerCase().includes(n) || `${id?.first_name} ${id?.last_name}`.toLowerCase().includes(n))
+    .filter(
+      ({ c, id }) => !n || c.profile.pseudo.toLowerCase().includes(n) || `${id?.first_name} ${id?.last_name}`.toLowerCase().includes(n),
+    )
     .sort((a, b) => a.c.profile.pseudo.localeCompare(b.c.profile.pseudo));
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <T variant="small" style={{ color: C.muted }}>
-        {data.careers.filter((c) => c.hasAccount).length} comptes. Touche un joueur pour saisir son palmarès d&apos;avant l&apos;appli ou lui donner les droits admin. Les arbitres se désignent dans chaque tournoi (Réglages).
+        {data.careers.filter((c) => c.hasAccount).length} comptes. Touche un joueur pour saisir son palmarès d&apos;avant l&apos;appli ou
+        lui donner les droits admin. Les arbitres se désignent dans chaque tournoi (Réglages).
       </T>
       <Field label="Rechercher" value={q} onChangeText={setQ} placeholder="Pseudo ou nom" autoCapitalize="none" />
       {rows.map(({ c, id, past }) => (

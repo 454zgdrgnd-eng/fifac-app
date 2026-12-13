@@ -16,7 +16,8 @@ export default function Moderation() {
   const comments = useLoad(getReports);
   const photos = useLoad(getPhotoReports);
   if (!ok || !comments.data || !photos.data) return <Loading />;
-  if (!comments.data.length && !photos.data.length) return <Empty icon="shield-checkmark-outline" title="Aucun signalement" text="Tout est propre 👌" />;
+  if (!comments.data.length && !photos.data.length)
+    return <Empty icon="shield-checkmark-outline" title="Aucun signalement" text="Tout est propre 👌" />;
 
   const run = async (fn: () => Promise<void>) => {
     try {

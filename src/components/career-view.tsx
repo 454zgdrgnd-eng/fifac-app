@@ -10,17 +10,11 @@ export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 const POS_SHORT: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' };
 
-/** Carte joueur + stats + progression Hall of Fame + palmarès. */
+/** Carte joueur + progression Hall of Fame + palmarès (sans buts ni matchs : l'historique n'est pas complet). */
 export function CareerView({ c, own }: { c: Career; own?: boolean }) {
   return (
     <>
       <PlayerCard c={c} />
-
-      <Row style={{ gap: S.sm, alignItems: 'stretch' }}>
-        <Stat n={c.matches} label="Matchs" />
-        <Stat n={c.goals} label="Buts" />
-        <Stat n={c.motm} label="Hommes du match" />
-      </Row>
 
       <HallOfFameProgress c={c} own={own} />
 
@@ -73,17 +67,6 @@ function PlayerCard({ c }: { c: Career }) {
         </Text>
       </View>
     </View>
-  );
-}
-
-function Stat({ n, label }: { n: number; label: string }) {
-  return (
-    <Card style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: S.md, paddingHorizontal: S.sm }}>
-      <Text style={styles.statN}>{n}</Text>
-      <T variant="small" numberOfLines={2} style={{ color: C.muted, textAlign: 'center' }}>
-        {label}
-      </T>
-    </Card>
   );
 }
 
@@ -155,7 +138,6 @@ const styles = StyleSheet.create({
   initials: { color: C.text, fontSize: 64, fontWeight: '900', letterSpacing: -2, marginTop: -S.lg },
   nameBar: { alignSelf: 'stretch', backgroundColor: C.gold, paddingVertical: 10, paddingHorizontal: S.sm },
   pseudo: { color: C.bg, fontSize: 18, fontWeight: '900', textAlign: 'center' },
-  statN: { color: C.text, fontSize: 26, fontWeight: '900', fontVariant: ['tabular-nums'] },
   track: { height: 8, borderRadius: 4, backgroundColor: C.cardAlt, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.gold, borderRadius: 4 },
 });

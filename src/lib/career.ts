@@ -42,6 +42,7 @@ export async function getCareers(): Promise<Career[]> {
   ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
+  const isEightVsEight = (tid: string) => /\b8\s*(v|vs|contre|c)\s*8\b|8v8/i.test(tournaments.find((t) => t.id === tid)?.name ?? '');
   const tName = (id: string) => {
     const t = tournaments.find((x) => x.id === id);
     return t ? [t.name, t.edition].filter(Boolean).join(' · ') : 'Tournoi';
@@ -121,7 +122,8 @@ export async function getCareers(): Promise<Career[]> {
       .forEach((p) => {
         const team = teamById.get(p.team_id);
         if (!team) return;
-        if (champions.get(team.tournament_id) === team.id) {
+        // Le 8 contre 8 n'est pas une compétition : sa victoire ne compte pas comme un titre
+        if (champions.get(team.tournament_id) === team.id && !isEightVsEight(team.tournament_id)) {
           titles.push({ label: tName(team.tournament_id) });
           allTime += titlePoints(team.tournament_id);
         }

@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useState } from 'react';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import type { Career } from '@/lib/career';
-import { boostStats, CARD_H, CARD_W, FutCard } from './fut-card';
+import { boostStats, CARD_W, FutCard, LockedCard } from './fut-card';
 import { Card, MAX_WIDTH, Row, T, type IconName } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -101,14 +101,7 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
           />
         ))}
         {locked.map((t) => (
-          <View key={t.id} style={styles.locked}>
-            <Ionicons name={t.icon as IconName} size={34} color={C.faint} />
-            <Text style={styles.lockedTitle}>{t.name}</Text>
-            <View style={styles.lockedPill}>
-              <Ionicons name="lock-closed" size={11} color={C.faint} />
-              <Text style={styles.lockedText}>À débloquer</Text>
-            </View>
-          </View>
+          <LockedCard key={t.id} title={t.name} icon={t.icon as IconName} />
         ))}
       </ScrollView>
       <View style={styles.dots}>
@@ -177,31 +170,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  locked: {
-    width: CARD_W,
-    height: CARD_H,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: C.border,
-    backgroundColor: C.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    padding: S.md,
-  },
-  lockedTitle: { color: C.muted, fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  lockedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  lockedText: { color: C.faint, fontSize: 11, fontWeight: '700' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.border },
   dotOn: { backgroundColor: C.gold, width: 16 },

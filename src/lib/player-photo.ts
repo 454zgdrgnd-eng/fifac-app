@@ -109,7 +109,7 @@ export async function withTotw(teams: WeeklyTeam[]): Promise<WeeklyTeam[]> {
   ]);
   const totw = cards.filter((c) => c.type_id === 'semaine').sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (!totw.length) return teams;
-  const color = types.find((t) => t.id === 'semaine')?.color ?? '#0F5132';
+  const color = types.find((t) => t.id === 'semaine')?.color ?? '#1A1A1A';
   const keysOf = (p: { name: string; profile_id?: string | null }) => {
     const keys = [`n:${normName(p.name)}`];
     if (p.profile_id) {

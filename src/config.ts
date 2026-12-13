@@ -59,6 +59,7 @@ export const BALLON_DOR_POINTS = {
   groupWinner: 3, // 1er de poule (qualifié direct)
   weekly: 3, // sélection dans l'équipe de la semaine (fives)
   weeklyStar: 4, // homme du five (en plus)
+  monthly: 4, // joueur du mois ou gardien du mois
 };
 
 /** Main d'or : classement des gardiens de la saison (points jamais affichés). */
@@ -67,6 +68,7 @@ export const MAIN_DOR_POINTS = {
   keeperMotm: 2, // gardien du match (privé)
   keeperAward: 5, // meilleur gardien d'un tournoi
   weeklyKeeper: 2, // gardien de l'équipe de la semaine
+  keeperOfMonth: 5, // gardien du mois
   champion: 2, // titre
 };
 

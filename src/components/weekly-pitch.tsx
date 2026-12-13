@@ -1,52 +1,66 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+
+import { initialsOf } from './avatar';
 
 import { C, R, S } from '@/constants/theme';
-import { FIVE_SLOTS, type WeeklyTeam } from '@/lib/types';
+import { FIVE_SLOTS, SUB_INDEX, type WeeklyTeam } from '@/lib/types';
 
-/** Terrain de five avec les 5 joueurs de l'équipe de la semaine (1-2-2). */
+/** Terrain de five avec les 5 joueurs de l'équipe de la semaine (1-2-2), et le remplaçant sur le banc. */
 export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
   const p = (i: number) => (
     <PlayerCard
       key={i}
       name={team.players[i]?.name ?? '—'}
       note={team.players[i]?.note ?? null}
+      photo={team.players[i]?.photo_url ?? null}
       pos={FIVE_SLOTS[i].short}
       star={team.star_index === i}
     />
   );
+  const sub = team.players[SUB_INDEX];
   return (
-    <View style={styles.pitch}>
-      {/* bandes de pelouse */}
-      {Array.from({ length: 7 }).map((_, i) => (
-        <View key={i} style={[styles.stripe, { top: `${(i * 100) / 7}%`, backgroundColor: i % 2 ? '#171511' : '#1C1A15' }]} />
-      ))}
-      {/* lignes */}
-      <View style={styles.border} />
-      <View style={styles.centerCircle} />
-      <View style={styles.box} />
-      <View style={styles.goal} />
+    <View style={{ gap: S.sm }}>
+      <View style={styles.pitch}>
+        {/* bandes de pelouse */}
+        {Array.from({ length: 7 }).map((_, i) => (
+          <View key={i} style={[styles.stripe, { top: `${(i * 100) / 7}%`, backgroundColor: i % 2 ? '#171511' : '#1C1A15' }]} />
+        ))}
+        {/* lignes */}
+        <View style={styles.border} />
+        <View style={styles.centerCircle} />
+        <View style={styles.box} />
+        <View style={styles.goal} />
 
-      <View style={styles.rows}>
-        <View style={styles.row}>{[3, 4].map(p)}</View>
-        <View style={styles.row}>{[1, 2].map(p)}</View>
-        <View style={styles.row}>{[0].map(p)}</View>
+        <View style={styles.rows}>
+          <View style={styles.row}>{[3, 4].map(p)}</View>
+          <View style={styles.row}>{[1, 2].map(p)}</View>
+          <View style={styles.row}>{[0].map(p)}</View>
+        </View>
       </View>
+      {!!sub?.name && sub.name !== '—' && (
+        <View style={styles.bench}>
+          <Text style={styles.benchLabel}>BANC</Text>
+          {p(SUB_INDEX)}
+        </View>
+      )}
     </View>
   );
 }
 
-function initials(name: string) {
-  return name
-    .replace(/\./g, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('');
-}
-
-function PlayerCard({ name, note, pos, star }: { name: string; note: string | null; pos: string; star: boolean }) {
+function PlayerCard({
+  name,
+  note,
+  pos,
+  star,
+  photo,
+}: {
+  name: string;
+  note: string | null;
+  pos: string;
+  star: boolean;
+  photo: string | null;
+}) {
   return (
     <View style={styles.slot}>
       <View style={[styles.card, star && styles.cardStar]}>
@@ -56,7 +70,11 @@ function PlayerCard({ name, note, pos, star }: { name: string; note: string | nu
           </View>
         )}
         <Text style={[styles.pos, star && { color: C.bg }]}>{pos}</Text>
-        <Text style={[styles.init, star && { color: C.bg }]}>{initials(name)}</Text>
+        {photo ? (
+          <Image source={{ uri: photo }} style={styles.photo} />
+        ) : (
+          <Text style={[styles.init, star && { color: C.bg }]}>{initialsOf(name)}</Text>
+        )}
         <View style={[styles.nameBar, star && { backgroundColor: C.bg }]}>
           <Text numberOfLines={1} style={[styles.name, star && { color: C.gold }]}>
             {name}
@@ -138,6 +156,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pos: { color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  photo: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: C.goldLight },
   init: { color: C.text, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
   nameBar: {
     alignSelf: 'stretch',
@@ -149,4 +168,16 @@ const styles = StyleSheet.create({
   },
   name: { color: C.bg, fontSize: 11, fontWeight: '800', textAlign: 'center' },
   note: { color: C.text, fontSize: 11, textAlign: 'center', opacity: 0.85 },
+  bench: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.lg,
+    paddingVertical: S.md,
+    paddingHorizontal: S.lg,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+  },
+  benchLabel: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
 });

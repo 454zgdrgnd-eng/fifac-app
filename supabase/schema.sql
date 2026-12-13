@@ -158,8 +158,8 @@ create table public.weekly_teams (
   date timestamptz not null default now(),
   title text,
   location text,
-  players jsonb not null default '[]'::jsonb,  -- [{ "name": "...", "note": "..." }] x5 : GB, DEF, DEF, ATT, ATT
-  star_index int check (star_index between 0 and 4),
+  players jsonb not null default '[]'::jsonb,  -- [{ "name": "...", "note": "..." }] : GB, DEF, DEF, ATT, ATT, + remplaçant (facultatif)
+  star_index int check (star_index between 0 and 5),
   created_at timestamptz not null default now()
 );
 alter table public.weekly_teams enable row level security;
@@ -817,3 +817,33 @@ begin
     execute format('create policy "lecture membres" on public.%I for select using (public.is_member())', t);
   end loop;
 end $$;
+
+-- =====================================================================
+--  Photos des joueurs et joueur / gardien du mois
+-- =====================================================================
+alter table public.profiles add column avatar_url text;
+
+create table public.monthly_awards (
+  id uuid primary key default gen_random_uuid(),
+  month text not null check (month ~ '^[0-9]{4}-[0-9]{2}$'), -- AAAA-MM
+  category text not null check (category in ('joueur','gardien')),
+  name text not null,
+  profile_id uuid references public.profiles(id) on delete set null,
+  note text,
+  photo_url text,
+  created_at timestamptz not null default now(),
+  unique (month, category)
+);
+alter table public.monthly_awards enable row level security;
+create policy "lecture membres" on public.monthly_awards for select using (public.is_member());
+create policy "admin écrit" on public.monthly_awards for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.trg_monthly() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.send_push(case when new.category = 'joueur' then '🏅 Joueur du mois' else '🧤 Gardien du mois' end,
+    new.name || ' est élu ' || case when new.category = 'joueur' then 'joueur' else 'gardien' end || ' du mois !',
+    jsonb_build_object('url', '/equipe-semaine'));
+  return new;
+end $$;
+create trigger monthly_published after insert on public.monthly_awards for each row execute function public.trg_monthly();

@@ -22,6 +22,7 @@ import type {
   AppSettings,
   MatchPrivate,
   Member,
+  MonthlyAward,
   Photo,
   PhotoComment,
   PhotoLike,
@@ -81,6 +82,7 @@ export interface DemoDb {
   photo_reports: PhotoReport[];
   members: Member[];
   app_settings: AppSettings[];
+  monthly_awards: MonthlyAward[];
 }
 
 const FIRST = [
@@ -425,6 +427,10 @@ export function createDemoDb(): DemoDb {
     photo_reports: [],
     members: profiles.map((p) => ({ id: p.id, joined_at: '2026-12-01T00:00:00Z' })),
     app_settings: [{ id: '1', invite_code: 'FIFAC2027' }],
+    monthly_awards: [
+      { id: 'mo-1', month: '2026-11', category: 'joueur', name: 'Rayane B.', profile_id: 'prof-rayane', note: '3 fois dans l’équipe de la semaine, 7 buts', photo_url: null },
+      { id: 'mo-2', month: '2026-11', category: 'gardien', name: 'Hadi K.', profile_id: 'prof-hadi', note: '2 clean sheets', photo_url: null },
+    ],
     five_ratings,
     predictions,
     manager_leagues,
@@ -509,6 +515,7 @@ export function createDemoDb(): DemoDb {
           { name: 'Jad M.', note: null },
           { name: 'Rayane B.', note: 'Triplé', profile_id: 'prof-rayane' },
           { name: 'Selim T.', note: '2 passes D' },
+          { name: 'Ali N.', note: 'Entré, a marqué', profile_id: 'prof-ali' },
         ],
         star_index: 3,
       },
@@ -523,6 +530,7 @@ export function createDemoDb(): DemoDb {
           { name: 'Nabil A.', note: null },
           { name: 'Ali N.', note: 'Doublé', profile_id: 'prof-ali' },
           { name: 'Kais H.', note: 'Lucarne' },
+          { name: 'Hadi K.', note: null, profile_id: 'prof-hadi' },
         ],
         star_index: 4,
       },

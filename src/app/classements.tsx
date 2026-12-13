@@ -178,6 +178,7 @@ function seasonLine(p: SeasonPlayer, withTeam = true) {
   if (p.titles) bits.push(`🏆 ${p.titles}`);
   if (p.goals) bits.push(`${p.goals} but${p.goals > 1 ? 's' : ''}`);
   if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} HdM`);
+  if (p.monthly) bits.push(`🏅 ${p.monthly} du mois`);
   return bits.filter(Boolean).join(' · ');
 }
 

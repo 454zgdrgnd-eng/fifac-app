@@ -96,9 +96,10 @@ export interface WeeklyPlayer {
   name: string;
   profile_id?: string | null;
   note?: string | null; // ex. « Doublé », « Arrêts décisifs »
+  photo_url?: string | null; // photo ajoutée par l'admin (sinon : photo de profil)
 }
 
-/** Équipe de la semaine d'un five : 5 joueurs dans l'ordre des postes FIVE_SLOTS. */
+/** Équipe de la semaine d'un five : 5 joueurs dans l'ordre des postes FIVE_SLOTS, + 1 remplaçant (facultatif). */
 export interface WeeklyTeam {
   id: string;
   date: string; // ISO
@@ -114,7 +115,22 @@ export const FIVE_SLOTS = [
   { short: 'DEF', label: 'Défenseur droit' },
   { short: 'ATT', label: 'Attaquant gauche' },
   { short: 'ATT', label: 'Attaquant droit' },
+  { short: 'REMP', label: 'Remplaçant' },
 ] as const;
+
+/** Place du remplaçant dans l'équipe de la semaine. */
+export const SUB_INDEX = 5;
+
+/** Joueur du mois / gardien du mois (choisis par les organisateurs). */
+export interface MonthlyAward {
+  id: string;
+  month: string; // AAAA-MM
+  category: 'joueur' | 'gardien';
+  name: string;
+  profile_id: string | null;
+  note: string | null;
+  photo_url: string | null; // photo ajoutée par l'admin (sinon : photo de profil)
+}
 
 /** Vote d'un organisateur pour le MVP de la finale. */
 export interface Vote {
@@ -147,6 +163,7 @@ export interface Profile {
   id: string; // = id du compte
   pseudo: string;
   position: Position | null;
+  avatar_url?: string | null; // photo de profil
 }
 
 /** Identité réelle : visible uniquement par le joueur lui-même et les admins. */

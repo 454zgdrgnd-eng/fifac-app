@@ -3,11 +3,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { MonthlyCard } from '@/components/monthly-card';
+import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
+import { getMonthlyAwards, monthLabel } from '@/lib/player-photo';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -16,10 +18,42 @@ function shortDate(iso: string) {
 export default function EquipeSemaine() {
   const params = useLocalSearchParams<{ id?: string }>();
   const { data, loading, refreshing, refresh } = useLoad(getWeeklyTeams);
+  const monthly = useLoad(getMonthlyAwards);
   const [picked, setPicked] = useState<string | null>(params.id ?? null);
 
   if (loading && !data) return <Loading />;
-  if (!data?.length) return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
+  if (!data?.length && !monthly.data?.length) return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
+
+  const months = [...new Set((monthly.data ?? []).map((m) => m.month))];
+  const monthlyBlock = months.length > 0 && (
+    <>
+      <SectionTitle>Joueur et gardien du mois</SectionTitle>
+      <MonthlyCard awards={(monthly.data ?? []).filter((m) => m.month === months[0])} />
+      {months.length > 1 && (
+        <Card style={{ gap: S.md }}>
+          <T variant="label">Les mois précédents</T>
+          {months.slice(1).map((mo) => (
+            <View key={mo} style={{ gap: 2 }}>
+              <T style={{ fontWeight: '800' }}>{monthLabel(mo)}</T>
+              {(monthly.data ?? [])
+                .filter((m) => m.month === mo)
+                .map((m) => (
+                  <T key={m.id} variant="small" style={{ color: C.muted }}>
+                    {m.category === 'joueur' ? 'Joueur' : 'Gardien'} : {m.name}
+                  </T>
+                ))}
+            </View>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+  if (!data?.length)
+    return (
+      <Screen refreshing={refreshing} onRefresh={refresh}>
+        {monthlyBlock}
+      </Screen>
+    );
 
   const team = data.find((w) => w.id === picked) ?? data[0];
   const star = team.star_index != null ? team.players[team.star_index] : null;
@@ -65,6 +99,8 @@ export default function EquipeSemaine() {
           </Row>
         </Card>
       )}
+
+      {monthlyBlock}
 
       {regulars.length > 0 && (
         <Card style={{ gap: S.md }}>

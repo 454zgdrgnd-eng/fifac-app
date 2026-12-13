@@ -1,12 +1,14 @@
 import { DEMO_MODE } from '@/config';
 
 import { backend } from './backend';
+import { avatarMap, getMonthlyAwards, withAvatars } from './player-photo';
 import type {
   Article,
   Award,
   Goal,
   Identity,
   Match,
+  MonthlyAward,
   Player,
   Profile,
   Registration,
@@ -79,11 +81,17 @@ export const getArticles = (limit?: number) =>
 
 export const getArticle = (id: string) => backend.get<Article>('articles', id);
 
-export const getWeeklyTeams = () =>
-  backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false } });
+export const getWeeklyTeams = async () => {
+  const [teams, avatars] = await Promise.all([
+    backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false } }),
+    avatarMap(),
+  ]);
+  return withAvatars(teams, avatars);
+};
 
 export interface HomeData {
   weekly: WeeklyTeam | null;
+  monthly: MonthlyAward[]; // joueur + gardien du dernier mois
   tournaments: Tournament[];
   live: Match[];
   recent: Match[];
@@ -92,16 +100,21 @@ export interface HomeData {
 }
 
 export async function getHome(): Promise<HomeData> {
-  const [tournaments, live, recent, articles, weekly] = await Promise.all([
+  const [tournaments, live, recent, articles, weeklyRaw, monthlyAll, avatars] = await Promise.all([
     getTournaments(),
     backend.list<Match>('matches', { eq: { status: 'en_direct' } }),
     backend.list<Match>('matches', { eq: { status: 'termine' }, order: { column: 'kickoff', ascending: false }, limit: 3 }),
     getArticles(1),
     backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false }, limit: 1 }),
+    getMonthlyAwards().catch(() => [] as MonthlyAward[]),
+    avatarMap(),
   ]);
   const teamIds = [...new Set([...live, ...recent].flatMap((m) => [m.home_team_id, m.away_team_id]))];
   const teams = teamIds.length ? await backend.list<Team>('teams', { in: { column: 'id', values: teamIds } }) : [];
-  return { weekly: weekly[0] ?? null, tournaments, live, recent, teams, article: articles[0] ?? null };
+  const weekly = withAvatars(weeklyRaw, avatars);
+  const lastMonth = monthlyAll[0]?.month;
+  const monthly = monthlyAll.filter((m) => m.month === lastMonth);
+  return { weekly: weekly[0] ?? null, monthly, tournaments, live, recent, teams, article: articles[0] ?? null };
 }
 
 /* ---------- Compte connecté ---------- */

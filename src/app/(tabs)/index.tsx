@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
 import { FiveCard } from '@/components/five-card';
+import { MonthlyCard } from '@/components/monthly-card';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { Button, Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { TWITCH_URL } from '@/config';
@@ -106,6 +107,15 @@ export default function Home() {
             </Row>
             <WeeklyPitch team={data.weekly} />
           </Card>
+        </>
+      )}
+
+      {!!data?.monthly.length && (
+        <>
+          <SectionTitle action="Historique" onAction={() => router.push('/equipe-semaine')}>
+            Joueur et gardien du mois
+          </SectionTitle>
+          <MonthlyCard awards={data.monthly} />
         </>
       )}
 

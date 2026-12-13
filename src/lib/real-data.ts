@@ -302,5 +302,6 @@ export function createRealDb(): DemoDb {
     photo_reports: [],
     members: [],
     app_settings: [{ id: '1', invite_code: 'FIFAC2027' }],
+    monthly_awards: [],
   };
 }

@@ -1,8 +1,9 @@
 import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
+import { monthLabel } from './player-photo';
 import { isFinal } from './api';
-import type { Award, Goal, Legacy, Match, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, Team, Tournament, WeeklyTeam } from './types';
 import { AWARD_LABELS } from './types';
 
 export interface Career {
@@ -18,6 +19,7 @@ export interface Career {
   podiums: string[]; // 2e / 3e du Ballon d'Or (ne comptent pas comme récompense)
   rating: number; // note /99
   allTime: number; // points du classement général (jamais affichés)
+  monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
 }
 
@@ -25,7 +27,7 @@ export { normName };
 
 /** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
-  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards] = await Promise.all([
+  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Player>('players'),
     backend.list<Team>('teams'),
@@ -36,6 +38,7 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<WeeklyTeam>('weekly_teams'),
     backend.list<Legacy>('profile_legacy'),
     backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
+    backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
   ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -90,6 +93,11 @@ export async function getCareers(): Promise<Career[]> {
   seasonAwards.forEach((s) => {
     const key = s.profile_id ? keyOfProfile(s.profile_id) : keyOfName(s.player_name);
     if (!byKey.has(key) && !s.profile_id) get(key, { id: key, pseudo: displayName(s.player_name), position: null }, false);
+  });
+
+  monthlyRows.forEach((m) => {
+    const key = m.profile_id ? keyOfProfile(m.profile_id) : keyOfName(m.name);
+    if (!byKey.has(key) && !m.profile_id) get(key, { id: key, pseudo: displayName(m.name), position: null }, false);
   });
 
   return [...byKey.entries()].map(([key, e]) => {
@@ -160,6 +168,9 @@ export async function getCareers(): Promise<Career[]> {
       podiums,
       rating,
       allTime,
+      monthly: monthlyRows
+        .filter((m) => (m.profile_id ? keyOfProfile(m.profile_id) : keyOfName(m.name)) === key)
+        .map((m) => `${m.category === 'joueur' ? 'Joueur' : 'Gardien'} du mois · ${monthLabel(m.month).toLowerCase()}`),
       hof: {
         titles: Math.min(titles.length, HALL_OF_FAME.titles),
         awards: Math.min(awardsList.length, HALL_OF_FAME.awards),

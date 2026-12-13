@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { CareerView } from '@/components/career-view';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { DEMO_MODE } from '@/config';
@@ -11,6 +12,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
+import { pickPlayerPhoto } from '@/lib/player-photo';
 import { checkPseudo } from '@/lib/pseudo';
 import { sessionChanged } from '@/lib/session';
 import { getCareers } from '@/lib/career';
@@ -206,6 +208,19 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
   const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
   const [position, setPosition] = useState<Position | null>(me.profile?.position ?? null);
   const c = careers.data?.find((x) => x.profile.id === me.userId);
+  const [avatar, setAvatar] = useState<string | null>(null);
+
+  const changePhoto = async () => {
+    try {
+      const url = await pickPlayerPhoto('avatar');
+      if (!url) return;
+      await backend.update('profiles', me.userId!, { avatar_url: url });
+      setAvatar(url);
+      onChange();
+    } catch (e) {
+      toast('Photo', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const save = async () => {
     try {
@@ -226,11 +241,24 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         <Button title={editing ? 'Fermer' : 'Modifier'} variant="ghost" onPress={() => setEditing(!editing)} style={{ height: 38 }} />
       </Row>
       <DemoBanner />
-      {me.identity && (
-        <T style={{ color: C.muted, marginTop: -S.sm }}>
-          {me.identity.first_name} {me.identity.last_name}
-        </T>
-      )}
+      <Row>
+        <Pressable onPress={changePhoto} accessibilityLabel="Changer ma photo">
+          <Avatar name={me.profile?.pseudo ?? '?'} url={avatar ?? me.profile?.avatar_url} size={64} gold />
+          <View style={styles.camera}>
+            <Ionicons name="camera" size={12} color={C.bg} />
+          </View>
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          {me.identity && (
+            <T style={{ color: C.muted }}>
+              {me.identity.first_name} {me.identity.last_name}
+            </T>
+          )}
+          <T variant="small" style={{ color: C.faint }}>
+            {me.profile?.avatar_url || avatar ? 'Touche ta photo pour la changer' : 'Ajoute ta photo : elle apparaîtra dans l’équipe de la semaine'}
+          </T>
+        </View>
+      </Row>
 
       {editing && (
         <Card style={{ gap: S.md }}>
@@ -281,3 +309,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  camera: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: C.gold, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+});

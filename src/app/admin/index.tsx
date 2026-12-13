@@ -74,7 +74,7 @@ function Dashboard() {
 
       <Row style={{ gap: S.md }}>
         <Button title="Fives" icon="football" variant="ghost" onPress={() => router.push('/admin/fives')} style={{ flex: 1 }} />
-        <Button title="Éq. semaine" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
+        <Button title="Semaine / mois" icon="people" variant="ghost" onPress={() => router.push('/admin/equipe-semaine')} style={{ flex: 1 }} />
       </Row>
       <Row style={{ gap: S.md }}>
         <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />

@@ -24,13 +24,14 @@ export function CareerView({ c, own }: { c: Career; own?: boolean }) {
 
       <HallOfFameProgress c={c} own={own} />
 
-      {(c.titles.length > 0 || c.awards.length > 0 || c.podiums.length > 0) && (
+      {(c.titles.length > 0 || c.awards.length > 0 || c.podiums.length > 0 || c.monthly.length > 0) && (
         <Card style={{ gap: S.sm }}>
           <T variant="label">Palmarès</T>
           {[
             ...c.titles.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'trophy' as const, past: false })),
             ...c.awards.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'medal' as const, past: false })),
             ...c.podiums.map((label) => ({ label, icon: 'podium' as const, past: false })),
+            ...c.monthly.map((label) => ({ label, icon: 'ribbon' as const, past: false })),
             ...(c.titles.some((x) => x.past)
               ? [{ label: plural(c.titles.filter((x) => x.past).length, 'titre') + ' avant l’appli', icon: 'trophy' as const, past: true }]
               : []),

@@ -1,6 +1,6 @@
 import { BALLON_DOR_POINTS as P, MAIN_DOR_POINTS as M, SEASON } from '@/config';
 import { displayName, normName } from './names';
-import type { Award, Goal, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, MonthlyAward, Goal, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
 
 /** Un joueur de la saison : son compte s'il en a un, sinon son nom. */
 export interface SeasonPlayer {
@@ -16,6 +16,7 @@ export interface SeasonPlayer {
   awards: number; // récompenses individuelles de tournoi
   weekly: number;
   weeklyStar: number;
+  monthly: number; // joueur ou gardien du mois
   isKeeper: boolean;
   keeperAwards: number;
   weeklyKeeper: number;
@@ -60,10 +61,11 @@ export interface SeasonInput {
   weekly: WeeklyTeam[];
   profiles: Profile[];
   bonus: { player_id: string; ballon: number; glove: number }[];
+  monthly?: MonthlyAward[];
 }
 
 /** Calcul pur (testable) du classement de la saison. */
-export function computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus }: SeasonInput, now = Date.now()): SeasonData {
+export function computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [] }: SeasonInput, now = Date.now()): SeasonData {
   const start = new Date(SEASON.start).getTime();
   const end = new Date(SEASON.end).getTime();
   const inSeason = (iso: string | null) => !!iso && new Date(iso).getTime() >= start && new Date(iso).getTime() <= end;
@@ -89,7 +91,7 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
         name: (profileId && pseudo(profileId)) || displayName(name),
         profileId: profileId ?? null,
         team: null,
-        goals: 0, matches: 0, motm: 0, titles: 0, mvpFinal: 0, awards: 0, weekly: 0, weeklyStar: 0,
+        goals: 0, matches: 0, motm: 0, titles: 0, mvpFinal: 0, awards: 0, weekly: 0, weeklyStar: 0, monthly: 0,
         isKeeper: false, keeperAwards: 0, weeklyKeeper: 0,
         points: 0, chance: 0, glovePoints: 0, gloveChance: 0,
       };
@@ -227,6 +229,18 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
       }
     }),
   );
+
+  monthly
+    .filter((m) => inSeason(`${m.month}-15T12:00:00Z`))
+    .forEach((m) => {
+      const s = get(m.profile_id, m.name);
+      s.monthly++;
+      s.points += P.monthly;
+      if (m.category === 'gardien') {
+        s.isKeeper = true;
+        s.glovePoints += M.keeperOfMonth;
+      }
+    });
 
   const all = [...map.values()];
   all.forEach((s) => {

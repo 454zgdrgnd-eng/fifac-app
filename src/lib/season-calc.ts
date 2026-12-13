@@ -18,6 +18,8 @@ export interface SeasonPlayer {
   weeklyStar: number;
   monthly: number; // joueur ou gardien du mois
   isKeeper: boolean;
+  conceded: number; // buts encaissés par son équipe
+  cleanSheets: number; // matchs sans encaisser
   keeperAwards: number;
   weeklyKeeper: number;
   // Classements (points jamais affichés)
@@ -65,7 +67,10 @@ export interface SeasonInput {
 }
 
 /** Calcul pur (testable) du classement de la saison. */
-export function computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [] }: SeasonInput, now = Date.now()): SeasonData {
+export function computeSeason(
+  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [] }: SeasonInput,
+  now = Date.now(),
+): SeasonData {
   const start = new Date(SEASON.start).getTime();
   const end = new Date(SEASON.end).getTime();
   const inSeason = (iso: string | null) => !!iso && new Date(iso).getTime() >= start && new Date(iso).getTime() <= end;
@@ -91,9 +96,24 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
         name: (profileId && pseudo(profileId)) || displayName(name),
         profileId: profileId ?? null,
         team: null,
-        goals: 0, matches: 0, motm: 0, titles: 0, mvpFinal: 0, awards: 0, weekly: 0, weeklyStar: 0, monthly: 0,
-        isKeeper: false, keeperAwards: 0, weeklyKeeper: 0,
-        points: 0, chance: 0, glovePoints: 0, gloveChance: 0,
+        goals: 0,
+        matches: 0,
+        motm: 0,
+        titles: 0,
+        mvpFinal: 0,
+        awards: 0,
+        weekly: 0,
+        weeklyStar: 0,
+        monthly: 0,
+        isKeeper: false,
+        keeperAwards: 0,
+        weeklyKeeper: 0,
+        conceded: 0,
+        cleanSheets: 0,
+        points: 0,
+        chance: 0,
+        glovePoints: 0,
+        gloveChance: 0,
       };
       map.set(key, s);
     }
@@ -119,19 +139,26 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
   });
   const groupWinners = new Set<string>();
   const groups = new Map<string, Map<string, { pts: number; gd: number; gf: number }>>();
-  sMatches.filter((m) => isGroup(m.stage)).forEach((m) => {
-    const key = `${m.tournament_id}|${m.stage}`;
-    const g = groups.get(key) ?? new Map();
-    groups.set(key, g);
-    const row = (t: string) => g.get(t) ?? (g.set(t, { pts: 0, gd: 0, gf: 0 }), g.get(t)!);
-    const h = row(m.home_team_id);
-    const a = row(m.away_team_id);
-    h.gf += m.home_score; a.gf += m.away_score;
-    h.gd += m.home_score - m.away_score; a.gd += m.away_score - m.home_score;
-    if (m.home_score > m.away_score) h.pts += 3;
-    else if (m.home_score < m.away_score) a.pts += 3;
-    else { h.pts++; a.pts++; }
-  });
+  sMatches
+    .filter((m) => isGroup(m.stage))
+    .forEach((m) => {
+      const key = `${m.tournament_id}|${m.stage}`;
+      const g = groups.get(key) ?? new Map();
+      groups.set(key, g);
+      const row = (t: string) => g.get(t) ?? (g.set(t, { pts: 0, gd: 0, gf: 0 }), g.get(t)!);
+      const h = row(m.home_team_id);
+      const a = row(m.away_team_id);
+      h.gf += m.home_score;
+      a.gf += m.away_score;
+      h.gd += m.home_score - m.away_score;
+      a.gd += m.away_score - m.home_score;
+      if (m.home_score > m.away_score) h.pts += 3;
+      else if (m.home_score < m.away_score) a.pts += 3;
+      else {
+        h.pts++;
+        a.pts++;
+      }
+    });
   groups.forEach((g) => {
     const best = [...g.entries()].sort((x, y) => y[1].pts - x[1].pts || y[1].gd - x[1].gd || y[1].gf - x[1].gf)[0];
     if (best) groupWinners.add(best[0]);
@@ -158,7 +185,11 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
         const against = home ? m.away_score : m.home_score;
         if (forG > against) s.points += P.win;
         else if (forG === against) s.points += P.draw; // tirs au but compris
-        if (against === 0) s.points += P.cleanSheet;
+        s.conceded += against;
+        if (against === 0) {
+          s.cleanSheets++;
+          s.points += P.cleanSheet;
+        }
       });
   });
 
@@ -249,9 +280,15 @@ export function computeSeason({ tournaments, teams, players, matches, goals, awa
 
   const byName = (a: SeasonPlayer, b: SeasonPlayer) => a.name.localeCompare(b.name, 'fr');
   const ballonDor = all.filter((s) => s.points > 0).sort((a, b) => b.points - a.points || b.goals - a.goals || byName(a, b));
-  chances(ballonDor.map((s) => s.points), progress).forEach((c, i) => (ballonDor[i].chance = c));
+  chances(
+    ballonDor.map((s) => s.points),
+    progress,
+  ).forEach((c, i) => (ballonDor[i].chance = c));
   const mainDor = all.filter((s) => s.isKeeper && s.glovePoints > 0).sort((a, b) => b.glovePoints - a.glovePoints || byName(a, b));
-  chances(mainDor.map((s) => s.glovePoints), progress).forEach((c, i) => (mainDor[i].gloveChance = c));
+  chances(
+    mainDor.map((s) => s.glovePoints),
+    progress,
+  ).forEach((c, i) => (mainDor[i].gloveChance = c));
   const soulierDor = all.filter((s) => s.goals > 0).sort((a, b) => b.goals - a.goals || a.matches - b.matches || byName(a, b));
 
   const declaredSouliers = awards

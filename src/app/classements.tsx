@@ -63,6 +63,7 @@ export default function Classements() {
                   title="Favori au Ballon d'Or"
                   value={fmtChance(data.ballonDor[0].chance)}
                   sub={seasonLine(data.ballonDor[0], false)}
+                  noTeam
                   onPress={() => open(data.ballonDor[0])}
                 />
               )}
@@ -93,6 +94,8 @@ export default function Classements() {
           <Card style={{ gap: S.sm }}>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
+              <Text style={[styles.h, styles.cell]}>MJ</Text>
+              <Text style={[styles.h, styles.cell]}>Moy.</Text>
               <Text style={[styles.h, styles.cell]}>Buts</Text>
             </Row>
             {data.soulierDor.slice(0, 20).map((p, i) => (
@@ -101,8 +104,12 @@ export default function Classements() {
                   <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
                   <Face name={p.name} id={p.profileId ?? p.key} />
                   <View style={{ flex: 1 }}>
-                    <T style={{ fontWeight: '700' }}>{p.name}</T>
+                    <T style={{ fontWeight: '700' }} numberOfLines={1}>
+                      {p.name}
+                    </T>
                   </View>
+                  <Text style={[styles.v, styles.cell]}>{p.matches}</Text>
+                  <Text style={[styles.v, styles.cell]}>{p.matches ? (p.goals / p.matches).toFixed(1) : '–'}</Text>
                   <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900', fontSize: 18 }]}>{p.goals}</Text>
                 </Row>
               </Pressable>
@@ -136,20 +143,50 @@ export default function Classements() {
               title="Favori à la Main d'or"
               value={fmtChance(data.mainDor[0].gloveChance)}
               sub=""
+              noTeam
               onPress={() => open(data.mainDor[0])}
             />
           )}
           <Card style={{ gap: S.md }}>
             {data.mainDor.slice(0, 10).map((p, i) => (
-              <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.gloveChance} extra={p.team ?? 'Gardien'} onPress={() => open(p)} />
+              <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.gloveChance} onPress={() => open(p)} />
             ))}
             {!data.mainDor.length && <T style={{ color: C.muted }}>Pas encore de gardien classé.</T>}
           </Card>
-          <T variant="small" style={{ color: C.muted }}>
-            Compte dans la Main d&apos;or : les clean sheets en tant que gardien, les matchs où il a été le meilleur gardien, le titre de
-            meilleur gardien d&apos;un tournoi et les sélections au poste de gardien dans l&apos;équipe de la semaine. Les points ne sont
-            pas affichés.
-          </T>
+          {data.mainDor.some((p) => p.matches > 0) && (
+            <Card style={{ gap: S.sm }}>
+              <Row style={styles.head}>
+                <Text style={[styles.h, { flex: 1 }]}>Gardien</Text>
+                <Text style={[styles.h, styles.cellSm]}>MJ</Text>
+                <Text style={[styles.h, styles.cellSm]}>CS</Text>
+                <Text style={[styles.h, styles.cellSm]}>BE</Text>
+                <Text style={[styles.h, styles.cellSm]}>Moy.</Text>
+              </Row>
+              {[...data.mainDor]
+                .filter((p) => p.matches > 0)
+                .sort((a, b) => b.cleanSheets - a.cleanSheets || a.conceded / a.matches - b.conceded / b.matches)
+                .map((p, i) => (
+                  <Pressable key={p.key} onPress={() => open(p)}>
+                    <Row style={{ paddingVertical: 4 }}>
+                      <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+                      <Face name={p.name} id={p.profileId ?? p.key} size={24} />
+                      <View style={{ flex: 1 }}>
+                        <T style={{ fontWeight: '700' }} numberOfLines={1}>
+                          {p.name}
+                        </T>
+                      </View>
+                      <Text style={[styles.v, styles.cellSm]}>{p.matches}</Text>
+                      <Text style={[styles.v, styles.cellSm, { color: C.gold, fontWeight: '900' }]}>{p.cleanSheets}</Text>
+                      <Text style={[styles.v, styles.cellSm]}>{p.conceded}</Text>
+                      <Text style={[styles.v, styles.cellSm]}>{(p.conceded / p.matches).toFixed(1)}</Text>
+                    </Row>
+                  </Pressable>
+                ))}
+              <T variant="small" style={{ color: C.faint }}>
+                MJ : matchs joués · CS : clean sheets · BE : buts encaissés · Moy. : encaissés par match
+              </T>
+            </Card>
+          )}
         </>
       )}
     </Screen>
@@ -348,6 +385,7 @@ const styles = StyleSheet.create({
   fill: { height: '100%', backgroundColor: C.gold, borderRadius: R.pill },
   head: { borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 6, paddingLeft: 24 },
   h: { color: C.faint, fontSize: 11, fontWeight: '700' },
+  cellSm: { width: 32, textAlign: 'center' },
   cell: { width: 44, textAlign: 'center' },
   v: { color: C.text, fontSize: 14, fontVariant: ['tabular-nums'] },
 });

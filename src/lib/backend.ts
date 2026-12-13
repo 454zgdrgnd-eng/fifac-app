@@ -208,9 +208,87 @@ function demoBackend(): Backend {
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const tbl = (t: TableName) => db[t] as unknown as Row[];
 
+  // Tout ce qu'on ajoute ou modifie est gardé sur le téléphone (journal rejoué au démarrage),
+  // pour retrouver son compte, son profil et ses ajouts après avoir fermé l'app.
+  type Op =
+    | { k: 'insert'; t: TableName; row: Row }
+    | { k: 'update'; t: TableName; id: string; patch: Row }
+    | { k: 'remove'; t: TableName; id: string }
+    | { k: 'upsert'; t: TableName; row: Row }
+    | { k: 'member'; id: string; at: string }
+    | { k: 'deleteAccount'; id: string };
+  const JOURNAL_KEY = 'fifac.demo_journal.v1';
+  let journal: Op[] = [];
+  const apply = (op: Op) => {
+    switch (op.k) {
+      case 'insert':
+        tbl(op.t).push({ ...op.row });
+        break;
+      case 'update': {
+        const r = tbl(op.t).find((x) => x.id === op.id);
+        if (r) Object.assign(r, op.patch);
+        break;
+      }
+      case 'remove': {
+        const rows = tbl(op.t);
+        const i = rows.findIndex((x) => x.id === op.id);
+        if (i >= 0) rows.splice(i, 1);
+        break;
+      }
+      case 'upsert': {
+        const rows = tbl(op.t);
+        const i = rows.findIndex((x) => x.id === op.row.id);
+        if (i >= 0) rows[i] = { ...rows[i], ...op.row };
+        else rows.push({ ...op.row });
+        break;
+      }
+      case 'member':
+        if (!db.members.some((m) => m.id === op.id)) db.members.push({ id: op.id, joined_at: op.at });
+        break;
+      case 'deleteAccount':
+        (['profiles', 'profile_identities', 'profile_legacy', 'members'] as TableName[]).forEach((t) => {
+          const rows = tbl(t);
+          const i = rows.findIndex((x) => x.id === op.id);
+          if (i >= 0) rows.splice(i, 1);
+        });
+        db.players.forEach((p) => p.profile_id === op.id && (p.profile_id = null));
+        break;
+    }
+  };
+  const ready = (async () => {
+    try {
+      journal = JSON.parse((await AsyncStorage.getItem(JOURNAL_KEY)) ?? '[]') as Op[];
+    } catch {
+      journal = [];
+    }
+    journal.forEach((op) => {
+      try {
+        apply(op);
+      } catch {
+        // une opération qui ne s'applique plus est ignorée
+      }
+      if (op.k === 'insert' || op.k === 'upsert') {
+        const m = /^demo-(\d+)$/.exec(String(op.row.id ?? ''));
+        if (m) n = Math.max(n, Number(m[1]) + 1);
+      }
+    });
+  })();
+  let saving = Promise.resolve();
+  const run = async (op: Op) => {
+    apply(op);
+    journal.push(op);
+    const snapshot = JSON.stringify(journal);
+    saving = saving.then(() => AsyncStorage.setItem(JOURNAL_KEY, snapshot)).catch(() => {});
+    await saving;
+  };
+  const start = async () => {
+    await ready;
+    await wait();
+  };
+
   return {
     async list<T>(table: TableName, opts: ListOptions = {}) {
-      await wait();
+      await start();
       let rows = [...tbl(table)];
       if (opts.eq) {
         const eq = opts.eq;
@@ -235,12 +313,12 @@ function demoBackend(): Backend {
       return rows.map((r) => ({ ...r })) as T[];
     },
     async get<T>(table: TableName, id: string) {
-      await wait();
+      await start();
       const r = tbl(table).find((x) => x.id === id);
       return (r ? { ...r } : null) as T | null;
     },
     async insert(table, row) {
-      await wait();
+      await start();
       if (table === 'motm_votes') {
         const dup = db.motm_votes.some((v) => v.match_id === row.match_id && v.voter_id === row.voter_id);
         if (dup) throw new FriendlyError('Déjà enregistré.');
@@ -253,25 +331,19 @@ function demoBackend(): Backend {
         throw new FriendlyError('Déjà enregistré.');
       }
       if (table === 'articles' && !full.published_at) full.published_at = new Date().toISOString();
-      tbl(table).push(full);
+      await run({ k: 'insert', t: table, row: full });
     },
     async update(table, id, patch) {
-      await wait();
-      const r = tbl(table).find((x) => x.id === id);
-      if (r) Object.assign(r, patch);
+      await start();
+      await run({ k: 'update', t: table, id, patch });
     },
     async remove(table, id) {
-      await wait();
-      const rows = tbl(table);
-      const i = rows.findIndex((x) => x.id === id);
-      if (i >= 0) rows.splice(i, 1);
+      await start();
+      await run({ k: 'remove', t: table, id });
     },
     async upsert(table, row) {
-      await wait();
-      const rows = tbl(table);
-      const i = rows.findIndex((x) => x.id === row.id);
-      if (i >= 0) rows[i] = { ...rows[i], ...row };
-      else rows.push({ ...row });
+      await start();
+      await run({ k: 'upsert', t: table, row });
     },
     async sendCode() {
       await wait();
@@ -291,28 +363,24 @@ function demoBackend(): Backend {
       return !!(await loadUser()); // en démo, tout compte connecté a accès à l'espace président
     },
     async deleteAccount() {
+      await ready;
       const uid = await loadUser();
       if (!uid) return;
-      (['profiles', 'profile_identities', 'profile_legacy'] as TableName[]).forEach((t) => {
-        const rows = tbl(t);
-        const i = rows.findIndex((x) => x.id === uid);
-        if (i >= 0) rows.splice(i, 1);
-      });
-      db.players.forEach((p) => p.profile_id === uid && (p.profile_id = null));
+      await run({ k: 'deleteAccount', id: uid });
       await setUser(null);
     },
     async rpc(name, args) {
-      await wait();
+      await start();
       if (name === 'redeem_invite') {
         const u = await loadUser();
         if (!u) throw new FriendlyError("Connecte-toi d'abord.");
         const code = String(args?.code ?? '').trim().toUpperCase();
         if (code !== db.app_settings[0].invite_code.trim().toUpperCase()) throw new FriendlyError("Code d'invitation incorrect.");
-        if (!db.members.some((m) => m.id === u)) db.members.push({ id: u, joined_at: new Date().toISOString() });
+        await run({ k: 'member', id: u, at: new Date().toISOString() });
       }
     },
     async rpcRows<T>(name: string) {
-      await wait();
+      await start();
       if (name !== 'season_bonus') return [] as T[];
       // Même calcul que la fonction SQL season_bonus : un total par joueur, sans le détail.
       const BP = BALLON_DOR_POINTS;

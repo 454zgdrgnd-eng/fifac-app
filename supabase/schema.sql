@@ -1006,3 +1006,11 @@ drop policy if exists "changer son prono" on public.predictions;
 -- Points propres à chaque joueur / choix (le président fixe la « cote »), gardés au moment du pari
 alter table public.bets add column if not exists odds jsonb;
 alter table public.bet_entries add column if not exists pick_points int[];
+-- Équipe de la semaine : pari rattaché à un five (seuls ses inscrits sont proposés)
+alter table public.bets add column if not exists five_id uuid references public.fives(id) on delete set null;
+-- Feuille de match de l'arbitre : chrono, buts contre son camp et cartons
+alter table public.matches add column if not exists duration_min int;
+alter table public.matches add column if not exists clock_started_at timestamptz;
+alter table public.matches add column if not exists clock_elapsed_ms bigint;
+alter table public.matches add column if not exists own_goals jsonb;
+alter table public.matches add column if not exists cards jsonb;

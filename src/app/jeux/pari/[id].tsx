@@ -31,7 +31,11 @@ import { success } from '@/lib/haptics';
 export default function Pari() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, reload } = useLoad(() => getBet(id), [id]);
-  const players = useLoad(getPlayerChoices);
+  // Joueurs proposés : ceux de la compétition, du five ou de la saison concernés
+  const players = useLoad(async () => {
+    const v = (await getBet(id)).view;
+    return v ? getPlayerChoices(v.bet) : [];
+  }, [id]);
   const me = useLoad(getMe);
   const [picks, setPicks] = useState<string[]>([]);
   const [answer, setAnswer] = useState<string[]>([]);
@@ -192,8 +196,8 @@ export default function Pari() {
                   Donner la bonne réponse
                 </T>
                 <T variant="small" style={{ color: C.muted }}>
-                  {isPlayers && bet.pick_count > 1
-                    ? `Choisis les joueurs qui y sont vraiment (+${bet.points} pts par joueur trouvé).`
+                  {bet.pick_count > 1
+                    ? `Choisis toutes les bonnes réponses (points par bonne réponse).`
                     : `Choisis la bonne réponse (+${bet.points} pts).`}
                 </T>
                 <BetPicker
@@ -201,7 +205,7 @@ export default function Pari() {
                   options={bet.options}
                   value={answer}
                   onChange={setAnswer}
-                  max={isPlayers && bet.pick_count > 1 ? null : 1}
+                  max={bet.pick_count > 1 ? null : 1}
                 />
                 <Button
                   title="Valider la réponse et donner les points"

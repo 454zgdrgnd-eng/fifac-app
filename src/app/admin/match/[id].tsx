@@ -40,7 +40,13 @@ export default function AdminMatch() {
   const isAdmin = me.data.isAdmin;
   // Accès : admins, ou arbitre désigné pour cette compétition
   if (!isAdmin && !me.data.refTournaments.includes(m.tournament_id)) {
-    return <Empty icon="lock-closed-outline" title="Accès réservé" text="Seuls les arbitres de cette compétition et la FIFAC peuvent tenir la feuille de match." />;
+    return (
+      <Empty
+        icon="lock-closed-outline"
+        title="Accès réservé"
+        text="Seuls les arbitres de cette compétition et la FIFAC peuvent tenir la feuille de match."
+      />
+    );
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -94,7 +100,9 @@ export default function AdminMatch() {
         await backend.update('matches', m.id, { [key]: m[key] + 1, status: m.status === 'a_venir' ? 'en_direct' : m.status });
       });
     }
-    return run(() => backend.update('matches', m.id, { cards: [...cards, { player_id: p.id, color: mode === 'jaune' ? 'J' : 'R', minute }] }));
+    return run(() =>
+      backend.update('matches', m.id, { cards: [...cards, { player_id: p.id, color: mode === 'jaune' ? 'J' : 'R', minute }] }),
+    );
   };
 
   const removeGoal = (goalId: string, teamId: string) =>
@@ -116,9 +124,30 @@ export default function AdminMatch() {
 
   // Feuille de match : buts, CSC et cartons dans l'ordre
   const events = [
-    ...goals.map((g) => ({ k: `g${g.id}`, minute: g.minute, icon: '⚽', text: nameOf(g.player_id), team: g.team_id, undo: () => removeGoal(g.id, g.team_id) })),
-    ...ownGoals.map((g, i) => ({ k: `o${i}`, minute: g.minute, icon: '⚽', text: `${nameOf(g.player_id)} (CSC)`, team: g.team_id, undo: () => removeOwnGoal(i) })),
-    ...cards.map((c, i) => ({ k: `c${i}`, minute: c.minute, icon: c.color === 'J' ? '🟨' : '🟥', text: nameOf(c.player_id), team: teamOf(c.player_id), undo: () => removeCard(i) })),
+    ...goals.map((g) => ({
+      k: `g${g.id}`,
+      minute: g.minute,
+      icon: '⚽',
+      text: nameOf(g.player_id),
+      team: g.team_id,
+      undo: () => removeGoal(g.id, g.team_id),
+    })),
+    ...ownGoals.map((g, i) => ({
+      k: `o${i}`,
+      minute: g.minute,
+      icon: '⚽',
+      text: `${nameOf(g.player_id)} (CSC)`,
+      team: g.team_id,
+      undo: () => removeOwnGoal(i),
+    })),
+    ...cards.map((c, i) => ({
+      k: `c${i}`,
+      minute: c.minute,
+      icon: c.color === 'J' ? '🟨' : '🟥',
+      text: nameOf(c.player_id),
+      team: teamOf(c.player_id),
+      undo: () => removeCard(i),
+    })),
   ].sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0));
 
   const final = isFinal(m.stage);
@@ -131,7 +160,9 @@ export default function AdminMatch() {
   const tab = { home: pens ? Number(pens[1]) : 0, away: pens ? Number(pens[2]) : 0 };
   const setTab = (side: 'home' | 'away', d: number) => {
     const next = { ...tab, [side]: Math.max(0, tab[side] + d) };
-    return run(() => backend.update('matches', m.id, { penalties: next.home || next.away ? `${next.home}–${next.away} aux tirs au but` : null }));
+    return run(() =>
+      backend.update('matches', m.id, { penalties: next.home || next.away ? `${next.home}–${next.away} aux tirs au but` : null }),
+    );
   };
 
   return (
@@ -173,7 +204,10 @@ export default function AdminMatch() {
               {DURATIONS.map((d) => {
                 const on = durationOf(m) === d;
                 return (
-                  <Pressable key={d} onPress={() => run(() => backend.update('matches', m.id, { duration_min: d }))} style={[styles.dur, on && styles.durOn]}>
+                  <Pressable
+                    key={d}
+                    onPress={() => run(() => backend.update('matches', m.id, { duration_min: d }))}
+                    style={[styles.dur, on && styles.durOn]}>
                     <Text style={[styles.durText, on && { color: '#1B1405' }]}>{d}′</Text>
                   </Pressable>
                 );
@@ -189,10 +223,18 @@ export default function AdminMatch() {
         <Row style={{ gap: S.sm, marginTop: S.md }}>
           {m.status === 'a_venir' && <BoardButton label="Coup d'envoi" icon="play" go onPress={kickoff} />}
           {m.status === 'en_direct' &&
-            (running ? <BoardButton label="Pause" icon="pause" onPress={pause} /> : <BoardButton label="Reprendre" icon="play" go onPress={resume} />)}
+            (running ? (
+              <BoardButton label="Pause" icon="pause" onPress={pause} />
+            ) : (
+              <BoardButton label="Reprendre" icon="play" go onPress={resume} />
+            ))}
           {m.status === 'en_direct' && <BoardButton label="Fin du match" icon="flag" onPress={finish} />}
           {m.status === 'termine' && (
-            <BoardButton label="Rouvrir le match" icon="refresh" onPress={() => run(() => backend.update('matches', m.id, { status: 'en_direct' }))} />
+            <BoardButton
+              label="Rouvrir le match"
+              icon="refresh"
+              onPress={() => run(() => backend.update('matches', m.id, { status: 'en_direct' }))}
+            />
           )}
         </Row>
       </View>
@@ -265,7 +307,9 @@ export default function AdminMatch() {
                   );
                 })}
               {mode === 'but' && (
-                <Pressable onPress={() => setCscFor(cscFor === t.id ? null : t.id)} style={[styles.csc, cscFor === t.id && { borderColor: C.live }]}>
+                <Pressable
+                  onPress={() => setCscFor(cscFor === t.id ? null : t.id)}
+                  style={[styles.csc, cscFor === t.id && { borderColor: C.live }]}>
                   <Text style={{ color: cscFor === t.id ? C.live : C.muted, fontWeight: '700', fontSize: 13 }}>
                     {cscFor === t.id ? 'Annuler CSC' : 'CSC (contre son camp)'}
                   </Text>
@@ -377,12 +421,14 @@ export default function AdminMatch() {
       <PrivatePicks matchId={m.id} players={ranked} />
 
       {isAdmin && (
-      <Button
-        title="Supprimer le match"
-        variant="danger"
-        icon="trash-outline"
-        onPress={() => confirm('Supprimer ce match ?', 'Buts et votes seront supprimés.', () => run(() => backend.remove('matches', m.id)))}
-      />
+        <Button
+          title="Supprimer le match"
+          variant="danger"
+          icon="trash-outline"
+          onPress={() =>
+            confirm('Supprimer ce match ?', 'Buts et votes seront supprimés.', () => run(() => backend.remove('matches', m.id)))
+          }
+        />
       )}
     </Screen>
   );
@@ -394,7 +440,12 @@ function PrivatePicks({ matchId, players }: { matchId: string; players: Player[]
   const save = async (field: 'defender_id' | 'keeper_id', playerId: string) => {
     try {
       const next = data?.[field] === playerId ? null : playerId;
-      await backend.upsert('match_private', { id: matchId, defender_id: data?.defender_id ?? null, keeper_id: data?.keeper_id ?? null, [field]: next });
+      await backend.upsert('match_private', {
+        id: matchId,
+        defender_id: data?.defender_id ?? null,
+        keeper_id: data?.keeper_id ?? null,
+        [field]: next,
+      });
       reload();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -425,7 +476,10 @@ function PrivatePicks({ matchId, players }: { matchId: string; players: Player[]
               {players.map((p) => {
                 const on = data?.[field] === p.id;
                 return (
-                  <Pressable key={p.id} onPress={() => save(field, p.id)} style={[styles.chip, on && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                  <Pressable
+                    key={p.id}
+                    onPress={() => save(field, p.id)}
+                    style={[styles.chip, on && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
                     <Text style={{ color: on ? C.gold : C.text, fontWeight: on ? '800' : '500', fontSize: 13 }}>{p.name}</Text>
                   </Pressable>
                 );
@@ -485,9 +539,39 @@ const GOLD = '#D8B25A';
 const styles = StyleSheet.create({
   board: { backgroundColor: NIGHT, borderRadius: R.md, padding: S.lg, borderBottomWidth: 4, borderBottomColor: '#D0202E', gap: 6 },
   stage: { color: '#A39E93', fontWeight: '800', fontSize: 12, letterSpacing: 1.4 },
-  livePill: { color: '#fff', backgroundColor: '#D0202E', fontWeight: '900', fontSize: 11, letterSpacing: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 3, overflow: 'hidden' },
-  donePill: { color: '#1B1405', backgroundColor: GOLD, fontWeight: '900', fontSize: 11, letterSpacing: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 3, overflow: 'hidden' },
-  waitPill: { color: '#A39E93', borderWidth: 1, borderColor: '#3A3A3E', fontWeight: '900', fontSize: 11, letterSpacing: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 3 },
+  livePill: {
+    color: '#fff',
+    backgroundColor: '#D0202E',
+    fontWeight: '900',
+    fontSize: 11,
+    letterSpacing: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  donePill: {
+    color: '#1B1405',
+    backgroundColor: GOLD,
+    fontWeight: '900',
+    fontSize: 11,
+    letterSpacing: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  waitPill: {
+    color: '#A39E93',
+    borderWidth: 1,
+    borderColor: '#3A3A3E',
+    fontWeight: '900',
+    fontSize: 11,
+    letterSpacing: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 3,
+  },
   teamRow: { flexDirection: 'row', alignItems: 'center', gap: S.sm, borderLeftWidth: 5, paddingLeft: S.md, paddingVertical: 2 },
   teamName: { flex: 1, color: PAPER, fontSize: 20, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.3 },
   mini: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#3A3A3E', alignItems: 'center', justifyContent: 'center' },
@@ -496,13 +580,39 @@ const styles = StyleSheet.create({
   clockOver: { color: '#FF4B55' },
   clockSub: { color: '#A39E93', fontSize: 13, fontWeight: '700', textAlign: 'right', flexShrink: 1 },
   durs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', flexShrink: 1 },
-  dur: { minWidth: 42, height: 36, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(243,239,230,0.3)', alignItems: 'center', justifyContent: 'center' },
+  dur: {
+    minWidth: 42,
+    height: 36,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(243,239,230,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   durOn: { backgroundColor: GOLD, borderColor: GOLD },
   durText: { color: PAPER, fontWeight: '800' },
-  bbtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 6, backgroundColor: 'rgba(243,239,230,0.12)' },
+  bbtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 50,
+    borderRadius: 6,
+    backgroundColor: 'rgba(243,239,230,0.12)',
+  },
   bbtnText: { color: '#fff', fontWeight: '900', fontSize: 16 },
   modes: { flexDirection: 'row', gap: 6 },
-  mode: { flex: 1, minHeight: 44, borderRadius: R.sm, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  mode: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: R.sm,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modeOn: { backgroundColor: C.gold, borderColor: C.gold },
   modeJ: { backgroundColor: '#F2C230', borderColor: '#F2C230' },
   modeR: { backgroundColor: '#D0202E', borderColor: '#D0202E' },
@@ -523,15 +633,50 @@ const styles = StyleSheet.create({
     backgroundColor: C.card,
   },
   playerName: { flex: 1, color: C.text, fontWeight: '700', fontSize: 14 },
-  goalsBadge: { minWidth: 24, height: 24, borderRadius: 12, backgroundColor: '#D0202E', color: '#fff', fontWeight: '900', fontSize: 13, textAlign: 'center', lineHeight: 24, overflow: 'hidden' },
+  goalsBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#D0202E',
+    color: '#fff',
+    fontWeight: '900',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 24,
+    overflow: 'hidden',
+  },
   card: { width: 11, height: 16, borderRadius: 2 },
-  csc: { minHeight: 40, borderRadius: R.sm, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  csc: {
+    minHeight: 40,
+    borderRadius: R.sm,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   event: { gap: S.sm, paddingVertical: S.sm },
   eventMin: { width: 34, color: C.muted, fontWeight: '800', fontVariant: ['tabular-nums'] },
   tab: { color: C.text, fontSize: 28, fontWeight: '900', minWidth: 34, textAlign: 'center' },
   score: { color: C.text, fontSize: 56, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  stepper: { width: 48, height: 44, borderRadius: R.sm, borderWidth: 1, borderColor: C.border, backgroundColor: C.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  stepper: {
+    width: 48,
+    height: 44,
+    borderRadius: R.sm,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.cardAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: C.cardAlt },
+  chip: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: R.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: C.cardAlt,
+  },
   pick: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md, backgroundColor: C.cardAlt },
 });

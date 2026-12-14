@@ -28,7 +28,8 @@ export default function AdminArbitres() {
           2. Chez eux, « Espace arbitre » apparaît dans Plus : ils y tiennent les feuilles de match (chrono, buts, cartons, homme du match).
         </T>
         <T variant="small" style={{ color: C.muted }}>
-          3. Pour l&apos;afficher en grand, ouvre l&apos;écran géant et recopie l&apos;écran du téléphone sur la télé (AirPlay ou câble HDMI).
+          3. Pour l&apos;afficher en grand, ouvre l&apos;écran géant et recopie l&apos;écran du téléphone sur la télé (AirPlay ou câble
+          HDMI).
         </T>
       </Card>
       {!list.length && <Empty icon="flag-outline" title="Aucune compétition à venir" text="Crée d'abord la compétition dans Tournois." />}

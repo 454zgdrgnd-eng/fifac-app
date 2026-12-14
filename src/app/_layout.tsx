@@ -79,6 +79,7 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/manager/[id]" options={{ title: 'Ligue' }} />
           <Stack.Screen name="jeux/pronos" options={{ title: 'Pronos FIFAC' }} />
           <Stack.Screen name="jeux/pari/[id]" options={{ title: 'Pari' }} />
+          <Stack.Screen name="jeux/paris/[group]" options={{ title: 'Paris' }} />
           <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
           <Stack.Screen name="admin/membres" options={{ title: "Membres de l'appli" }} />
           <Stack.Screen name="admin/arbitres" options={{ title: 'Arbitres' }} />

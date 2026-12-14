@@ -305,14 +305,30 @@ export interface Prediction {
 /** Pari créé par le président (Pronos FIFAC) : équipe de la semaine, joueur du mois, Ballon d'Or, vainqueur d'un tournoi… */
 export type BetKind = 'players' | 'team' | 'choice';
 export type BetCategory =
+  // Fives
   | 'totw'
+  // Saison
   | 'potm'
   | 'gotm'
   | 'ballon'
   | 'soulier'
   | 'yashin'
-  | 'selection'
+  // Compétition
   | 'winner'
+  | 'finalists'
+  | 'semis'
+  | 'best_attack'
+  | 'top_scorer'
+  | 'first_goal'
+  | 'mvp_final'
+  | 'best_keeper'
+  | 'best_defender'
+  | 'first_yellow'
+  | 'first_red'
+  | 'any_red'
+  | 'shootout'
+  | 'total_goals'
+  | 'selection'
   | 'award'
   | 'other';
 export interface Bet {
@@ -332,6 +348,8 @@ export interface Bet {
   status: 'ouvert' | 'regle';
   answer: string[] | null; // bonne(s) réponse(s), fixée(s) par le président
   tournament_id: string | null;
+  /** Five concerné (équipe de la semaine) : seuls ses inscrits sont proposés. */
+  five_id?: string | null;
   created_at: string;
 }
 /** Le pari d'un membre : définitif une fois validé. */

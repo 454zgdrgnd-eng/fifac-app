@@ -10,7 +10,7 @@ import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getMe } from '@/lib/api';
-import { BET_TEMPLATES, labelOf, ruleOf, type BetView } from '@/lib/bets';
+import { groupBets, labelOf, type BetView } from '@/lib/bets';
 import { getPronos, savePrediction, type PronoMatch } from '@/lib/pronos';
 
 type Tab = 'a_venir' | 'resultats' | 'classement';
@@ -22,10 +22,14 @@ export default function Pronos() {
   if (loading && !data) return <Loading />;
   if (!data) return null;
 
+  const tName = (id: string) => data.tNames[id] ?? null;
   const openBets = data.bets.filter((b) => b.open);
+  const oldBets = data.bets.filter((b) => !b.open);
   const toPlay = openBets.filter((b) => !b.mine).length + data.upcoming.filter((m) => !m.mine).length;
-  const myBets = data.bets.filter((b) => b.mine && !b.open);
   const label = (b: BetView, p: string) => labelOf(data.careers, b.bet, p);
+  // Les rubriques n'apparaissent que si le président y a mis un pari ouvert
+  const groups = groupBets(openBets, tName);
+  const oldGroups = groupBets(oldBets, tName);
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -38,7 +42,7 @@ export default function Pronos() {
         onChange={setTab}
         options={[
           { value: 'a_venir', label: `À jouer${toPlay ? ` (${toPlay})` : ''}` },
-          { value: 'resultats', label: 'Mes résultats' },
+          { value: 'resultats', label: 'Anciens paris' },
           { value: 'classement', label: 'Classement' },
         ]}
       />
@@ -46,14 +50,31 @@ export default function Pronos() {
 
       {tab === 'a_venir' && (
         <>
-          {!!openBets.length && (
-            <>
-              <SectionTitle>Paris de la FIFAC</SectionTitle>
-              {openBets.map((b) => (
-                <BetCard key={b.bet.id} b={b} />
-              ))}
-            </>
-          )}
+          {groups.map(({ group, items }) => {
+            const left = items.filter((b) => !b.mine).length;
+            return (
+              <Card
+                key={group.key}
+                gold={left > 0}
+                onPress={() => router.push({ pathname: '/jeux/paris/[group]', params: { group: group.key } })}
+                style={{ gap: S.sm }}>
+                <Row style={{ gap: S.md }}>
+                  <View style={styles.betIcon}>
+                    <Ionicons name={group.icon as IconName} size={20} color={C.bg} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T style={{ fontWeight: '900' }} numberOfLines={2}>
+                      {group.title}
+                    </T>
+                    <T variant="small" style={{ color: left ? C.gold : C.green }}>
+                      {items.length} pari{items.length > 1 ? 's' : ''} · {left ? `${left} à jouer` : 'tout est joué ✓'}
+                    </T>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={C.gold} />
+                </Row>
+              </Card>
+            );
+          })}
           {!!data.upcoming.length && (
             <>
               <SectionTitle>Scores des matchs</SectionTitle>
@@ -66,41 +87,55 @@ export default function Pronos() {
               ))}
             </>
           )}
-          {!openBets.length && !data.upcoming.length && (
-            <Empty
-              icon="football-outline"
-              title="Rien à jouer pour l'instant"
-              text="Les prochains paris et matchs FIFAC apparaîtront ici."
-            />
+          {!groups.length && !data.upcoming.length && (
+            <Empty icon="football-outline" title="Rien à jouer pour l'instant" text="Les prochains paris de la FIFAC apparaîtront ici." />
           )}
         </>
       )}
 
       {tab === 'resultats' && (
         <>
-          {!!myBets.length && <SectionTitle>Mes paris</SectionTitle>}
-          {myBets.map((b) => (
-            <Card
-              key={b.bet.id}
-              onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
-              style={{ gap: S.sm }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <T variant="small" style={{ color: C.muted }}>
-                  {BET_TEMPLATES[b.bet.category].label}
-                </T>
-                {b.points != null ? (
-                  <Text style={[styles.pts, { color: b.points ? C.green : C.faint }]}>+{b.points}</Text>
-                ) : (
-                  <T variant="small" style={{ color: C.gold }}>
-                    Résultat à venir
-                  </T>
-                )}
-              </Row>
-              <T style={{ fontWeight: '800' }}>{b.bet.title}</T>
-              <T variant="small" style={{ color: C.muted }} numberOfLines={2}>
-                Mon pari : {b.mine!.picks.map((p) => label(b, p)).join(', ')}
-              </T>
-            </Card>
+          {oldGroups.map(({ group, items }) => (
+            <View key={group.key} style={{ gap: S.sm }}>
+              <SectionTitle>{group.title}</SectionTitle>
+              {items.map((b) => (
+                <Card
+                  key={b.bet.id}
+                  onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
+                  style={{ gap: S.sm }}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <T style={{ fontWeight: '800', flex: 1 }} numberOfLines={2}>
+                      {b.bet.title}
+                    </T>
+                    {b.points != null ? (
+                      <Text style={[styles.pts, { color: b.points ? C.green : C.faint }]}>+{b.points}</Text>
+                    ) : b.bet.status === 'regle' ? (
+                      <T variant="small" style={{ color: C.faint }}>
+                        Pas joué
+                      </T>
+                    ) : (
+                      <T variant="small" style={{ color: C.gold }}>
+                        Résultat à venir
+                      </T>
+                    )}
+                  </Row>
+                  {b.mine ? (
+                    <T variant="small" style={{ color: C.muted }} numberOfLines={2}>
+                      Mon pari : {b.mine.picks.map((p) => label(b, p)).join(', ')}
+                    </T>
+                  ) : (
+                    <T variant="small" style={{ color: C.faint }}>
+                      Tu n&apos;as pas parié sur celui-ci.
+                    </T>
+                  )}
+                  {b.bet.status === 'regle' && !!b.bet.answer?.length && (
+                    <T variant="small" style={{ color: C.gold }} numberOfLines={2}>
+                      Réponse : {b.bet.answer.map((p) => label(b, p)).join(', ')}
+                    </T>
+                  )}
+                </Card>
+              ))}
+            </View>
           ))}
           {!!data.past.length && <SectionTitle>Mes pronos de matchs</SectionTitle>}
           {data.past.map((m) => (
@@ -120,11 +155,11 @@ export default function Pronos() {
               </T>
             </Card>
           ))}
-          {!myBets.length && !data.past.length && (
+          {!oldBets.length && !data.past.length && (
             <Empty
               icon="time-outline"
-              title="Pas encore de résultat"
-              text="Tes paris terminés et ce qu'ils t'ont rapporté apparaîtront ici."
+              title="Pas encore d'ancien pari"
+              text="Les paris fermés et ce qu'ils t'ont rapporté apparaîtront ici."
             />
           )}
         </>
@@ -156,43 +191,6 @@ export default function Pronos() {
         </Card>
       )}
     </Screen>
-  );
-}
-
-/** Un pari ouvert : titre, règle, date limite ; « Validé » une fois joué. */
-function BetCard({ b }: { b: BetView }) {
-  const tpl = BET_TEMPLATES[b.bet.category];
-  return (
-    <Card gold={!b.mine} onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} style={{ gap: S.sm }}>
-      <Row style={{ gap: S.md }}>
-        <View style={styles.betIcon}>
-          <Ionicons name={tpl.icon as IconName} size={20} color={C.bg} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <T style={{ fontWeight: '800' }} numberOfLines={2}>
-            {b.bet.title}
-          </T>
-          <T variant="small" style={{ color: C.muted }}>
-            {ruleOf(b.bet)}
-          </T>
-        </View>
-        {b.mine ? (
-          <Row style={{ gap: 4 }}>
-            <Ionicons name="lock-closed" size={14} color={C.green} />
-            <T variant="small" style={{ color: C.green, fontWeight: '800' }}>
-              Validé
-            </T>
-          </Row>
-        ) : (
-          <Ionicons name="chevron-forward" size={20} color={C.gold} />
-        )}
-      </Row>
-      {!!b.bet.closes_at && (
-        <T variant="small" style={{ color: C.gold }}>
-          Jusqu&apos;au {fmtDate(b.bet.closes_at, true)}
-        </T>
-      )}
-    </Card>
   );
 }
 

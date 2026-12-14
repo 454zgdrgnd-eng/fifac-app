@@ -95,7 +95,8 @@ export async function getPronos() {
       });
   });
   const ranking = [...table.values()].sort((a, b) => b.points - a.points || b.exact - a.exact || a.name.localeCompare(b.name, 'fr'));
-  return { me, upcoming, past, ranking, bets: betsData.bets, careers };
+  const tNames: Record<string, string> = Object.fromEntries(tournaments.map((t) => [t.id, [t.name, t.edition].filter(Boolean).join(' · ')]));
+  return { me, upcoming, past, ranking, bets: betsData.bets, careers, tNames };
 }
 
 export async function savePrediction(match: Match, home: number, away: number) {

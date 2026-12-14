@@ -110,18 +110,20 @@ export default function Ecran() {
         {/* Colonne 1 : le direct */}
         <View style={[st.col, { flex: 1.3 }]}>
           {live.length ? (
-            live.slice(0, 2).map((m) => (
-              <LiveCard
-                key={m.id}
-                m={m}
-                home={team(m.home_team_id)}
-                away={team(m.away_team_id)}
-                b={b}
-                now={now}
-                st={st}
-                compact={live.length > 1}
-              />
-            ))
+            live
+              .slice(0, 2)
+              .map((m) => (
+                <LiveCard
+                  key={m.id}
+                  m={m}
+                  home={team(m.home_team_id)}
+                  away={team(m.away_team_id)}
+                  b={b}
+                  now={now}
+                  st={st}
+                  compact={live.length > 1}
+                />
+              ))
           ) : (
             <View style={[st.panel, st.live, { justifyContent: 'center' }]}>
               {champion ? (
@@ -140,7 +142,9 @@ export default function Ecran() {
                   <Text style={st.tag}>PROCHAIN MATCH</Text>
                   <Text style={st.muted}>
                     {upcoming[0].stage}
-                    {upcoming[0].kickoff ? ` · ${new Date(upcoming[0].kickoff).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}
+                    {upcoming[0].kickoff
+                      ? ` · ${new Date(upcoming[0].kickoff).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
                   </Text>
                   <TeamLine t={team(upcoming[0].home_team_id)} st={st} big />
                   <Text style={st.vs}>contre</Text>
@@ -151,8 +155,9 @@ export default function Ecran() {
               )}
               {done[0] && (
                 <Text style={[st.muted, st.last]}>
-                  Dernier résultat : <Text style={{ color: PAPER, fontWeight: '800' }}>{team(done[0].home_team_id)?.name}</Text> {done[0].home_score}–
-                  {done[0].away_score} <Text style={{ color: PAPER, fontWeight: '800' }}>{team(done[0].away_team_id)?.name}</Text>
+                  Dernier résultat : <Text style={{ color: PAPER, fontWeight: '800' }}>{team(done[0].home_team_id)?.name}</Text>{' '}
+                  {done[0].home_score}–{done[0].away_score}{' '}
+                  <Text style={{ color: PAPER, fontWeight: '800' }}>{team(done[0].away_team_id)?.name}</Text>
                 </Text>
               )}
             </View>
@@ -221,14 +226,18 @@ export default function Ecran() {
 
       {/* Programme : prochains matchs */}
       <View style={st.ticker}>
-        <Text style={[st.tkLbl, live.length ? null : { backgroundColor: NIGHT, color: GOLD }]}>{upcoming.length ? 'À SUIVRE' : 'RÉSULTATS'}</Text>
+        <Text style={[st.tkLbl, live.length ? null : { backgroundColor: NIGHT, color: GOLD }]}>
+          {upcoming.length ? 'À SUIVRE' : 'RÉSULTATS'}
+        </Text>
         {(upcoming.length ? upcoming : done).slice(0, 3).map((m) => (
           <View key={m.id} style={st.tkM}>
             <View style={[st.sq, { backgroundColor: team(m.home_team_id)?.color ?? GOLD }]} />
             <Text style={st.tkName} numberOfLines={1}>
               {team(m.home_team_id)?.name}
             </Text>
-            <Text style={st.tkScore} numberOfLines={1}>{m.status === 'a_venir' ? 'vs' : `${m.home_score}–${m.away_score}`}</Text>
+            <Text style={st.tkScore} numberOfLines={1}>
+              {m.status === 'a_venir' ? 'vs' : `${m.home_score}–${m.away_score}`}
+            </Text>
             <Text style={st.tkName} numberOfLines={1}>
               {team(m.away_team_id)?.name}
             </Text>
@@ -277,7 +286,9 @@ function LiveCard({
     const g = b.goals
       .filter((x) => x.match_id === m.id && x.team_id === tid)
       .map((x) => ({ name: b.players.find((p) => p.id === x.player_id)?.name ?? '?', minute: x.minute }));
-    const og = (m.own_goals ?? []).filter((x) => x.team_id === tid).map((x) => ({ name: `${b.players.find((p) => p.id === x.player_id)?.name ?? '?'} (csc)`, minute: x.minute }));
+    const og = (m.own_goals ?? [])
+      .filter((x) => x.team_id === tid)
+      .map((x) => ({ name: `${b.players.find((p) => p.id === x.player_id)?.name ?? '?'} (csc)`, minute: x.minute }));
     return [...g, ...og]
       .sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0))
       .map((x) => `${x.name}${x.minute != null ? ` ${x.minute}′` : ''}`)
@@ -359,12 +370,16 @@ function useNow(ms: number) {
 /** Repère les nouveaux buts et lance l'animation « BUT ! » pendant 6 secondes. */
 function useGoalFx(b: TournamentBundle | null) {
   const seen = useRef<Set<string> | null>(null);
-  const [fx, setFx] = useState<{ playerId: string; match: Match; own: boolean; opacity: Animated.Value; scale: Animated.Value } | null>(null);
+  const [fx, setFx] = useState<{ playerId: string; match: Match; own: boolean; opacity: Animated.Value; scale: Animated.Value } | null>(
+    null,
+  );
   useEffect(() => {
     if (!b) return;
     const keys = new Map<string, { playerId: string; matchId: string; own: boolean }>();
     b.goals.forEach((g) => keys.set(`g:${g.id}`, { playerId: g.player_id, matchId: g.match_id, own: false }));
-    b.matches.forEach((m) => (m.own_goals ?? []).forEach((g, i) => keys.set(`o:${m.id}:${i}`, { playerId: g.player_id, matchId: m.id, own: true })));
+    b.matches.forEach((m) =>
+      (m.own_goals ?? []).forEach((g, i) => keys.set(`o:${m.id}:${i}`, { playerId: g.player_id, matchId: m.id, own: true })),
+    );
     if (!seen.current) {
       seen.current = new Set(keys.keys()); // au premier chargement : pas d'animation
       return;
@@ -398,21 +413,70 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(u: number) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: NIGHT, paddingHorizontal: u * 2, paddingVertical: u * 1.2, gap: u * 1.2 },
-    head: { flexDirection: 'row', alignItems: 'center', gap: u * 1.6, paddingBottom: u * 0.8, borderBottomWidth: u * 0.25, borderBottomColor: PAPER },
+    head: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: u * 1.6,
+      paddingBottom: u * 0.8,
+      borderBottomWidth: u * 0.25,
+      borderBottomColor: PAPER,
+    },
     logo: { width: u * 11, height: u * 3.2 },
-    pill: { color: '#fff', backgroundColor: RED, fontWeight: '900', fontSize: u * 1.3, letterSpacing: 1, paddingHorizontal: u, paddingVertical: u * 0.3, overflow: 'hidden' },
+    pill: {
+      color: '#fff',
+      backgroundColor: RED,
+      fontWeight: '900',
+      fontSize: u * 1.3,
+      letterSpacing: 1,
+      paddingHorizontal: u,
+      paddingVertical: u * 0.3,
+      overflow: 'hidden',
+    },
     tName: { color: PAPER, fontWeight: '900', fontSize: u * 1.8, letterSpacing: 0.5 },
-    time: { color: PAPER, fontWeight: '900', fontSize: u * 3, fontVariant: ['tabular-nums'], paddingLeft: u, borderLeftWidth: 1, borderLeftColor: 'rgba(243,239,230,0.2)' },
+    time: {
+      color: PAPER,
+      fontWeight: '900',
+      fontSize: u * 3,
+      fontVariant: ['tabular-nums'],
+      paddingLeft: u,
+      borderLeftWidth: 1,
+      borderLeftColor: 'rgba(243,239,230,0.2)',
+    },
     main: { flex: 1, flexDirection: 'row', gap: u * 1.2, minHeight: 0 },
     col: { gap: u, minHeight: 0 },
-    panel: { backgroundColor: PANEL, borderWidth: 1, borderColor: 'rgba(243,239,230,0.1)', borderRadius: 3, padding: u * 1.1, overflow: 'hidden' },
+    panel: {
+      backgroundColor: PANEL,
+      borderWidth: 1,
+      borderColor: 'rgba(243,239,230,0.1)',
+      borderRadius: 3,
+      padding: u * 1.1,
+      overflow: 'hidden',
+    },
     live: { flex: 1, gap: u * 0.6, borderColor: 'rgba(216,178,90,0.35)' },
-    tag: { alignSelf: 'flex-start', color: '#fff', backgroundColor: RED, fontWeight: '900', fontSize: u * 1.2, letterSpacing: 1, paddingHorizontal: u * 0.8, paddingVertical: u * 0.25, overflow: 'hidden' },
+    tag: {
+      alignSelf: 'flex-start',
+      color: '#fff',
+      backgroundColor: RED,
+      fontWeight: '900',
+      fontSize: u * 1.2,
+      letterSpacing: 1,
+      paddingHorizontal: u * 0.8,
+      paddingVertical: u * 0.25,
+      overflow: 'hidden',
+    },
     liveRow: { flexDirection: 'row', alignItems: 'center', gap: u, borderLeftWidth: u * 0.5, paddingLeft: u },
     liveName: { color: PAPER, fontWeight: '900', fontSize: u * 3.2, letterSpacing: 0.3 },
     liveScore: { color: PAPER, fontWeight: '900', fontSize: u * 8, fontVariant: ['tabular-nums'], minWidth: u * 6, textAlign: 'right' },
     who: { color: '#C9C4B9', fontSize: u * 1.3, marginTop: 2 },
-    clk: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: u, paddingTop: u * 0.5, borderTopWidth: 1, borderTopColor: LINE },
+    clk: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'center',
+      gap: u,
+      paddingTop: u * 0.5,
+      borderTopWidth: 1,
+      borderTopColor: LINE,
+    },
     clock: { color: GOLD, fontWeight: '900', fontSize: u * 5.5, fontVariant: ['tabular-nums'] },
     muted: { color: MUTED, fontSize: u * 1.3, fontWeight: '600' },
     vs: { color: MUTED, fontStyle: 'italic', fontSize: u * 2 },
@@ -441,11 +505,46 @@ function makeStyles(u: number) {
     rank: { color: MUTED, fontWeight: '800', fontSize: u * 1.3, width: u * 1.6 },
     sq: { width: u * 1.4, height: u * 1.4, borderRadius: 2 },
     trophy: { color: '#FF4B55', fontWeight: '900', fontSize: u * 1.9, letterSpacing: 0.5 },
-    ticker: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: PAPER, minHeight: u * 4.2, overflow: 'hidden', borderRadius: 2 },
-    tkLbl: { color: '#fff', backgroundColor: RED, fontWeight: '900', fontSize: u * 1.3, letterSpacing: 1, paddingHorizontal: u * 1.2, textAlignVertical: 'center', lineHeight: u * 4.2 },
-    tkM: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: u * 0.6, paddingHorizontal: u, borderLeftWidth: 1, borderLeftColor: 'rgba(11,11,12,0.15)' },
+    ticker: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      backgroundColor: PAPER,
+      minHeight: u * 4.2,
+      overflow: 'hidden',
+      borderRadius: 2,
+    },
+    tkLbl: {
+      color: '#fff',
+      backgroundColor: RED,
+      fontWeight: '900',
+      fontSize: u * 1.3,
+      letterSpacing: 1,
+      paddingHorizontal: u * 1.2,
+      textAlignVertical: 'center',
+      lineHeight: u * 4.2,
+    },
+    tkM: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: u * 0.6,
+      paddingHorizontal: u,
+      borderLeftWidth: 1,
+      borderLeftColor: 'rgba(11,11,12,0.15)',
+    },
     tkName: { color: NIGHT, fontWeight: '900', fontSize: u * 1.6, flexShrink: 1 },
-    tkScore: { flexShrink: 0, textAlign: 'center', color: PAPER, backgroundColor: NIGHT, fontWeight: '900', fontSize: u * 1.8, paddingHorizontal: u * 0.5, overflow: 'hidden', fontVariant: ['tabular-nums'] },
+    tkScore: {
+      flexShrink: 0,
+      textAlign: 'center',
+      color: PAPER,
+      backgroundColor: NIGHT,
+      fontWeight: '900',
+      fontSize: u * 1.8,
+      paddingHorizontal: u * 0.5,
+      overflow: 'hidden',
+      fontVariant: ['tabular-nums'],
+    },
     fx: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: u },
     fxGlow: { position: 'absolute', width: u * 60, height: u * 60, borderRadius: u * 30, opacity: 0.35 },
     fxBig: { color: GOLD, fontWeight: '900', fontSize: u * 16, lineHeight: u * 17 },

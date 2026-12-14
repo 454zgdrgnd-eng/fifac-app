@@ -93,9 +93,9 @@ export interface DemoDb {
 
 /** Types de cartes spéciales de départ (le président peut en créer d'autres). */
 export const DEFAULT_CARD_TYPES: CardType[] = [
-  { id: 'semaine', name: 'Équipe de la semaine', icon: 'people', color: '#1A1A1A', sort: 1 },
-  { id: 'joueur_mois', name: 'Joueur du mois', icon: 'star', color: '#5B2C83', sort: 2 },
-  { id: 'gardien_mois', name: 'Gardien du mois', icon: 'hand-left', color: '#0B4EA2', sort: 3 },
+  { id: 'semaine', name: 'Équipe de la semaine', icon: 'people', color: '#111111', sort: 1 },
+  { id: 'joueur_mois', name: 'Joueur du mois', icon: 'star', color: '#0B3A9E', sort: 2 },
+  { id: 'gardien_mois', name: 'Gardien du mois', icon: 'hand-left', color: '#4A1D8F', sort: 3 },
   { id: 'mvp_finale', name: 'MVP de la finale', icon: 'trophy', color: '#8A1C1C', sort: 4 },
 ];
 

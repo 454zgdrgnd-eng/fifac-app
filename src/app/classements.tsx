@@ -35,7 +35,7 @@ export default function Classements() {
         options={[
           { value: 'ballon', label: "Ballon d'Or" },
           { value: 'soulier', label: "Soulier d'or" },
-          { value: 'main', label: "Main d'or" },
+          { value: 'main', label: 'Trophée Yashin' },
         ]}
       />
       <T variant="label">Saison {SEASON.label}</T>
@@ -137,7 +137,7 @@ export default function Classements() {
             <Leader
               p={data.mainDor[0]}
               icon="hand-left"
-              title="Favori à la Main d'or"
+              title="Favori au Trophée Yashin"
               value={fmtChance(data.mainDor[0].gloveChance)}
               sub=""
               noTeam

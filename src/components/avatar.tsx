@@ -26,6 +26,13 @@ export function Avatar({ name, url, size = 44, gold }: { name: string; url?: str
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: C.wine, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  box: {
+    backgroundColor: C.wine,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   init: { color: C.gold, fontWeight: '900' },
 });

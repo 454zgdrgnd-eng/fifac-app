@@ -3,7 +3,21 @@ import { backend } from './backend';
 import { displayName, normName } from './names';
 import { cardDataMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
-import type { Award, CardType, Goal, Legacy, Match, MonthlyAward, Player, Profile, SeasonAward, SpecialCard, Team, Tournament, WeeklyTeam } from './types';
+import type {
+  Award,
+  CardType,
+  Goal,
+  Legacy,
+  Match,
+  MonthlyAward,
+  Player,
+  Profile,
+  SeasonAward,
+  SpecialCard,
+  Team,
+  Tournament,
+  WeeklyTeam,
+} from './types';
 import { AWARD_LABELS } from './types';
 
 export interface Career {
@@ -34,23 +48,37 @@ export { normName };
 
 /** Calcule la carrière de tous les joueurs : comptes + joueurs de l'historique (par nom). */
 export async function getCareers(): Promise<Career[]> {
-  const [profiles, players, teams, tournaments, matches, goals, awards, weekly, legacy, seasonAwards, monthlyRows, avatars, cardTypes, specialCards] =
-    await Promise.all([
-      backend.list<Profile>('profiles'),
-      backend.list<Player>('players'),
-      backend.list<Team>('teams'),
-      backend.list<Tournament>('tournaments'),
-      backend.list<Match>('matches'),
-      backend.list<Goal>('goals'),
-      backend.list<Award>('awards'),
-      backend.list<WeeklyTeam>('weekly_teams'),
-      backend.list<Legacy>('profile_legacy'),
-      backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
-      backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
-      cardDataMap(),
-      backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
-      backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
-    ]);
+  const [
+    profiles,
+    players,
+    teams,
+    tournaments,
+    matches,
+    goals,
+    awards,
+    weekly,
+    legacy,
+    seasonAwards,
+    monthlyRows,
+    avatars,
+    cardTypes,
+    specialCards,
+  ] = await Promise.all([
+    backend.list<Profile>('profiles'),
+    backend.list<Player>('players'),
+    backend.list<Team>('teams'),
+    backend.list<Tournament>('tournaments'),
+    backend.list<Match>('matches'),
+    backend.list<Goal>('goals'),
+    backend.list<Award>('awards'),
+    backend.list<WeeklyTeam>('weekly_teams'),
+    backend.list<Legacy>('profile_legacy'),
+    backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
+    backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }).catch(() => [] as MonthlyAward[]),
+    cardDataMap(),
+    backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
+    backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
+  ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const isEightVsEight = (tid: string) => isEight(tournaments.find((t) => t.id === tid)?.name ?? '');
@@ -222,4 +250,22 @@ export function hofProgress(c: Career) {
 export async function getAllTime() {
   const careers = await getCareers();
   return careers.filter((c) => c.allTime > 0).sort((a, b) => b.allTime - a.allTime || b.titles.length - a.titles.length);
+}
+
+let careersCache: { at: number; p: Promise<Career[]> } | null = null;
+/** getCareers partagé entre les cartes d'un même écran (rechargé toutes les 20 s). */
+export function getCareersCached() {
+  if (!careersCache || Date.now() - careersCache.at > 20_000) careersCache = { at: Date.now(), p: getCareers() };
+  return careersCache.p;
+}
+
+/** Retrouve la carrière (donc la carte) d'un joueur cité par son nom, et son compte s'il en a un. */
+export function findCareer(careers: Career[], p: { name: string; profile_id?: string | null }): Career | null {
+  const n = normName(p.name);
+  return (
+    (p.profile_id && careers.find((c) => c.profile.id === p.profile_id)) ||
+    careers.find((c) => c.profile.id === `n:${n}` || c.profile.player_key === n) ||
+    careers.find((c) => normName(c.profile.pseudo) === n) ||
+    null
+  );
 }

@@ -48,7 +48,12 @@ export function showMenu(title: string, opts: MenuOption[]) {
   }
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(
-      { title, options: [...opts.map((o) => o.label), 'Annuler'], cancelButtonIndex: opts.length, destructiveButtonIndex: opts.findIndex((o) => o.destructive) },
+      {
+        title,
+        options: [...opts.map((o) => o.label), 'Annuler'],
+        cancelButtonIndex: opts.length,
+        destructiveButtonIndex: opts.findIndex((o) => o.destructive),
+      },
       (i) => opts[i]?.run(),
     );
     return;
@@ -85,9 +90,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         </Pressable>
       </Row>
       <View style={styles.body}>
-        <Text style={styles.likes}>
-          {p.likes} j&apos;aime
-        </Text>
+        <Text style={styles.likes}>{p.likes} j&apos;aime</Text>
         {!!p.caption && (
           <Text style={styles.caption}>
             <Text style={styles.pseudo}>{p.pseudo} </Text>
@@ -96,9 +99,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         )}
         {!full && p.comments > 0 && (
           <Pressable onPress={open}>
-            <Text style={styles.more}>
-              Voir {p.comments > 1 ? `les ${p.comments} commentaires` : 'le commentaire'}
-            </Text>
+            <Text style={styles.more}>Voir {p.comments > 1 ? `les ${p.comments} commentaires` : 'le commentaire'}</Text>
           </Pressable>
         )}
         <Text style={styles.time}>{timeAgo(p.created_at)}</Text>
@@ -110,7 +111,16 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
 const styles = StyleSheet.create({
   post: { marginHorizontal: -S.lg, gap: 0 },
   head: { paddingHorizontal: S.lg, paddingVertical: S.sm },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.wine, borderWidth: 1, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: C.wine,
+    borderWidth: 1,
+    borderColor: C.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatarText: { color: C.gold, fontWeight: '900', fontSize: 12 },
   pseudo: { color: C.text, fontWeight: '800', fontSize: 14 },
   context: { color: C.gold, fontSize: 12 },

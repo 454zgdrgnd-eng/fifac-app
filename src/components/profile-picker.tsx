@@ -25,13 +25,7 @@ async function loadProfiles(): Promise<PickedProfile[]> {
 }
 
 /** Recherche d'un compte joueur (par pseudo ou vrai nom) — réservé aux admins. */
-export function ProfilePicker({
-  value,
-  onChange,
-}: {
-  value: string | null | undefined;
-  onChange: (p: PickedProfile | null) => void;
-}) {
+export function ProfilePicker({ value, onChange }: { value: string | null | undefined; onChange: (p: PickedProfile | null) => void }) {
   const { data } = useLoad(loadProfiles);
   const [q, setQ] = useState('');
   const current = data?.find((p) => p.id === value);
@@ -134,7 +128,7 @@ export function PlayerNameInput({
     <View style={{ gap: 6 }}>
       <Text style={{ color: C.muted, fontSize: 13 }}>
         {label}
-        {profileId ? <Text style={{ color: C.gold }}>  · compte lié</Text> : null}
+        {profileId ? <Text style={{ color: C.gold }}> · compte lié</Text> : null}
       </Text>
       <View>
         <TextInput
@@ -144,9 +138,7 @@ export function PlayerNameInput({
           placeholderTextColor={C.faint}
           style={[styles.search, { fontSize: 16, paddingVertical: 12, paddingRight: 36 }, !!profileId && { borderColor: C.gold }]}
         />
-        {!!profileId && (
-          <Ionicons name="link" size={18} color={C.gold} style={{ position: 'absolute', right: 12, top: 14 }} />
-        )}
+        {!!profileId && <Ionicons name="link" size={18} color={C.gold} style={{ position: 'absolute', right: 12, top: 14 }} />}
       </View>
       {suggestions.map((p) => (
         <Pressable key={p.id} onPress={() => onChange(p.pseudo, p.id)} style={styles.option}>

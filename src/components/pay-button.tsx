@@ -9,13 +9,10 @@ export function PayButton({ label, price, reference }: { label: string; price?: 
   if (!PAYMENT_URL) return null;
   return (
     <>
-      <Button
-        title={price ? `${label} · ${price}` : label}
-        icon="card-outline"
-        onPress={() => WebBrowser.openBrowserAsync(PAYMENT_URL)}
-      />
+      <Button title={price ? `${label} · ${price}` : label} icon="card-outline" onPress={() => WebBrowser.openBrowserAsync(PAYMENT_URL)} />
       <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-        Paiement par carte, Apple Pay ou Revolut.{reference ? ` Mets « ${reference} » dans le message.` : ''} Ton paiement est validé par la FIFAC.
+        Paiement par carte, Apple Pay ou Revolut.{reference ? ` Mets « ${reference} » dans le message.` : ''} Ton paiement est validé par la
+        FIFAC.
       </T>
     </>
   );

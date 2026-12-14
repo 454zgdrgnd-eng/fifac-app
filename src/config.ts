@@ -33,7 +33,7 @@ export const HALL_OF_FAME = {
 /** Mots refusés dans les commentaires (filtre simple, à compléter). */
 export const BANNED_WORDS = ['connard', 'connasse', 'pute', 'salope', 'enculé', 'encule', 'fdp', 'ntm', 'nique', 'batard', 'bâtard', 'pd'];
 
-/** Saison en cours (pour le Ballon d'Or, la Main d'or et le Soulier d'or). */
+/** Saison en cours (pour le Ballon d'Or, le Trophée Yashin et le Soulier d'or). */
 export const SEASON = { label: '2026-2027', start: '2026-09-01', end: '2027-08-31' };
 
 /** Barème des points de la course au Ballon d'Or (modifiable). */
@@ -62,7 +62,7 @@ export const BALLON_DOR_POINTS = {
   monthly: 4, // joueur du mois ou gardien du mois
 };
 
-/** Main d'or : classement des gardiens de la saison (points jamais affichés). */
+/** Trophée Yashin : classement des gardiens de la saison (points jamais affichés). */
 export const MAIN_DOR_POINTS = {
   keeperCleanSheet: 3, // clean sheet en tant que gardien
   keeperMotm: 2, // gardien du match (privé)

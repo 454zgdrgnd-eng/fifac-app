@@ -906,9 +906,9 @@ create table if not exists public.card_types (
   sort int not null default 100
 );
 insert into public.card_types (id, name, icon, color, sort) values
-  ('semaine', 'Équipe de la semaine', 'people', '#1A1A1A', 1),
-  ('joueur_mois', 'Joueur du mois', 'star', '#5B2C83', 2),
-  ('gardien_mois', 'Gardien du mois', 'hand-left', '#0B4EA2', 3),
+  ('semaine', 'Équipe de la semaine', 'people', '#111111', 1),
+  ('joueur_mois', 'Joueur du mois', 'star', '#0B3A9E', 2),
+  ('gardien_mois', 'Gardien du mois', 'hand-left', '#4A1D8F', 3),
   ('mvp_finale', 'MVP de la finale', 'trophy', '#8A1C1C', 4)
 on conflict (id) do nothing;
 create table if not exists public.special_cards (

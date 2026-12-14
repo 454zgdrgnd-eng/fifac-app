@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
-import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { PersonCard } from '@/components/person-card';
+import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, Segmented, T } from '@/components/ui';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
+import { getCareersCached } from '@/lib/career';
 import { getMonthlyAwards, monthLabel } from '@/lib/player-photo';
 
 function shortDate(iso: string) {
@@ -20,6 +22,10 @@ export default function EquipeSemaine() {
   const { data, loading, refreshing, refresh } = useLoad(getWeeklyTeams);
   const monthly = useLoad(getMonthlyAwards);
   const [picked, setPicked] = useState<string | null>(params.id ?? null);
+  const [view, setView] = useState<'cartes' | 'terrain'>('cartes');
+  const careers = useLoad(getCareersCached);
+  const { width } = useWindowDimensions();
+  const half = Math.floor((Math.min(width, 520) - 2 * S.lg - S.md) / 2);
 
   if (loading && !data) return <Loading />;
   if (!data?.length && !monthly.data?.length)
@@ -83,7 +89,51 @@ export default function EquipeSemaine() {
         </T>
       </View>
 
-      <WeeklyPitch team={team} />
+      <Segmented<'cartes' | 'terrain'>
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'cartes', label: 'Cartes' },
+          { value: 'terrain', label: 'Terrain' },
+        ]}
+      />
+      {view === 'terrain' ? (
+        <WeeklyPitch team={team} />
+      ) : (
+        <View style={styles.grid}>
+          {team.players
+            .map((p, i) => ({ p, i }))
+            .filter(({ p }) => p?.name && p.name !== '—')
+            // L'homme du five en premier
+            .sort((a, b) => (b.i === team.star_index ? 1 : 0) - (a.i === team.star_index ? 1 : 0))
+            .map(({ p, i }) => (
+              <View key={i} style={{ width: half, gap: 4 }}>
+                {careers.data ? (
+                  <PersonCard
+                    careers={careers.data}
+                    name={p.name}
+                    profileId={p.profile_id}
+                    photo={p.photo_url}
+                    typeId="semaine"
+                    rating={p.totw?.rating}
+                    period={`Five du ${shortDate(team.date)}`}
+                    width={half}
+                  />
+                ) : (
+                  <View style={{ height: (half * 420) / 300 }} />
+                )}
+                {i === team.star_index && (
+                  <Row style={{ justifyContent: 'center', gap: 4 }}>
+                    <Ionicons name="star" size={12} color={C.gold} />
+                    <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
+                      Homme du five
+                    </T>
+                  </Row>
+                )}
+              </View>
+            ))}
+        </View>
+      )}
 
       {star && (
         <Card gold>
@@ -120,3 +170,7 @@ export default function EquipeSemaine() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: S.md },
+});

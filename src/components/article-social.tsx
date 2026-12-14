@@ -94,7 +94,10 @@ export function ArticleSocialBlock({ articleId }: { articleId: string }) {
       );
       return;
     }
-    Alert.alert(c.pseudo, undefined, [...opts.map((o) => ({ text: o.label, onPress: o.run })), { text: 'Annuler', style: 'cancel' as const }]);
+    Alert.alert(c.pseudo, undefined, [
+      ...opts.map((o) => ({ text: o.label, onPress: o.run })),
+      { text: 'Annuler', style: 'cancel' as const },
+    ]);
   };
 
   return (

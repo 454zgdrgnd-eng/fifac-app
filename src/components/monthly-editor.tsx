@@ -61,7 +61,14 @@ export function MonthlyEditor() {
       for (const c of ['joueur', 'gardien'] as Cat[]) {
         const p = current(c);
         if (p.name.trim().length < 2) continue;
-        const row = { month, category: c, name: p.name.trim(), profile_id: p.profile_id, note: p.note.trim() || null, photo_url: p.photo_url };
+        const row = {
+          month,
+          category: c,
+          name: p.name.trim(),
+          profile_id: p.profile_id,
+          note: p.note.trim() || null,
+          photo_url: p.photo_url,
+        };
         const e = existing(c);
         if (e) await backend.update('monthly_awards', e.id, row);
         else await backend.insert('monthly_awards', row);

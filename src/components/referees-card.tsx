@@ -40,7 +40,13 @@ export function RefereesCard({ tournamentId }: { tournamentId: string }) {
             <Ionicons name="flag" size={16} color={C.gold} />
             <T style={{ fontWeight: '700' }}>{r.pseudo}</T>
           </Row>
-          <Pressable hitSlop={10} onPress={() => confirm(`Retirer ${r.pseudo} ?`, "Il n'aura plus l'accès arbitre.", () => run(() => backend.remove('tournament_referees', r.id)))}>
+          <Pressable
+            hitSlop={10}
+            onPress={() =>
+              confirm(`Retirer ${r.pseudo} ?`, "Il n'aura plus l'accès arbitre.", () =>
+                run(() => backend.remove('tournament_referees', r.id)),
+              )
+            }>
             <Ionicons name="close-circle-outline" size={20} color={C.live} />
           </Pressable>
         </Row>

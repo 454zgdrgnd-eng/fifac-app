@@ -74,6 +74,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
           <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
           <Stack.Screen name="admin/article" options={{ title: 'Publier', presentation: 'modal' }} />
+          <Stack.Screen name="admin/video" options={{ title: 'Nouvelle vidéo', presentation: 'modal' }} />
           <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
         </Stack.Protected>
         <Stack.Screen name="profil" options={{ title: '' }} />

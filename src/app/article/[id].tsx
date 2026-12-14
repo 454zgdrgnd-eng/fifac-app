@@ -1,3 +1,4 @@
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
@@ -23,13 +24,20 @@ export default function ArticleScreen() {
 
   return (
     <Screen>
+      {a.category === 'fsf' && (
+        <>
+          {/* Vidéo protégée : une capture ou un enregistrement d'écran donne un écran noir */}
+          <NoScreenCapture />
+          <Text style={styles.phrase}>{a.title}</Text>
+        </>
+      )}
       {!!a.video_url && <VideoPlayer uri={a.video_url} />}
       {!!a.link_url && !a.video_url && (
         <Button title="Voir le clip" icon="play-circle" onPress={() => WebBrowser.openBrowserAsync(a.link_url!)} />
       )}
       <View style={{ gap: S.md }}>
         <Text style={styles.kicker}>{CATEGORY_LABELS[a.category]}</Text>
-        <Text style={styles.title}>{a.title}</Text>
+        {a.category !== 'fsf' && <Text style={styles.title}>{a.title}</Text>}
         {a.subtitle && !pages.length && <Text style={styles.subtitle}>{a.subtitle}</Text>}
         <View style={styles.rule} />
         <T variant="small" style={{ color: C.muted }}>
@@ -55,7 +63,14 @@ export default function ArticleScreen() {
   );
 }
 
+/** Empêche captures et enregistrements d'écran tant que la page de la vidéo est ouverte. */
+function NoScreenCapture() {
+  usePreventScreenCapture('video');
+  return null;
+}
+
 const styles = StyleSheet.create({
+  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 26, lineHeight: 32, fontWeight: '700' },
   kicker: { color: C.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.6, textTransform: 'uppercase' },
   title: { color: C.text, fontFamily: Fonts.serif, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   subtitle: { color: C.muted, fontFamily: Fonts.serif, fontSize: 18, lineHeight: 25, fontStyle: 'italic' },

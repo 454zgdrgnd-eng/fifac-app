@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArticleCard } from '@/components/cards';
 import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
 import { Card, DemoBanner, Empty, ErrorBox, Loading, Row, Screen, Segmented, T } from '@/components/ui';
-import { C, R, S } from '@/constants/theme';
+import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { toast } from '@/hooks/use-admin';
 import { fmtDate, getArticles, getMe } from '@/lib/api';
@@ -67,6 +67,18 @@ export default function Journal() {
       }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h1">Actu</T>
+        {section === 'fsf' && me.data?.isAdmin && (
+          // Vidéos : seul le président publie
+          <Pressable
+            onPress={() => {
+              tap();
+              router.push('/admin/video');
+            }}
+            style={styles.add}
+            accessibilityLabel="Publier une vidéo">
+            <Ionicons name="add" size={24} color={C.bg} />
+          </Pressable>
+        )}
         {section === 'photos' && (
           <Pressable
             onPress={() => {
@@ -116,6 +128,8 @@ export default function Journal() {
 function VideoCard({ a, counts }: { a: Article; counts: { likes: number; comments: number } }) {
   return (
     <Card onPress={() => router.push(`/article/${a.id}`)} style={{ padding: 0, overflow: 'hidden', gap: 0 }}>
+      {/* La phrase du président, en grand au-dessus de la vidéo */}
+      <Text style={styles.phrase}>{a.title}</Text>
       <View style={styles.thumb}>
         <View style={styles.play}>
           <Ionicons name="play" size={28} color={C.bg} style={{ marginLeft: 3 }} />
@@ -123,7 +137,6 @@ function VideoCard({ a, counts }: { a: Article; counts: { likes: number; comment
         <Text style={styles.badge}>{a.video_url ? 'VIDÉO' : 'CLIP'}</Text>
       </View>
       <View style={{ padding: S.lg, gap: 6 }}>
-        <T variant="h3">{a.title}</T>
         <Row style={{ justifyContent: 'space-between' }}>
           <T variant="small" style={{ color: C.muted }}>
             {fmtDate(a.published_at)}
@@ -149,6 +162,7 @@ function VideoCard({ a, counts }: { a: Article; counts: { likes: number; comment
 }
 
 const styles = StyleSheet.create({
+  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 21, lineHeight: 26, fontWeight: '700', padding: S.lg, paddingBottom: S.md },
   add: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   thumb: { aspectRatio: 16 / 9, backgroundColor: '#050505', alignItems: 'center', justifyContent: 'center' },
   play: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },

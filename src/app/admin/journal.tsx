@@ -117,7 +117,7 @@ export default function AdminJournal() {
         </Row>
       ))}
 
-      <Button title="Vidéo Foot Sans Filtre" icon="videocam-outline" variant="ghost" onPress={() => router.push('/admin/article')} />
+      <Button title="Publier une vidéo" icon="videocam-outline" variant="ghost" onPress={() => router.push('/admin/video')} />
     </Screen>
   );
 }

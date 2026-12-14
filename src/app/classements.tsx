@@ -89,10 +89,13 @@ export default function Classements() {
             />
           )}
           <Card style={{ gap: S.sm }}>
+            <T variant="label" style={{ color: C.gold }}>
+              Classement des buteurs
+            </T>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
               <Text style={[styles.h, styles.cell]}>MJ</Text>
-              <Text style={[styles.h, styles.cell]}>Moy.</Text>
+              <Text style={[styles.h, styles.cell]}>Ratio</Text>
               <Text style={[styles.h, styles.cell]}>Buts</Text>
             </Row>
             {data.soulierDor.slice(0, 20).map((p, i) => (
@@ -127,6 +130,11 @@ export default function Classements() {
               ) : (
                 <T style={{ color: C.muted }}>Aucun but cette saison pour l&apos;instant.</T>
               ))}
+            {!!data.soulierDor.length && (
+              <T variant="small" style={{ color: C.faint }}>
+                MJ : matchs joués · Ratio : buts par match
+              </T>
+            )}
           </Card>
         </>
       )}
@@ -152,6 +160,9 @@ export default function Classements() {
           </Card>
           {data.mainDor.some((p) => p.matches > 0) && (
             <Card style={{ gap: S.sm }}>
+              <T variant="label" style={{ color: C.gold }}>
+                Classement des gardiens
+              </T>
               <Row style={styles.head}>
                 <Text style={[styles.h, { flex: 1 }]}>Gardien</Text>
                 <Text style={[styles.h, styles.cellSm]}>MJ</Text>

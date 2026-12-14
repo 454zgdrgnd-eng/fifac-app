@@ -830,10 +830,12 @@ create table public.monthly_awards (
   name text not null,
   profile_id uuid references public.profiles(id) on delete set null,
   note text,
+  quote text,
   photo_url text,
   created_at timestamptz not null default now(),
   unique (month, category)
 );
+alter table public.monthly_awards add column if not exists quote text;
 alter table public.monthly_awards enable row level security;
 create policy "lecture membres" on public.monthly_awards for select using (public.is_member());
 create policy "admin écrit" on public.monthly_awards for all using (public.is_admin()) with check (public.is_admin());

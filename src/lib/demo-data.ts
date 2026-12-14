@@ -445,8 +445,8 @@ export function createDemoDb(): DemoDb {
     card_types: DEFAULT_CARD_TYPES,
     special_cards: [],
     monthly_awards: [
-      { id: 'mo-1', month: '2026-11', category: 'joueur', name: 'Rayane B.', profile_id: 'prof-rayane', note: '3 fois dans l’équipe de la semaine, 7 buts', photo_url: null },
-      { id: 'mo-2', month: '2026-11', category: 'gardien', name: 'Hadi K.', profile_id: 'prof-hadi', note: '2 clean sheets', photo_url: null },
+      { id: 'mo-1', month: '2026-11', category: 'joueur', name: 'Rayane B.', profile_id: 'prof-rayane', note: '3 fois dans l’équipe de la semaine, 7 buts', quote: 'Le mois prochain, je fais encore mieux.', photo_url: null },
+      { id: 'mo-2', month: '2026-11', category: 'gardien', name: 'Hadi K.', profile_id: 'prof-hadi', note: '2 clean sheets', quote: 'Personne ne passe.', photo_url: null },
     ],
     five_ratings,
     predictions,

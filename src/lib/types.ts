@@ -133,6 +133,8 @@ export interface MonthlyAward {
   name: string;
   profile_id: string | null;
   note: string | null;
+  /** Sa phrase, affichée entre guillemets à l'accueil. */
+  quote?: string | null;
   photo_url: string | null; // photo ajoutée par l'admin (sinon : photo de profil)
 }
 

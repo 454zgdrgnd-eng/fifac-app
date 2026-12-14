@@ -14,8 +14,8 @@ import { PlayerNameInput } from './profile-picker';
 import { Button, Card, Chips, Field, Row, SectionTitle, T } from './ui';
 
 type Cat = MonthlyAward['category'];
-type Pick = { name: string; profile_id: string | null; note: string; photo_url: string | null };
-const empty = (): Pick => ({ name: '', profile_id: null, note: '', photo_url: null });
+type Pick = { name: string; profile_id: string | null; note: string; quote: string; photo_url: string | null };
+const empty = (): Pick => ({ name: '', profile_id: null, note: '', quote: '', photo_url: null });
 
 const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
@@ -33,7 +33,7 @@ export function MonthlyEditor() {
   const current = (c: Cat): Pick => {
     const p = picks[c];
     const e = existing(c);
-    return p.name || !e ? p : { name: e.name, profile_id: e.profile_id, note: e.note ?? '', photo_url: e.photo_url };
+    return p.name || !e ? p : { name: e.name, profile_id: e.profile_id, note: e.note ?? '', quote: e.quote ?? '', photo_url: e.photo_url };
   };
   const set = (c: Cat, patch: Partial<Pick>) => setPicks((ps) => ({ ...ps, [c]: { ...current(c), ...patch } }));
 
@@ -67,6 +67,7 @@ export function MonthlyEditor() {
           name: p.name.trim(),
           profile_id: p.profile_id,
           note: p.note.trim() || null,
+          quote: p.quote.trim().replace(/^[«"“\s]+|[»"”\s]+$/g, '') || null,
           photo_url: p.photo_url,
         };
         const e = existing(c);
@@ -121,6 +122,13 @@ export function MonthlyEditor() {
                   <Avatar name={p.name || '?'} url={p.photo_url} size={44} gold />
                 </Pressable>
               </Row>
+              <Field
+                label=""
+                value={p.quote}
+                onChangeText={(v) => set(c, { quote: v })}
+                placeholder="Sa phrase, affichée entre guillemets (optionnel)"
+                multiline
+              />
             </View>
           );
         })}

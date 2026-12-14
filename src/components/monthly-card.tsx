@@ -1,8 +1,8 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { C, R, S } from '@/constants/theme';
+import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { getCareersCached } from '@/lib/career';
+import { findCareer, getCareersCached } from '@/lib/career';
 import { monthLabel } from '@/lib/player-photo';
 import type { MonthlyAward } from '@/lib/types';
 import { LockedCard } from './fut-card';
@@ -18,40 +18,65 @@ function useHalf() {
   return Math.floor((Math.min(width, 520) - 2 * S.lg - 2 * S.md - S.sm) / 2);
 }
 
-/** Joueur et gardien du mois, en cartes FUT côte à côte (POTM, GOTM). */
+/** Couleur d'accent de chaque trophée du mois (claire, pour se lire sur fond sombre). */
+const ACCENT = { joueur: '#7FA8FF', gardien: '#B59CFF' } as const;
+
+/**
+ * Joueur et gardien du mois : sa carte FUT (POTM / GOTM), son prénom et son nom,
+ * et sa phrase entre guillemets (« Rayan Wehbi a dit : … »).
+ */
 export function MonthlyCard({ awards }: { awards: MonthlyAward[]; compact?: boolean }) {
   const careers = useLoad(getCareersCached);
-  const w = useHalf();
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(150, Math.floor((Math.min(width, 520) - 2 * S.lg) * 0.4));
   if (!awards.length) return null;
   const list = (['joueur', 'gardien'] as const).map((c) => awards.find((a) => a.category === c)).filter(Boolean) as MonthlyAward[];
   const period = monthLabel(awards[0].month);
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.month}>{period.toUpperCase()}</Text>
-      <View style={styles.row}>
-        {list.map((a) => (
-          <View key={a.id} style={{ width: w, gap: 6 }}>
-            {careers.data ? (
-              <PersonCard
-                careers={careers.data}
-                name={a.name}
-                profileId={a.profile_id}
-                photo={a.photo_url}
-                typeId={TYPE[a.category]}
-                period={period}
-                width={w}
-              />
-            ) : (
-              <View style={{ height: (w * 420) / 300 }} />
-            )}
-            {!!a.note && (
-              <Text style={styles.note} numberOfLines={2}>
-                {a.note}
-              </Text>
-            )}
+    <View style={{ gap: S.md }}>
+      {list.map((a) => {
+        const c = careers.data ? findCareer(careers.data, { name: a.name, profile_id: a.profile_id }) : null;
+        const full = c?.cardName ?? a.name;
+        const accent = ACCENT[a.category];
+        return (
+          <View key={a.id} style={[styles.spot, { borderColor: accent + '55' }]}>
+            <Text style={[styles.kicker, { color: accent }]}>
+              {LABEL[a.category].toUpperCase()} · {period.toUpperCase()}
+            </Text>
+            <View style={styles.spotRow}>
+              {careers.data ? (
+                <PersonCard
+                  careers={careers.data}
+                  name={a.name}
+                  profileId={a.profile_id}
+                  photo={a.photo_url}
+                  typeId={TYPE[a.category]}
+                  period={period}
+                  width={cardW}
+                />
+              ) : (
+                <View style={{ width: cardW, height: (cardW * 420) / 300 }} />
+              )}
+              <View style={{ flex: 1, gap: S.sm }}>
+                <Text style={styles.full} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {full}
+                </Text>
+                {!!a.note && <Text style={styles.noteL}>{a.note}</Text>}
+                {!!a.quote && (
+                  <View style={[styles.quoteBox, { borderLeftColor: accent }]}>
+                    <Text style={[styles.said, { color: accent }]}>{full} a dit :</Text>
+                    <Text style={styles.quote}>
+                      <Text style={[styles.guill, { color: accent }]}>« </Text>
+                      {a.quote}
+                      <Text style={[styles.guill, { color: accent }]}> »</Text>
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
           </View>
-        ))}
-      </View>
+        );
+      })}
     </View>
   );
 }
@@ -80,4 +105,13 @@ const styles = StyleSheet.create({
   month: { color: C.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, textAlign: 'center' },
   row: { flexDirection: 'row', gap: S.sm, justifyContent: 'center' },
   note: { color: C.muted, fontSize: 12, textAlign: 'center' },
+  spot: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, padding: S.md, gap: S.md },
+  kicker: { fontSize: 11, fontWeight: '900', letterSpacing: 1.6 },
+  spotRow: { flexDirection: 'row', gap: S.md, alignItems: 'center' },
+  full: { color: C.text, fontSize: 22, fontWeight: '900', letterSpacing: -0.3, lineHeight: 25 },
+  noteL: { color: C.muted, fontSize: 12 },
+  quoteBox: { borderLeftWidth: 2, paddingLeft: S.sm, gap: 2, marginTop: 2 },
+  said: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  quote: { color: C.text, fontFamily: Fonts.serif, fontStyle: 'italic', fontSize: 16, lineHeight: 21 },
+  guill: { fontFamily: Fonts.serif, fontSize: 18, fontWeight: '700', fontStyle: 'normal' },
 });

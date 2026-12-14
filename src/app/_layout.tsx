@@ -51,6 +51,7 @@ export default function RootLayout() {
           <Stack.Screen name="photo/[id]" options={{ title: 'Photo' }} />
           <Stack.Screen name="photo/nouvelle" options={{ title: 'Nouvelle photo', presentation: 'modal' }} />
           <Stack.Screen name="equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
+          <Stack.Screen name="joueurs-du-mois" options={{ title: 'Joueurs du mois' }} />
           <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Semaine et mois' }} />
           <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
           <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />

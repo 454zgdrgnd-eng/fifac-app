@@ -9,7 +9,7 @@ import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getCareers } from '@/lib/career';
+import { getCareers, nickOf, type Career } from '@/lib/career';
 import { success, tap } from '@/lib/haptics';
 import type { CardType, SpecialCard } from '@/lib/types';
 
@@ -34,11 +34,10 @@ export default function DonnerCarte() {
   if (!t) return <Loading />;
 
   const n = q.trim().toLowerCase();
+  const hay = (c: Career) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase();
   const list = data.careers
-    .filter((c) => !n || c.profile.pseudo.toLowerCase().includes(n))
-    .sort(
-      (a, b) => Number(!(a.profile.id in picked)) - Number(!(b.profile.id in picked)) || a.profile.pseudo.localeCompare(b.profile.pseudo),
-    );
+    .filter((c) => !n || hay(c).includes(n))
+    .sort((a, b) => Number(!(a.profile.id in picked)) - Number(!(b.profile.id in picked)) || a.cardName.localeCompare(b.cardName, 'fr'));
   const count = Object.keys(picked).length;
 
   const toggle = (key: string, rating: number) => {
@@ -61,7 +60,7 @@ export default function DonnerCarte() {
         await backend.insert('special_cards', {
           type_id: t.id,
           player_key: key,
-          player_name: c?.profile.pseudo ?? key,
+          player_name: c?.cardName ?? key,
           period: period.trim(),
           rating,
           photo_url: null,
@@ -98,9 +97,10 @@ export default function DonnerCarte() {
           return (
             <Pressable key={c.profile.id} onPress={() => toggle(c.profile.id, c.rating)} style={styles.row}>
               <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? C.gold : C.faint} />
-              <Avatar name={c.profile.pseudo} url={c.photo} size={32} />
+              <Avatar name={c.cardName} url={c.photo} size={32} />
               <Text style={[styles.name, on && { color: C.gold }]} numberOfLines={1}>
-                {c.profile.pseudo}
+                {c.cardName}
+                {!!nickOf(c) && <Text style={styles.nick}> · {nickOf(c)}</Text>}
               </Text>
               {on ? (
                 <TextInput
@@ -155,6 +155,7 @@ export default function DonnerCarte() {
 }
 
 const styles = StyleSheet.create({
+  nick: { color: C.muted, fontWeight: '500', fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 6 },
   name: { flex: 1, color: C.text, fontSize: 15, fontWeight: '600' },
   base: { color: C.faint, fontWeight: '800', width: 44, textAlign: 'center' },

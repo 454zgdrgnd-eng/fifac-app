@@ -7,19 +7,23 @@ import { Field, ListGroup, ListRow, Loading, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getCareers } from '@/lib/career';
+import { getCareers, nickOf, syncCardNames, type Career } from '@/lib/career';
 
 /** Espace président : tous les joueurs (avec ou sans compte) et la photo de leur carte. Seul le président la change. */
 export default function AdminCartes() {
   const ok = useAdminGuard();
-  const { data } = useLoad(getCareers);
+  const { data } = useLoad(async () => {
+    const careers = await getCareers();
+    // Fige le prénom et le nom des nouveaux inscrits sur leur carte, pour que tout le monde voie la même
+    return (await syncCardNames(careers).catch(() => 0)) ? getCareers() : careers;
+  });
   const [q, setQ] = useState('');
   if (!ok || !data) return <Loading />;
 
   const n = q.trim().toLowerCase();
-  const list = data
-    .filter((c) => !n || c.profile.pseudo.toLowerCase().includes(n))
-    .sort((a, b) => Number(!!a.photo) - Number(!!b.photo) || a.profile.pseudo.localeCompare(b.profile.pseudo));
+  const hay = (c: Career) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase();
+  // Toujours le prénom et le nom ; le pseudo du compte à côté
+  const list = data.filter((c) => !n || hay(c).includes(n)).sort((a, b) => a.cardName.localeCompare(b.cardName, 'fr'));
   const withPhoto = data.filter((c) => c.photo).length;
 
   return (
@@ -33,13 +37,13 @@ export default function AdminCartes() {
         {list.map((c) => (
           <ListRow
             key={c.profile.id}
-            title={c.profile.pseudo}
-            value={c.photo ? null : 'Pas de photo'}
+            title={c.cardName}
+            value={nickOf(c)}
             onPress={() => router.push({ pathname: '/admin/carte/[key]', params: { key: c.profile.id } })}
 
             left={
               <View>
-                <Avatar name={c.profile.pseudo} url={c.photo} size={40} gold={!!c.photo} />
+                <Avatar name={c.cardName} url={c.photo} size={40} gold={!!c.photo} />
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{c.rating}</Text>
                 </View>

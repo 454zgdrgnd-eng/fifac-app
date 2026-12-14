@@ -11,6 +11,7 @@ import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
 import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { useNames } from '@/hooks/use-names';
 import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
@@ -122,11 +123,13 @@ export default function Home() {
             </Card>
           )}
 
-          <SectionTitle>Joueurs du mois</SectionTitle>
+          <SectionTitle action="Tout voir" onAction={() => router.push('/joueurs-du-mois')}>
+            Joueurs du mois
+          </SectionTitle>
           <Pressable
             onPress={() => {
               tap();
-              router.push('/equipe-semaine');
+              router.push('/joueurs-du-mois');
             }}>
             {data.monthly.length ? <MonthlyCard awards={data.monthly} /> : <MonthlyPlaceholder />}
           </Pressable>
@@ -145,8 +148,9 @@ export default function Home() {
   );
 }
 
-/** Équipe de la semaine en petit : 6 photos, l'homme du five en or. */
+/** Équipe de la semaine en petit : 6 photos. */
 function WeeklyMini({ team }: { team: WeeklyTeam }) {
+  const nameOf = useNames();
   const players = team.players.filter((p) => p?.name && p.name !== '—');
   return (
     <Card style={{ gap: S.md }} onPress={() => router.push('/equipe-semaine')}>
@@ -158,7 +162,7 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
       </View>
       <View style={styles.grid}>
         {players.map((p, i) => {
-          const star = team.star_index === team.players.indexOf(p);
+          const star = false;
           return (
             <View key={i} style={styles.cell}>
               <View>
@@ -170,7 +174,7 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
                 )}
               </View>
               <Text style={[styles.cellName, star && { color: C.gold }]} numberOfLines={1}>
-                {p.name}
+                {nameOf(p.name, p.profile_id)}
               </Text>
             </View>
           );

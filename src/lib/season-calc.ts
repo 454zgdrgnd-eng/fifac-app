@@ -258,10 +258,6 @@ export function computeSeason(
       const s = get(wp.profile_id, wp.name);
       s.weekly++;
       s.points += P.weekly;
-      if (w.star_index === i) {
-        s.weeklyStar++;
-        s.points += P.weeklyStar;
-      }
       if (i === 0) {
         s.weeklyKeeper++;
         s.isKeeper = true;

@@ -7,7 +7,7 @@ import { C, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getCareers } from '@/lib/career';
+import { getCareers, nickOf } from '@/lib/career';
 import type { AdminRow, Identity, Legacy } from '@/lib/types';
 
 /** Liste des comptes joueurs (vrais noms) + palmarès d'avant l'appli. */
@@ -34,10 +34,8 @@ export default function AdminJoueurs() {
   const rows = data.careers
     .filter((c) => c.hasAccount)
     .map((c) => ({ c, id: data.ids.find((i) => i.id === c.profile.id), past: data.legacy.find((l) => l.id === c.profile.id) }))
-    .filter(
-      ({ c, id }) => !n || c.profile.pseudo.toLowerCase().includes(n) || `${id?.first_name} ${id?.last_name}`.toLowerCase().includes(n),
-    )
-    .sort((a, b) => a.c.profile.pseudo.localeCompare(b.c.profile.pseudo));
+    .filter(({ c }) => !n || `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase().includes(n))
+    .sort((a, b) => a.c.cardName.localeCompare(b.c.cardName, 'fr'));
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -56,10 +54,12 @@ export default function AdminJoueurs() {
           }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
-              <T variant="h3">{c.profile.pseudo}</T>
-              <T variant="small" style={{ color: C.muted }}>
-                {id ? `${id.first_name} ${id.last_name}` : '—'} · {c.profile.position ?? 'poste ?'}
-              </T>
+              <T variant="h3">{c.cardName}</T>
+              {!!nickOf(c) && (
+                <T variant="small" style={{ color: C.muted }}>
+                  Compte : {nickOf(c)}
+                </T>
+              )}
             </View>
             {data.admins.includes(c.profile.id) && (
               <T variant="small" style={{ color: C.gold, fontWeight: '800', marginRight: S.md }}>

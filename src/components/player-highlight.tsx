@@ -6,7 +6,7 @@ import { Face } from './face';
 import { Card, Row, T, type IconName } from './ui';
 
 /**
- * Joueur mis en avant (homme du match, homme du five, leader d'un classement…), toujours de la même façon :
+ * Joueur mis en avant (homme du match, leader d'un classement…), toujours de la même façon :
  * centré, l'intitulé en or, sa photo ronde, son nom, puis une ligne d'info et, au besoin, un chiffre en grand.
  */
 export function PlayerHighlight({

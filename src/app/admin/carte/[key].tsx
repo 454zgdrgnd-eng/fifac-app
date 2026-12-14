@@ -40,7 +40,7 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
     try {
       await setCardStats(c.profile.id, clamp(rating), fullStats);
       await setCardName(c.profile.id, cardName);
-      toast('Carte enregistrée', `${c.profile.pseudo} : ${previewRating}`);
+      toast('Carte enregistrée', `${cardName.trim() || c.cardName} : ${previewRating}`);
       reload();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -49,7 +49,7 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: c.profile.pseudo }} />
+      <Stack.Screen options={{ title: c.cardName }} />
       <FutCard
         name={cardName.trim() || c.cardName}
         rating={previewRating}

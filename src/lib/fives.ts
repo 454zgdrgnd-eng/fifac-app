@@ -1,3 +1,4 @@
+import { getCareersCached, type Career } from './career';
 import { backend, FriendlyError } from './backend';
 import type { Five, FivePayment, FiveRating, FiveSignup, Profile } from './types';
 
@@ -32,9 +33,11 @@ export async function getFive(id: string): Promise<FiveBundle | null> {
     backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]), // visible seulement par les admins
     backend.userId(),
   ]);
+  // Prénom et nom (comme sur sa carte) plutôt que le pseudo du compte
+  const careers = await getCareersCached().catch(() => [] as Career[]);
   const views: SignupView[] = signups.map((s) => ({
     ...s,
-    pseudo: profiles.find((p) => p.id === s.user_id)?.pseudo ?? 'Joueur',
+    pseudo: careers.find((c) => c.profile.id === s.user_id)?.cardName ?? profiles.find((p) => p.id === s.user_id)?.pseudo ?? 'Joueur',
     paid: payments.find((p) => p.id === s.id)?.paid ?? false,
   }));
   const confirmed = views.slice(0, five.capacity);

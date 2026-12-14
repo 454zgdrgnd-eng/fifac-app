@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 
 import { Avatar } from '@/components/avatar';
 import { MonthlyEditor } from '@/components/monthly-editor';
-import { Button, Card, DateField, Chips, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { PlayerNameInput } from '@/components/profile-picker';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
@@ -29,7 +29,6 @@ export default function AdminEquipeSemaine() {
   const [title, setTitle] = useState('Five du jeudi');
   const [location, setLocation] = useState('');
   const [players, setPlayers] = useState(emptyPlayers());
-  const [star, setStar] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!ok) return <Loading />;
@@ -51,7 +50,6 @@ export default function AdminEquipeSemaine() {
         photo_url: raw.find((r) => r.id === w.id)?.players[i]?.photo_url ?? null,
       })),
     );
-    setStar(w.star_index != null ? String(w.star_index) : null);
   };
 
   const addPhoto = async (i: number) => {
@@ -66,7 +64,6 @@ export default function AdminEquipeSemaine() {
   const reset = () => {
     setEditing(null);
     setPlayers(emptyPlayers());
-    setStar(null);
   };
 
   // Le remplaçant est facultatif
@@ -80,7 +77,7 @@ export default function AdminEquipeSemaine() {
     players: players
       .map((p) => ({ name: p.name.trim() || '—', note: p.note.trim() || null, profile_id: p.profile_id, photo_url: p.photo_url }))
       .filter((p, i) => i !== SUB_INDEX || p.name !== '—'),
-    star_index: star != null ? Number(star) : null,
+    star_index: null, // pas d'homme du five
   };
 
   const save = async () => {
@@ -151,16 +148,6 @@ export default function AdminEquipeSemaine() {
               </Row>
             </View>
           ))}
-          <T variant="small" style={{ color: C.muted }}>
-            Homme du five
-          </T>
-          <Chips
-            value={star}
-            onChange={setStar}
-            options={players
-              .map((p, i) => ({ value: String(i), label: p.name.trim() || FIVE_SLOTS[i].label }))
-              .filter((o, i) => i !== SUB_INDEX || players[i].name.trim())}
-          />
         </Card>
 
         <SectionTitle>Aperçu</SectionTitle>

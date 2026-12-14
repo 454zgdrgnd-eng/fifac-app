@@ -5,6 +5,7 @@ import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { getCareersCached, type Career } from '@/lib/career';
 import type { Profile, TournamentReferee } from '@/lib/types';
 import { ProfilePicker } from './profile-picker';
 import { Card, Row, T } from './ui';
@@ -12,11 +13,16 @@ import { Card, Row, T } from './ui';
 /** Admin : arbitres désignés pour une compétition (accès retiré en les enlevant). */
 export function RefereesCard({ tournamentId }: { tournamentId: string }) {
   const { data, reload } = useLoad(async () => {
-    const [refs, profiles] = await Promise.all([
+    const [refs, profiles, careers] = await Promise.all([
       backend.list<TournamentReferee>('tournament_referees', { eq: { tournament_id: tournamentId } }),
       backend.list<Profile>('profiles'),
+      getCareersCached().catch(() => [] as Career[]),
     ]);
-    return refs.map((r) => ({ ...r, pseudo: profiles.find((p) => p.id === r.profile_id)?.pseudo ?? '?' }));
+    // Prénom et nom, pas le pseudo du compte
+    return refs.map((r) => ({
+      ...r,
+      pseudo: careers.find((c) => c.profile.id === r.profile_id)?.cardName ?? profiles.find((p) => p.id === r.profile_id)?.pseudo ?? '?',
+    }));
   }, [tournamentId]);
 
   const run = async (fn: () => Promise<void>) => {

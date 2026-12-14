@@ -1,3 +1,4 @@
+import { useNames } from '@/hooks/use-names';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -8,14 +9,15 @@ import { FIVE_SLOTS, SUB_INDEX, type WeeklyTeam } from '@/lib/types';
 
 /** Terrain de five avec les 5 joueurs de l'équipe de la semaine (1-2-2), et le remplaçant sur le banc. */
 export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
+  const nameOf = useNames();
   const p = (i: number) => (
     <PlayerCard
       key={i}
-      name={team.players[i]?.name ?? '—'}
+      name={team.players[i]?.name ? nameOf(team.players[i].name, team.players[i].profile_id) : '—'}
       note={team.players[i]?.note ?? null}
       photo={team.players[i]?.photo_url ?? null}
       pos={FIVE_SLOTS[i].short}
-      star={team.star_index === i}
+      star={false}
       totw={team.players[i]?.totw ?? null}
     />
   );

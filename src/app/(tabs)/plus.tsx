@@ -38,6 +38,7 @@ export default function Plus() {
       </ListGroup>
       <ListGroup>
         <ListRow icon="people" title="Équipe de la semaine" onPress={() => router.push('/equipe-semaine')} />
+        <ListRow icon="star" title="Joueurs du mois" onPress={() => router.push('/joueurs-du-mois')} />
         <ListRow icon="podium" title="Classements" onPress={() => router.push('/classements')} />
         <ListRow icon="star" title="Hall of Fame" onPress={() => router.push('/hall-of-fame')} />
         <ListRow icon="create" title="Inscriptions" onPress={() => router.push('/inscription')} />

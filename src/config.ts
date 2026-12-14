@@ -58,7 +58,6 @@ export const BALLON_DOR_POINTS = {
   mvpFinal: 5, // MVP de la finale
   groupWinner: 3, // 1er de poule (qualifié direct)
   weekly: 3, // sélection dans l'équipe de la semaine (fives)
-  weeklyStar: 4, // homme du five (en plus)
   monthly: 4, // joueur du mois ou gardien du mois
 };
 

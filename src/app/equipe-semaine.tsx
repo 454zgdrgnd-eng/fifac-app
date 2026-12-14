@@ -1,19 +1,16 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Face } from '@/components/face';
-import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
 import { PersonCard } from '@/components/person-card';
-import { PlayerHighlight } from '@/components/player-highlight';
-import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, Segmented, T } from '@/components/ui';
+import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { useNames } from '@/hooks/use-names';
 import { getWeeklyTeams } from '@/lib/api';
 import { getCareersCached } from '@/lib/career';
-import { getMonthlyAwards, monthLabel } from '@/lib/player-photo';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -22,53 +19,18 @@ function shortDate(iso: string) {
 export default function EquipeSemaine() {
   const params = useLocalSearchParams<{ id?: string }>();
   const { data, loading, refreshing, refresh } = useLoad(getWeeklyTeams);
-  const monthly = useLoad(getMonthlyAwards);
   const [picked, setPicked] = useState<string | null>(params.id ?? null);
   const [view, setView] = useState<'cartes' | 'terrain'>('cartes');
   const careers = useLoad(getCareersCached);
+  const nameOf = useNames();
   const { width } = useWindowDimensions();
   const half = Math.floor((Math.min(width, 520) - 2 * S.lg - S.md) / 2);
 
   if (loading && !data) return <Loading />;
-  if (!data?.length && !monthly.data?.length)
+  if (!data?.length)
     return <Empty icon="people-outline" title="Pas encore d'équipe de la semaine" text="Elle sera publiée après le prochain five." />;
 
-  const months = [...new Set((monthly.data ?? []).map((m) => m.month))];
-  const monthlyBlock = (
-    <>
-      <SectionTitle>Joueur et gardien du mois</SectionTitle>
-      {months.length ? <MonthlyCard awards={(monthly.data ?? []).filter((m) => m.month === months[0])} /> : <MonthlyPlaceholder />}
-      {months.length > 1 && (
-        <Card style={{ gap: S.md }}>
-          <T variant="label">Les mois précédents</T>
-          {months.slice(1).map((mo) => (
-            <View key={mo} style={{ gap: 2 }}>
-              <T style={{ fontWeight: '800' }}>{monthLabel(mo)}</T>
-              {(monthly.data ?? [])
-                .filter((m) => m.month === mo)
-                .map((m) => (
-                  <Row key={m.id} style={{ gap: 6 }}>
-                    <Face name={m.name} id={m.profile_id} size={22} />
-                    <T variant="small" style={{ color: C.muted }}>
-                      {m.category === 'joueur' ? 'Joueur' : 'Gardien'} : {m.name}
-                    </T>
-                  </Row>
-                ))}
-            </View>
-          ))}
-        </Card>
-      )}
-    </>
-  );
-  if (!data?.length)
-    return (
-      <Screen refreshing={refreshing} onRefresh={refresh}>
-        {monthlyBlock}
-      </Screen>
-    );
-
   const team = data.find((w) => w.id === picked) ?? data[0];
-  const star = team.star_index != null ? team.players[team.star_index] : null;
 
   // Joueurs les plus souvent dans l'équipe de la semaine
   const count = new Map<string, number>();
@@ -109,8 +71,6 @@ export default function EquipeSemaine() {
           {team.players
             .map((p, i) => ({ p, i }))
             .filter(({ p }) => p?.name && p.name !== '—')
-            // L'homme du five en premier
-            .sort((a, b) => (b.i === team.star_index ? 1 : 0) - (a.i === team.star_index ? 1 : 0))
             .map(({ p, i }) => (
               <View key={i} style={{ width: half, gap: 4 }}>
                 {careers.data ? (
@@ -127,22 +87,10 @@ export default function EquipeSemaine() {
                 ) : (
                   <View style={{ height: (half * 420) / 300 }} />
                 )}
-                {i === team.star_index && (
-                  <Row style={{ justifyContent: 'center', gap: 4 }}>
-                    <Ionicons name="star" size={12} color={C.gold} />
-                    <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
-                      Homme du five
-                    </T>
-                  </Row>
-                )}
               </View>
             ))}
         </View>
       )}
-
-      {star && <PlayerHighlight label="Homme du five" icon="star" name={star.name} id={star.profile_id} sub={star.note} />}
-
-      {monthlyBlock}
 
       {regulars.length > 0 && (
         <Card style={{ gap: S.md }}>
@@ -150,7 +98,7 @@ export default function EquipeSemaine() {
           {regulars.map(([name, n]) => (
             <Row key={name} style={{ justifyContent: 'space-between' }}>
               <Face name={name} size={28} />
-              <T style={{ fontWeight: '600', flex: 1 }}>{name}</T>
+              <T style={{ fontWeight: '600', flex: 1 }}>{nameOf(name)}</T>
               <T style={{ color: C.gold, fontWeight: '800' }}>{n} sélections</T>
             </Row>
           ))}

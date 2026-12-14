@@ -7,6 +7,7 @@ import type {
   Award,
   CardType,
   Goal,
+  Identity,
   Legacy,
   Match,
   MonthlyAward,
@@ -36,8 +37,12 @@ export interface Career {
   allTime: number; // points du classement général (jamais affichés)
   monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
-  /** Prénom et nom sur la carte : choisis par le président, sinon ceux de l'historique, sinon le pseudo. */
+  /** Prénom et nom sur la carte : choisis par le président, sinon ceux de l'historique, sinon ceux du compte, sinon le pseudo. */
   cardName: string;
+  /** Le président a déjà fixé le nom de la carte. */
+  cardNameSet: boolean;
+  /** Prénom et nom donnés à l'inscription (lisibles par le président et par le joueur lui-même). */
+  realName: string | null;
   /** Photo de la carte : posée par le président seul. */
   photo: string | null;
   /** Cartes spéciales données par le président, de la plus récente à la plus ancienne. */
@@ -81,6 +86,8 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
     backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
   ]);
+  const identities = await backend.list<Identity>('profile_identities').catch(() => [] as Identity[]);
+  const realNameOf = new Map(identities.map((i) => [i.id, `${i.first_name} ${i.last_name}`.trim()]));
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const isEightVsEight = (tid: string) => isEight(tournaments.find((t) => t.id === tid)?.name ?? '');
@@ -239,7 +246,9 @@ export async function getCareers(): Promise<Career[]> {
         met,
         inducted: met === 3,
       },
-      cardName: avatars.get(key)?.name?.trim() || histName.get(key) || e.profile.pseudo,
+      cardName: avatars.get(key)?.name?.trim() || histName.get(key) || realNameOf.get(key) || e.profile.pseudo,
+      cardNameSet: !!avatars.get(key)?.name?.trim(),
+      realName: realNameOf.get(key) || null,
       photo: avatars.get(key)?.url ?? null,
       stats: avatars.get(key)?.stats ?? null,
       specials: specialCards
@@ -277,4 +286,20 @@ export function findCareer(careers: Career[], p: { name: string; profile_id?: st
     careers.find((c) => normName(c.profile.pseudo) === n) ||
     null
   );
+}
+
+/** Pseudo à afficher à côté du prénom et du nom, s'il est différent. */
+export function nickOf(c: Career): string | null {
+  const nick = c.profile.pseudo?.trim();
+  return nick && normName(nick) !== normName(c.cardName) ? nick : null;
+}
+
+/**
+ * Espace président : fixe une fois pour toutes le prénom et le nom sur la carte des joueurs inscrits
+ * sans historique (pour que tout le monde voie la même carte, pas seulement le président).
+ */
+export async function syncCardNames(careers: Career[]) {
+  const todo = careers.filter((c) => c.hasAccount && !c.cardNameSet && c.realName && c.cardName === c.realName);
+  await Promise.all(todo.map((c) => backend.upsert('player_cards', { id: c.profile.id, name: c.realName })));
+  return todo.length;
 }

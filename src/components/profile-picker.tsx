@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { getCareersCached, nickOf } from '@/lib/career';
 import type { Identity, Profile } from '@/lib/types';
 
 export interface PickedProfile {
@@ -35,7 +36,8 @@ export function ProfilePicker({ value, onChange }: { value: string | null | unde
       <View style={styles.linked}>
         <Ionicons name="link" size={14} color={C.gold} />
         <Text style={styles.linkedText} numberOfLines={1}>
-          {current.pseudo} · {current.realName}
+          {current.realName || current.pseudo}
+          {!!current.realName && <Text style={{ color: C.muted }}> · {current.pseudo}</Text>}
         </Text>
         <Pressable hitSlop={10} onPress={() => onChange(null)}>
           <Ionicons name="close" size={16} color={C.muted} />
@@ -68,7 +70,8 @@ export function ProfilePicker({ value, onChange }: { value: string | null | unde
           }}
           style={styles.option}>
           <Text style={styles.optionText}>
-            {p.pseudo} <Text style={{ color: C.muted }}>· {p.realName}</Text>
+            {p.realName || p.pseudo}
+            {!!p.realName && <Text style={{ color: C.muted }}> · {p.pseudo}</Text>}
           </Text>
         </Pressable>
       ))}
@@ -118,11 +121,12 @@ export function PlayerNameInput({
   profileId: string | null | undefined;
   onChange: (name: string, profileId: string | null) => void;
 }) {
-  const { data } = useLoad(loadProfiles);
+  // Tous les joueurs (comptes et historique), toujours sous leur prénom et nom, le pseudo à côté
+  const { data } = useLoad(getCareersCached);
   const n = name.trim().toLowerCase();
   const suggestions =
     !profileId && n.length >= 2
-      ? (data ?? []).filter((p) => p.pseudo.toLowerCase().includes(n) || p.realName.toLowerCase().includes(n)).slice(0, 3)
+      ? (data ?? []).filter((c) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase().includes(n)).slice(0, 4)
       : [];
   return (
     <View style={{ gap: 6 }}>
@@ -134,16 +138,17 @@ export function PlayerNameInput({
         <TextInput
           value={name}
           onChangeText={(v) => onChange(v, null)}
-          placeholder="Pseudo ou nom"
+          placeholder="Prénom et nom"
           placeholderTextColor={C.faint}
           style={[styles.search, { fontSize: 16, paddingVertical: 12, paddingRight: 36 }, !!profileId && { borderColor: C.gold }]}
         />
         {!!profileId && <Ionicons name="link" size={18} color={C.gold} style={{ position: 'absolute', right: 12, top: 14 }} />}
       </View>
-      {suggestions.map((p) => (
-        <Pressable key={p.id} onPress={() => onChange(p.pseudo, p.id)} style={styles.option}>
+      {suggestions.map((c) => (
+        <Pressable key={c.profile.id} onPress={() => onChange(c.cardName, c.hasAccount ? c.profile.id : null)} style={styles.option}>
           <Text style={styles.optionText}>
-            {p.pseudo} <Text style={{ color: C.muted }}>· {p.realName}</Text>
+            {c.cardName}
+            {!!nickOf(c) && <Text style={{ color: C.muted }}> · {nickOf(c)}</Text>}
           </Text>
         </Pressable>
       ))}

@@ -8,6 +8,8 @@ import { NotificationRouter } from '@/components/notification-router';
 import { Loading } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useMember } from '@/lib/session';
+import { backend } from '@/lib/backend';
+import { trimOldCutouts } from '@/lib/player-photo';
 
 const theme = {
   ...DarkTheme,
@@ -29,6 +31,14 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
+  // Président : les anciennes photos détourées sont recadrées sur le joueur (une fois)
+  useEffect(() => {
+    if (!member || Platform.OS === 'web') return;
+    backend
+      .isAdmin()
+      .then((admin) => (admin ? trimOldCutouts() : undefined))
+      .catch(() => {});
+  }, [member]);
   useEffect(() => {
     if (loading) return;
     if (was.current !== null && was.current !== member) router.replace(member ? '/' : '/bienvenue');

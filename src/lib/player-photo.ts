@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { backend, FriendlyError } from './backend';
 import { normName } from './names';
-import { liftSubject } from './subject-lift';
+import { liftSubject, trimCutout } from './subject-lift';
 import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
 /** Choisit une photo dans la galerie (carrée) et l'envoie. Renvoie son adresse, ou null si annulé. */
@@ -15,7 +15,7 @@ export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<str
   if (a.fileSize && a.fileSize > 10 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (10 Mo maximum).');
   // Photo de carte : le joueur est détouré (fond transparent), comme sur les cartes FUT.
   const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;
-  if (lifted) return backend.upload('photos', `${me}/${kind}-${Date.now()}.png`, lifted, 'image/png');
+  if (lifted) return backend.upload('photos', `${me}/${kind}-${Date.now()}-trim.png`, lifted, 'image/png');
   const mime = a.mimeType ?? 'image/jpeg';
   const ext = mime.includes('png') ? 'png' : 'jpg';
   return backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);
@@ -161,3 +161,35 @@ export const monthLabel = (month: string) => {
   const s = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+
+const isOldCutout = (url?: string | null) => !!url && /\.png($|\?)/i.test(url) && !/-trim\.png/i.test(url);
+
+let trimmedOnce = false;
+/**
+ * Photos détourées avant la mise à jour : on retire leurs marges transparentes, une fois,
+ * pour que le joueur remplisse la carte et le petit rond (sur le téléphone du président).
+ */
+export async function trimOldCutouts() {
+  if (trimmedOnce) return;
+  trimmedOnce = true;
+  const me = await backend.userId();
+  if (!me) return;
+  const [cards, specials] = await Promise.all([
+    backend.list<PlayerCardData>('player_cards').catch(() => [] as PlayerCardData[]),
+    backend.list<SpecialCard>('special_cards').catch(() => [] as SpecialCard[]),
+  ]);
+  const redo = async (url: string) => {
+    const file = await trimCutout(url);
+    return file ? backend.upload('photos', `${me}/joueur-${Date.now()}-trim.png`, file, 'image/png') : null;
+  };
+  for (const c of cards) {
+    if (!isOldCutout(c.url)) continue;
+    const next = await redo(c.url!);
+    if (next) await backend.upsert('player_cards', { id: c.id, url: next });
+  }
+  for (const s of specials) {
+    if (!isOldCutout(s.photo_url)) continue;
+    const next = await redo(s.photo_url!);
+    if (next) await backend.update('special_cards', s.id, { photo_url: next });
+  }
+}

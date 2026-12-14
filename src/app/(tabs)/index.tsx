@@ -159,7 +159,7 @@ function WeeklyMini({ team }: { team: WeeklyTeam }) {
           return (
             <View key={i} style={styles.cell}>
               <View>
-                <Avatar name={p.name} url={p.photo_url} size={64} gold={star} />
+                <Avatar name={p.name} url={p.photo_url} size={84} gold />
                 {star && (
                   <View style={styles.star}>
                     <Ionicons name="star" size={10} color={C.bg} />

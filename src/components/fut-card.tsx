@@ -193,7 +193,7 @@ export function FutCard({
             <Stop offset="1" stopColor="#B7C1CF" />
           </SvgGradient>
           <ClipPath id={`photo-${uid}`}>
-            <Rect x="104" y="50" width="170" height="192" rx="12" />
+            <Rect x="96" y="36" width="184" height="216" rx="12" />
           </ClipPath>
           <ClipPath id={`clip-${uid}`}>
             <Path d={inner} />
@@ -239,11 +239,11 @@ export function FutCard({
               // Joueur détouré : posé directement sur la carte, fondu juste avant le bandeau du nom
               <SvgImage
                 href={{ uri: photo }}
-                x="64"
-                y="24"
-                width="232"
-                height="238"
-                preserveAspectRatio="xMidYMax slice"
+                x="66"
+                y="34"
+                width="228"
+                height="228"
+                preserveAspectRatio="xMidYMin slice"
                 mask={`url(#maskv-${uid})`}
               />
             ) : (
@@ -251,14 +251,14 @@ export function FutCard({
               <>
                 <SvgImage
                   href={{ uri: photo }}
-                  x="104"
-                  y="50"
-                  width="170"
-                  height="192"
-                  preserveAspectRatio="xMidYMid slice"
+                  x="96"
+                  y="36"
+                  width="184"
+                  height="216"
+                  preserveAspectRatio="xMidYMin slice"
                   clipPath={`url(#photo-${uid})`}
                 />
-                <Rect x="104" y="50" width="170" height="192" rx="12" fill="none" stroke={look.line} strokeWidth={2} />
+                <Rect x="96" y="36" width="184" height="216" rx="12" fill="none" stroke={look.line} strokeWidth={2} />
               </>
             )}
           </G>

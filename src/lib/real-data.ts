@@ -57,7 +57,7 @@ export const EDITIONS: Edition[] = [
     edition: '3e édition',
     date: '2024-06-02',
     winner: 'Les Invincibles',
-    players: ['Hady Halaoui', 'Ali Lajoie', 'Mohamed Baiz', 'Ahmad Sbeyti'],
+    players: ['Hady Halaoui', 'Ali Lajoie', 'Mohamed Baiz', 'Ahmad Sbeyti', 'Mohamed Ali Zreik'],
     awards: [
       ['meilleur_gardien', 'Hady Halaoui'],
       ['mvp_finale', 'Hady Halaoui'],
@@ -518,11 +518,11 @@ export function createRealDb(): DemoDb {
     {
       id: 't-tactique',
       name: '8 vs 8 : La tactique du Coach',
-      edition: 'Format draft',
+      edition: '2e édition',
       date: '2027-02-07T16:00:00+01:00',
       location: 'À définir',
       referees: null,
-      description: 'Format draft : les deux entraîneurs ont composé leur équipe.',
+      description: '2e édition, format draft : les deux entraîneurs ont composé leur équipe.',
       status: 'a_venir',
       registrations_open: false,
       price: '15 €',

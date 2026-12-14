@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 
+import { C } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
 import type { CardType, Position } from '@/lib/types';
 import { initialsOf } from './avatar';
@@ -354,7 +355,7 @@ export function FutCard({
           style={[styles.camera, { top: 216 * k, right: 26 * k }]}
           hitSlop={10}
           accessibilityLabel="Changer la photo de la carte">
-          <Ionicons name="camera" size={15} color="#0E0D0C" />
+          <Ionicons name="camera" size={15} color={C.bg} />
         </Pressable>
       )}
 
@@ -472,7 +473,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: '#D6A65E',
     borderWidth: 2,
-    borderColor: '#0E0D0C',
+    borderColor: C.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

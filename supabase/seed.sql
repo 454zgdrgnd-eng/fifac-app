@@ -69,6 +69,7 @@ begin
   insert into public.players (team_id, name) values (w, 'Hady Halaoui');
   insert into public.players (team_id, name) values (w, 'Ali Lajoie');
   insert into public.players (team_id, name) values (w, 'Mohamed Baiz');
+  insert into public.players (team_id, name) values (w, 'Mohamed Ali Zreik');
   insert into public.players (team_id, name) values (w, 'Ahmad Sbeyti');
   o := null;
   select id into p from public.players where team_id = w and name = 'Hady Halaoui' limit 1;
@@ -326,7 +327,7 @@ insert into public.season_awards (season, title, rank, player_name) values
 
 -- ---------- Événements à venir ----------
 insert into public.tournaments (name, edition, date, location, description, status, registrations_open, price) values
-('8 vs 8 : La tactique du Coach', 'Format draft', '2027-02-07 16:00:00+01', 'À définir', 'Format draft : les deux entraîneurs ont composé leur équipe.', 'a_venir', false, '15 €'),
+('8 vs 8 : La tactique du Coach', '2e édition', '2027-02-07 16:00:00+01', 'À définir', '2e édition, format draft : les deux entraîneurs ont composé leur équipe.', 'a_venir', false, '15 €'),
 ('Copa Karim', '1re édition', '2027-02-20 00:00:00+01', 'À confirmer',
  'Le tournoi du Ramadan. Iftar tous ensemble à la mosquée, puis le tournoi, puis le suhour ensemble. 6 équipes de 6 joueurs (8 s''il y a plus d''inscrits), avec un ancien par équipe. Barrages et demi-finales en aller-retour.',
  'a_venir', true, null),

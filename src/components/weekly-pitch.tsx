@@ -39,7 +39,7 @@ export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
       <View style={styles.pitch}>
         {/* bandes de pelouse */}
         {Array.from({ length: 7 }).map((_, i) => (
-          <View key={i} style={[styles.stripe, { top: `${(i * 100) / 7}%`, backgroundColor: i % 2 ? '#171511' : '#1C1A15' }]} />
+          <View key={i} style={[styles.stripe, { top: `${(i * 100) / 7}%`, backgroundColor: i % 2 ? C.pitchA : C.pitchB }]} />
         ))}
         {/* lignes */}
         <View style={styles.border} />
@@ -75,13 +75,13 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingHorizontal: 5,
     borderWidth: 2,
-    borderColor: '#0E0D0C',
+    borderColor: C.bg,
   },
-  totwText: { color: '#0E0D0C', fontSize: 11, fontWeight: '900' },
+  totwText: { color: C.bg, fontSize: 11, fontWeight: '900' },
   pitch: {
     borderRadius: R.md,
     overflow: 'hidden',
-    backgroundColor: '#171511',
+    backgroundColor: C.pitchA,
     borderWidth: 1,
     borderColor: C.border,
   },

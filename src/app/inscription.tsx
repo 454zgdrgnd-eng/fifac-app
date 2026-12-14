@@ -3,18 +3,74 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
+import { FiveCard } from '@/components/five-card';
 import { PayButton } from '@/components/pay-button';
-import { Button, Chips, Empty, ErrorBox, Field, Loading, Screen, T } from '@/components/ui';
+import { Button, Chips, Empty, ErrorBox, Field, Loading, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments, submitRegistration } from '@/lib/api';
+import { getFive, getFives, type FiveBundle } from '@/lib/fives';
+import type { Tournament } from '@/lib/types';
 
+type Tab = 'tournois' | 'fives';
+
+/** Inscriptions : aux tournois (formulaire) ou aux fives (réserver sa place). */
 export default function Inscription() {
-  const params = useLocalSearchParams<{ t?: string }>();
+  const params = useLocalSearchParams<{ t?: string; five?: string }>();
   const { data, loading } = useLoad(getTournaments);
-  const open = data?.filter((t) => t.registrations_open) ?? [];
+  const fives = useLoad(getUpcomingFives);
+  const open = data?.filter((t) => t.registrations_open && !t.test) ?? [];
+  const [chosen, setTab] = useState<Tab | null>(params.five ? 'fives' : params.t ? 'tournois' : null);
+  if ((loading && !data) || !fives.data) return <Loading />;
+  // Par défaut : les tournois s'il y en a d'ouverts, sinon les fives
+  const tab: Tab = chosen ?? (open.length ? 'tournois' : 'fives');
 
-  const [picked, setTid] = useState<string | null>(params.t ?? null);
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen refreshing={fives.refreshing} onRefresh={fives.refresh}>
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'tournois', label: `Tournois${open.length ? ` (${open.length})` : ''}` },
+            { value: 'fives', label: `Fives${fives.data.length ? ` (${fives.data.length})` : ''}` },
+          ]}
+        />
+        {tab === 'tournois' ? (
+          <TournamentForm open={open} initial={params.t ?? null} />
+        ) : fives.data.length ? (
+          <>
+            <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+              Réserve ta place : les premiers inscrits jouent, les suivants passent en liste d&apos;attente.
+            </T>
+            {fives.data.map((b) => (
+              <FiveCard key={b.five.id} b={b} onChange={fives.reload} />
+            ))}
+          </>
+        ) : (
+          <Empty
+            icon="football-outline"
+            title="Aucun five de prévu"
+            text="Le prochain five apparaîtra ici dès que la FIFAC l'aura programmé."
+          />
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Fives à venir, du plus proche au plus lointain. */
+async function getUpcomingFives(): Promise<FiveBundle[]> {
+  const all = await getFives();
+  const next = all
+    .filter((f) => new Date(f.date).getTime() > Date.now() - 3 * 3600_000)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 6);
+  return (await Promise.all(next.map((f) => getFive(f.id)))).filter(Boolean) as FiveBundle[];
+}
+
+function TournamentForm({ open, initial }: { open: Tournament[]; initial: string | null }) {
+  const [picked, setTid] = useState<string | null>(initial);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
@@ -25,12 +81,14 @@ export default function Inscription() {
   const tid = picked && open.some((t) => t.id === picked) ? picked : (open[0]?.id ?? null);
   const selected = open.find((t) => t.id === tid);
 
-  if (loading && !data) return <Loading />;
-  if (!open.length) return <Empty icon="lock-closed-outline" title="Pas d'inscriptions ouvertes" text="Reviens bientôt !" />;
+  if (!open.length)
+    return (
+      <Empty icon="lock-closed-outline" title="Pas d'inscriptions ouvertes" text="Aucun tournoi pour l'instant : regarde les fives !" />
+    );
 
   if (done) {
     return (
-      <Screen contentStyle={{ alignItems: 'center', paddingTop: 80 }}>
+      <View style={{ alignItems: 'center', paddingTop: 40, gap: S.md }}>
         <Ionicons name="checkmark-circle" size={72} color={C.gold} />
         <T variant="h2" style={{ textAlign: 'center' }}>
           Inscription envoyée !
@@ -49,7 +107,7 @@ export default function Inscription() {
           onPress={() => router.back()}
           style={{ alignSelf: 'stretch' }}
         />
-      </Screen>
+      </View>
     );
   }
 
@@ -76,41 +134,39 @@ export default function Inscription() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <View style={{ gap: S.sm }}>
-          <T variant="small" style={{ color: C.muted }}>
-            Tournoi
-          </T>
-          <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: t.name }))} />
-          {!!selected?.price && (
-            <T variant="small" style={{ color: C.gold }}>
-              Inscription : {selected.price}, à payer juste après pour la valider.
-            </T>
-          )}
-        </View>
-        <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
-        <Field
-          label="Téléphone"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="06 12 34 56 78"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-        />
-        <Field
-          label="Un mot pour la FIFAC (optionnel)"
-          value={message}
-          onChangeText={setMessage}
-          multiline
-          placeholder="Équipe souhaitée, dispo…"
-        />
-        {error && <ErrorBox message={error} />}
-        <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />
-        <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
-          Tes infos servent uniquement à l&apos;organisation des tournois FIFAC.
+    <>
+      <View style={{ gap: S.sm }}>
+        <T variant="small" style={{ color: C.muted }}>
+          Tournoi
         </T>
-      </Screen>
-    </KeyboardAvoidingView>
+        <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: t.name }))} />
+        {!!selected?.price && (
+          <T variant="small" style={{ color: C.gold }}>
+            Inscription : {selected.price}, à payer juste après pour la valider.
+          </T>
+        )}
+      </View>
+      <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
+      <Field
+        label="Téléphone"
+        value={phone}
+        onChangeText={setPhone}
+        placeholder="06 12 34 56 78"
+        keyboardType="phone-pad"
+        autoComplete="tel"
+      />
+      <Field
+        label="Un mot pour la FIFAC (optionnel)"
+        value={message}
+        onChangeText={setMessage}
+        multiline
+        placeholder="Équipe souhaitée, dispo…"
+      />
+      {error && <ErrorBox message={error} />}
+      <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />
+      <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
+        Tes infos servent uniquement à l&apos;organisation des tournois FIFAC.
+      </T>
+    </>
   );
 }

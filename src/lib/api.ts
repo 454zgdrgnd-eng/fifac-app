@@ -106,7 +106,7 @@ export async function getHome(): Promise<HomeData> {
     getTournaments(),
     backend.list<Match>('matches', { eq: { status: 'en_direct' } }),
     backend.list<Match>('matches', { eq: { status: 'termine' }, order: { column: 'kickoff', ascending: false }, limit: 3 }),
-    getArticles(1),
+    getArticles(12),
     backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false }, limit: 1 }),
     getMonthlyAwards().catch(() => [] as MonthlyAward[]),
     avatarMap(),
@@ -116,7 +116,7 @@ export async function getHome(): Promise<HomeData> {
   const weekly = await withTotw(withAvatars(weeklyRaw, avatars));
   const lastMonth = monthlyAll[0]?.month;
   const monthly = monthlyAll.filter((m) => m.month === lastMonth);
-  return { weekly: weekly[0] ?? null, monthly, monthlyAll, tournaments, live, recent, teams, article: articles[0] ?? null };
+  return { weekly: weekly[0] ?? null, monthly, monthlyAll, tournaments, live, recent, teams, article: articles.find((a) => a.category !== 'fsf') ?? null };
 }
 
 /* ---------- Compte connecté ---------- */

@@ -1,5 +1,7 @@
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { NotificationRouter } from '@/components/notification-router';
@@ -23,6 +25,10 @@ export default function RootLayout() {
   const { loading, member } = useMember();
   // Connexion / création de profil → accueil ; déconnexion → page visiteur
   const was = useRef<boolean | null>(null);
+  // Appli en portrait ; seul l'écran géant passe en paysage
+  useEffect(() => {
+    if (Platform.OS !== 'web') ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, []);
   useEffect(() => {
     if (loading) return;
     if (was.current !== null && was.current !== member) router.replace(member ? '/' : '/bienvenue');
@@ -75,6 +81,8 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/pari/[id]" options={{ title: 'Pari' }} />
           <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
           <Stack.Screen name="admin/membres" options={{ title: "Membres de l'appli" }} />
+          <Stack.Screen name="admin/arbitres" options={{ title: 'Arbitres' }} />
+          <Stack.Screen name="ecran/[id]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
           <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
           <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />

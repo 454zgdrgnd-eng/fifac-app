@@ -132,13 +132,17 @@ export async function createTestCompetition(refereeId: string) {
       status: done ? 'termine' : live ? 'en_direct' : 'a_venir',
       motm_player_id: done ? h.players[3] : null,
       penalties: null,
+      duration_min: 10,
+      // Match en direct : chrono lancé il y a 4 minutes
+      clock_started_at: live ? new Date(Date.now() - 4 * 60_000).toISOString() : null,
+      clock_elapsed_ms: done ? 10 * 60_000 : 0,
     });
     if (done) {
       await backend.upsert('goals', { id: uuid(), match_id: id, player_id: h.players[3], team_id: h.id, minute: 4 });
       await backend.upsert('goals', { id: uuid(), match_id: id, player_id: a.players[4], team_id: a.id, minute: 9 });
       await backend.upsert('goals', { id: uuid(), match_id: id, player_id: h.players[4], team_id: h.id, minute: 17 });
     }
-    if (live) await backend.upsert('goals', { id: uuid(), match_id: id, player_id: h.players[2], team_id: h.id, minute: 6 });
+    if (live) await backend.upsert('goals', { id: uuid(), match_id: id, player_id: h.players[2], team_id: h.id, minute: 2 });
   }
 
   await backend.upsert('tournament_referees', { id: uuid(), tournament_id: tid, profile_id: refereeId });

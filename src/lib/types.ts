@@ -55,6 +55,14 @@ export interface Match {
   status: MatchStatus;
   motm_player_id: string | null; // homme du match officiel
   penalties?: string | null; // ex. « 3–1 aux tirs au but »
+  /** Chrono de l'arbitre : durée du match, départ (en cours) et temps déjà joué (pauses). */
+  duration_min?: number | null;
+  clock_started_at?: string | null;
+  clock_elapsed_ms?: number | null;
+  /** Buts contre son camp (ne comptent pas pour le buteur) : équipe qui en profite. */
+  own_goals?: { player_id: string; team_id: string; minute: number | null }[] | null;
+  /** Cartons : J jaune, R rouge. */
+  cards?: { player_id: string; color: 'J' | 'R'; minute: number | null }[] | null;
 }
 
 export interface Goal {

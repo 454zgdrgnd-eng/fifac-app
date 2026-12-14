@@ -74,6 +74,7 @@ export default function TestArbitre() {
       {test ? (
         <>
           <Button title="Ouvrir l'espace arbitre" icon="flag" onPress={() => router.push('/arbitre')} />
+          <Button title="Écran géant (télé)" icon="tv-outline" variant="ghost" onPress={() => router.push(`/ecran/${test.id}`)} />
           <Button title="Voir la compétition" icon="trophy-outline" variant="ghost" onPress={() => router.push(`/tournoi/${test.id}`)} />
           <Button title="Repartir de zéro" icon="refresh" variant="ghost" onPress={create} loading={busy === 'create'} disabled={!!busy} />
           <Button

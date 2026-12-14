@@ -9,6 +9,7 @@ import { pagesOf } from '@/lib/journal-pages';
 import { Card, Pill, Row, T, TeamDot } from './ui';
 import { CompIcon } from './comp-icon';
 import { PdfView } from './pdf-view';
+import { LiveClock } from './live-clock';
 import { UneCover } from './une-pages';
 
 export function MatchStatusPill({ match }: { match: Match }) {
@@ -38,7 +39,10 @@ export function MatchCard({ match, teams, href }: { match: Match; teams: Team[];
         <T variant="small" style={{ color: C.muted }}>
           {match.stage}
         </T>
-        <MatchStatusPill match={match} />
+        <Row style={{ gap: 8 }}>
+          <LiveClock match={match} />
+          <MatchStatusPill match={match} />
+        </Row>
       </Row>
       <TeamLine name={home?.name ?? '?'} color={home?.color} score={played ? match.home_score : null} bold={homeWin} />
       <TeamLine name={away?.name ?? '?'} color={away?.color} score={played ? match.away_score : null} bold={awayWin} />

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LiveClock } from '@/components/live-clock';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -15,7 +16,7 @@ import type { Team } from '@/lib/types';
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: b, error, loading, refreshing, refresh } = useLoad(() => getMatchBundle(id), [id], 15_000);
+  const { data: b, error, loading, refreshing, refresh } = useLoad(() => getMatchBundle(id), [id], 5_000);
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Match introuvable" />;
 
@@ -23,6 +24,11 @@ export default function MatchScreen() {
   const played = m.status !== 'a_venir';
   const official = players.find((p) => p.id === m.motm_player_id);
   const final = isFinal(m.stage);
+  // Buts et buts contre son camp, dans l'ordre (un CSC s'affiche du côté de l'équipe qui en profite)
+  const timeline = [
+    ...goals.map((g) => ({ id: g.id, player_id: g.player_id, team_id: g.team_id, minute: g.minute, own: false })),
+    ...(m.own_goals ?? []).map((g, i) => ({ id: `csc${i}`, player_id: g.player_id, team_id: g.team_id, minute: g.minute, own: true })),
+  ].sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0));
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -30,6 +36,7 @@ export default function MatchScreen() {
 
       <Card style={{ alignItems: 'center', paddingVertical: S.xl, gap: S.md }}>
         <MatchStatusPill match={m} />
+        <LiveClock match={m} style={{ fontSize: 28 }} />
         <Row style={{ width: '100%', justifyContent: 'space-between' }}>
           <TeamBlock team={home} />
           <Text style={styles.bigScore}>{played ? `${m.home_score} - ${m.away_score}` : 'vs'}</Text>
@@ -42,12 +49,12 @@ export default function MatchScreen() {
         </T>
       </Card>
 
-      {goals.length > 0 && (
+      {timeline.length > 0 && (
         <>
           <SectionTitle>Buteurs</SectionTitle>
           {/* Frise centrée : buts de l'équipe à domicile à gauche, minute au milieu, l'autre équipe à droite */}
           <Card style={{ gap: S.sm }}>
-            {goals.map((g) => {
+            {timeline.map((g) => {
               const p = players.find((x) => x.id === g.player_id);
               const isHome = g.team_id === m.home_team_id;
               const who = (
@@ -57,6 +64,7 @@ export default function MatchScreen() {
                   {!isHome && <Face name={p?.name ?? '?'} id={p?.profile_id} size={28} />}
                   <T style={{ fontWeight: '700', flexShrink: 1, textAlign: isHome ? 'right' : 'left' }} numberOfLines={2}>
                     {p?.name ?? '?'}
+                    {g.own ? ' (csc)' : ''}
                   </T>
                   {isHome && <Face name={p?.name ?? '?'} id={p?.profile_id} size={28} />}
                 </Pressable>

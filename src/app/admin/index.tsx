@@ -87,7 +87,8 @@ function Dashboard() {
         <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
-        <ListRow icon="flag" title="Tester le mode arbitre" value="Simulation" onPress={go('/admin/test-arbitre')} />
+        <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />
+        <ListRow icon="flask" title="Tester le mode arbitre" value="Simulation" onPress={go('/admin/test-arbitre')} />
       </ListGroup>
 
       <ListGroup title="Récompenses et cartes">

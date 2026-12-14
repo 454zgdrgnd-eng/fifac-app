@@ -3,7 +3,7 @@
     "name": "FIFAC",
     "slug": "fifac",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "fifac",
     "userInterfaceStyle": "dark",
@@ -54,6 +54,12 @@
           "photosPermission": "La FIFAC a besoin d'accéder à tes photos pour que tu puisses publier tes photos de foot et les meilleurs moments.",
           "cameraPermission": "La FIFAC a besoin de l'appareil photo pour que tu puisses prendre et publier des photos et vidéos de foot.",
           "microphonePermission": "La FIFAC a besoin du micro pour enregistrer le son de tes vidéos de foot."
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
         }
       ]
     ],

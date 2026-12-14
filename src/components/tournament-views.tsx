@@ -1,10 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { computeStandings, topScorers, type TournamentBundle } from '@/lib/api';
 import { AWARD_LABELS, type AwardCategory } from '@/lib/types';
 import { C, S } from '@/constants/theme';
+import { tap } from '@/lib/haptics';
+import { normName } from '@/lib/names';
 import { MatchCard } from './cards';
+import { Face } from './face';
 import { Card, Empty, Row, SectionTitle, T, TeamDot, type IconName } from './ui';
 
 /** Équipe technique qui range les joueurs récompensés hors de l'équipe gagnante : jamais affichée. */
@@ -92,6 +96,12 @@ export function StandingsView({ b }: { b: TournamentBundle }) {
   );
 }
 
+/** Ouvre la fiche (et la carte) d'un joueur cité dans un tournoi. */
+function openPlayer(p: { name: string; profile_id?: string | null }) {
+  tap();
+  router.push({ pathname: '/joueur/[id]', params: { id: p.profile_id ?? `n:${normName(p.name)}` } });
+}
+
 export function TeamsView({ b: all }: { b: TournamentBundle }) {
   const b = { ...all, teams: realTeams(all) };
   if (!b.teams.length) return <Empty title="Équipes pas encore révélées" text="Révélation en live sur Foot Sans Filtre." />;
@@ -113,15 +123,14 @@ export function TeamsView({ b: all }: { b: TournamentBundle }) {
               )}
             </Row>
             {ps.map((p) => (
-              <Row key={p.id} style={{ justifyContent: 'space-between' }}>
-                <Row>
-                  <Text style={styles.num}>{p.number ?? ''}</Text>
-                  <T>{p.name}</T>
+              <Pressable key={p.id} onPress={() => openPlayer(p)}>
+                <Row style={{ paddingVertical: 2 }}>
+                  {!!p.number && <Text style={styles.num}>{p.number}</Text>}
+                  <Face name={p.name} id={p.profile_id} size={30} />
+                  <T style={{ flex: 1 }}>{p.name}</T>
+                  <Ionicons name="chevron-forward" size={14} color={C.faint} />
                 </Row>
-                <T variant="small" style={{ color: C.muted }}>
-                  {p.position ?? ''}
-                </T>
-              </Row>
+              </Pressable>
             ))}
             {!ps.length && (
               <T variant="small" style={{ color: C.muted }}>
@@ -152,23 +161,35 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
   };
   const declared = b.awards.some((a) => a.category === 'soulier_or');
   const soulier = declared ? null : scorers[0];
-  const awards: { cat: AwardCategory; name: string; team?: string; extra?: string }[] = [];
+  const awards: { cat: AwardCategory; name: string; profileId?: string | null; team?: string; extra?: string }[] = [];
   if (soulier) {
-    awards.push({ cat: 'soulier_or', name: soulier.player.name, team: teamOf(soulier.player.id)?.name, extra: `${soulier.goals} buts` });
+    awards.push({
+      cat: 'soulier_or',
+      name: soulier.player.name,
+      profileId: soulier.player.profile_id,
+      team: teamOf(soulier.player.id)?.name,
+      extra: `${soulier.goals} buts`,
+    });
   }
   b.awards
     .filter((a) => declared || a.category !== 'soulier_or')
     .forEach((a) => {
       const p = b.players.find((x) => x.id === a.player_id);
       const team = teamOf(p?.id ?? '');
-      if (p) awards.push({ cat: a.category, name: p.name, team: team && team.name !== OTHERS_TEAM ? team.name : undefined });
+      if (p)
+        awards.push({
+          cat: a.category,
+          name: p.name,
+          profileId: p.profile_id,
+          team: team && team.name !== OTHERS_TEAM ? team.name : undefined,
+        });
     });
 
   return (
     <>
       {!awards.length && <Empty icon="trophy-outline" title="Récompenses à venir" />}
       {awards.map((a) => (
-        <Card key={a.cat + a.name} gold={a.cat === 'soulier_or'}>
+        <Card key={a.cat + a.name} gold={a.cat === 'soulier_or'} onPress={() => openPlayer({ name: a.name, profile_id: a.profileId })}>
           <Row>
             <View style={styles.awardIcon}>
               <Ionicons name={AWARD_ICONS[a.cat]} size={20} color={C.gold} />
@@ -182,6 +203,7 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
                 {[a.team, a.extra].filter(Boolean).join(' · ')}
               </T>
             </View>
+            <Face name={a.name} id={a.profileId} size={48} />
           </Row>
         </Card>
       ))}
@@ -208,6 +230,7 @@ export function ScorersList({
         <Row key={s.player.id} style={{ justifyContent: 'space-between' }}>
           <Row style={{ flex: 1 }}>
             <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+            <Face name={s.player.name} id={s.player.profile_id} size={32} />
             <View style={{ flex: 1 }}>
               <T style={{ fontWeight: '600' }}>{s.player.name}</T>
               <T variant="small" style={{ color: C.muted }}>

@@ -263,7 +263,7 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   // Prochain five (pas encore noté, pas encore passé de plus de 3 h)
   const nextFive = fives.find((f) => !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ?? null;
   const nextSignups = nextFive
-    ? (await backend.list<FiveSignup>('five_signups', { eq: { five_id: nextFive.id } })).map((s) => s.user_id)
+    ? (await backend.list<FiveSignup>('five_signups', { eq: { five_id: nextFive.id } })).flatMap((s) => (s.user_id ? [s.user_id] : []))
     : [];
   const myLineup = me && nextFive ? lineups.find((l) => l.user_id === me && l.five_id === nextFive.id)?.players ?? null : null;
 

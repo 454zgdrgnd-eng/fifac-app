@@ -37,7 +37,11 @@ export async function getFive(id: string): Promise<FiveBundle | null> {
   const careers = await getCareersCached().catch(() => [] as Career[]);
   const views: SignupView[] = signups.map((s) => ({
     ...s,
-    pseudo: careers.find((c) => c.profile.id === s.user_id)?.cardName ?? profiles.find((p) => p.id === s.user_id)?.pseudo ?? 'Joueur',
+    pseudo:
+      s.guest_name ??
+      careers.find((c) => c.profile.id === s.user_id)?.cardName ??
+      profiles.find((p) => p.id === s.user_id)?.pseudo ??
+      'Joueur',
     paid: payments.find((p) => p.id === s.id)?.paid ?? false,
   }));
   const confirmed = views.slice(0, five.capacity);
@@ -50,7 +54,23 @@ export async function getFive(id: string): Promise<FiveBundle | null> {
 export async function joinFive(fiveId: string) {
   const me = await backend.userId();
   if (!me) throw new FriendlyError('Connecte-toi pour réserver ta place.');
+  const mine = await backend.list<FiveSignup>('five_signups', { eq: { five_id: fiveId, user_id: me } });
+  if (mine.length) throw new FriendlyError('Tu es déjà inscrit à ce five.');
   await backend.insert('five_signups', { five_id: fiveId, user_id: me });
+}
+
+/** Président : ajouter quelqu'un à un five à la main (avec son compte s'il en a un, sinon juste son nom). */
+export async function addManualFiveSignup(fiveId: string, name: string, profileId: string | null, paid: boolean) {
+  if (name.trim().length < 2) throw new FriendlyError('Écris le prénom et le nom.');
+  const all = await backend.list<FiveSignup>('five_signups', { eq: { five_id: fiveId } });
+  if (profileId && all.some((s) => s.user_id === profileId)) throw new FriendlyError(`${name.trim()} est déjà inscrit à ce five.`);
+  if (all.some((s) => s.guest_name && s.guest_name.trim().toLowerCase() === name.trim().toLowerCase()))
+    throw new FriendlyError(`${name.trim()} est déjà inscrit à ce five.`);
+  await backend.insert('five_signups', { five_id: fiveId, user_id: profileId, guest_name: profileId ? null : name.trim() });
+  if (paid) {
+    const added = (await backend.list<FiveSignup>('five_signups', { eq: { five_id: fiveId } })).at(-1);
+    if (added) await backend.upsert('five_payments', { id: added.id, paid: true });
+  }
 }
 
 export async function leaveFive(signupId: string) {

@@ -29,7 +29,7 @@ export default function FiveScreen() {
     }
   };
 
-  const noteOf = (u: string) => ratings.data?.find((r) => r.user_id === u)?.rating ?? null;
+  const noteOf = (u: string | null) => (u ? (ratings.data?.find((r) => r.user_id === u)?.rating ?? null) : null);
   const line = (s: SignupView, i: number) => (
     <Row key={s.id} style={{ justifyContent: 'space-between', minHeight: 32 }}>
       <Row style={{ flex: 1 }}>

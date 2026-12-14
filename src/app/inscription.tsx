@@ -5,10 +5,10 @@ import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
 import { PayButton } from '@/components/pay-button';
-import { Button, Chips, Empty, ErrorBox, Field, Loading, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { getTournaments, submitRegistration } from '@/lib/api';
+import { getMyRegistrations, getTournaments, submitRegistration } from '@/lib/api';
 import { getFive, getFives, type FiveBundle } from '@/lib/fives';
 import type { Tournament } from '@/lib/types';
 
@@ -19,6 +19,7 @@ export default function Inscription() {
   const params = useLocalSearchParams<{ t?: string; five?: string }>();
   const { data, loading } = useLoad(getTournaments);
   const fives = useLoad(getUpcomingFives);
+  const mine = useLoad(getMyRegistrations);
   const open = data?.filter((t) => t.registrations_open && !t.test) ?? [];
   const [chosen, setTab] = useState<Tab | null>(params.five ? 'fives' : params.t ? 'tournois' : null);
   if ((loading && !data) || !fives.data) return <Loading />;
@@ -37,7 +38,7 @@ export default function Inscription() {
           ]}
         />
         {tab === 'tournois' ? (
-          <TournamentForm open={open} initial={params.t ?? null} />
+          <TournamentForm open={open} initial={params.t ?? null} mine={mine.data ?? []} onDone={mine.reload} />
         ) : fives.data.length ? (
           <>
             <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
@@ -69,7 +70,17 @@ async function getUpcomingFives(): Promise<FiveBundle[]> {
   return (await Promise.all(next.map((f) => getFive(f.id)))).filter(Boolean) as FiveBundle[];
 }
 
-function TournamentForm({ open, initial }: { open: Tournament[]; initial: string | null }) {
+function TournamentForm({
+  open,
+  initial,
+  mine,
+  onDone,
+}: {
+  open: Tournament[];
+  initial: string | null;
+  mine: string[];
+  onDone: () => void;
+}) {
   const [picked, setTid] = useState<string | null>(initial);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -111,7 +122,9 @@ function TournamentForm({ open, initial }: { open: Tournament[]; initial: string
     );
   }
 
-  const valid = !!tid && name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 8;
+  // Une seule inscription par compte et par tournoi
+  const already = !!tid && mine.includes(tid);
+  const valid = !!tid && !already && name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 8;
 
   const submit = async () => {
     if (!tid) return;
@@ -126,6 +139,7 @@ function TournamentForm({ open, initial }: { open: Tournament[]; initial: string
         message: message.trim() || null,
       });
       setDone(true);
+      onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur lors de l'envoi");
     } finally {
@@ -139,31 +153,44 @@ function TournamentForm({ open, initial }: { open: Tournament[]; initial: string
         <T variant="small" style={{ color: C.muted }}>
           Tournoi
         </T>
-        <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: t.name }))} />
+        <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: mine.includes(t.id) ? `${t.name} ✓` : t.name }))} />
         {!!selected?.price && (
           <T variant="small" style={{ color: C.gold }}>
             Inscription : {selected.price}, à payer juste après pour la valider.
           </T>
         )}
       </View>
-      <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
-      <Field
-        label="Téléphone"
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="06 12 34 56 78"
-        keyboardType="phone-pad"
-        autoComplete="tel"
-      />
-      <Field
-        label="Un mot pour la FIFAC (optionnel)"
-        value={message}
-        onChangeText={setMessage}
-        multiline
-        placeholder="Équipe souhaitée, dispo…"
-      />
+      {already ? (
+        <Card gold style={{ alignItems: 'center', gap: S.sm }}>
+          <Ionicons name="checkmark-circle" size={40} color={C.gold} />
+          <T style={{ fontWeight: '800', textAlign: 'center' }}>Tu es déjà inscrit à {selected?.name}</T>
+          <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+            Une seule inscription par compte. Pour inscrire quelqu&apos;un d&apos;autre, il doit le faire depuis son compte, ou demander au
+            président.
+          </T>
+        </Card>
+      ) : (
+        <>
+          <Field label="Prénom et nom" value={name} onChangeText={setName} placeholder="Ex. Karim B." autoComplete="name" />
+          <Field
+            label="Téléphone"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="06 12 34 56 78"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
+          <Field
+            label="Un mot pour la FIFAC (optionnel)"
+            value={message}
+            onChangeText={setMessage}
+            multiline
+            placeholder="Équipe souhaitée, dispo…"
+          />
+        </>
+      )}
       {error && <ErrorBox message={error} />}
-      <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />
+      {!already && <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />}
       <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
         Tes infos servent uniquement à l&apos;organisation des tournois FIFAC.
       </T>

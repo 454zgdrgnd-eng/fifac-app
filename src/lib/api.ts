@@ -1,6 +1,6 @@
 import { DEMO_MODE } from '@/config';
 
-import { backend } from './backend';
+import { backend, FriendlyError } from './backend';
 import { normName } from './names';
 import { avatarMap, getMonthlyAwards, withAvatars, withTotw } from './player-photo';
 import type {
@@ -116,7 +116,16 @@ export async function getHome(): Promise<HomeData> {
   const weekly = await withTotw(withAvatars(weeklyRaw, avatars));
   const lastMonth = monthlyAll[0]?.month;
   const monthly = monthlyAll.filter((m) => m.month === lastMonth);
-  return { weekly: weekly[0] ?? null, monthly, monthlyAll, tournaments, live, recent, teams, article: articles.find((a) => a.category !== 'fsf') ?? null };
+  return {
+    weekly: weekly[0] ?? null,
+    monthly,
+    monthlyAll,
+    tournaments,
+    live,
+    recent,
+    teams,
+    article: articles.find((a) => a.category !== 'fsf') ?? null,
+  };
 }
 
 /* ---------- Compte connecté ---------- */
@@ -199,7 +208,40 @@ export async function castOrganizerVote(matchId: string, playerId: string) {
 
 /* ---------- Inscriptions ---------- */
 
-export const submitRegistration = (r: Omit<Registration, 'id' | 'created_at'>) => backend.insert('registrations', r);
+/** Inscription à un tournoi : une seule par compte. */
+export async function submitRegistration(r: Omit<Registration, 'id' | 'created_at' | 'user_id' | 'manual'>) {
+  const me = await backend.userId();
+  if (!me) throw new FriendlyError('Connecte-toi pour t’inscrire.');
+  const mine = await backend.list<Registration>('registrations', { eq: { tournament_id: r.tournament_id, user_id: me } });
+  if (mine.length) throw new FriendlyError('Tu es déjà inscrit à ce tournoi : une seule inscription par compte.');
+  await backend.insert('registrations', { ...r, user_id: me });
+}
+
+/** Tournois où mon compte est déjà inscrit. */
+export async function getMyRegistrations(): Promise<string[]> {
+  const me = await backend.userId();
+  if (!me) return [];
+  const mine = await backend.list<Registration>('registrations', { eq: { user_id: me } }).catch(() => [] as Registration[]);
+  return mine.map((r) => r.tournament_id);
+}
+
+/** Président : inscription ajoutée à la main (quelqu'un sans compte, ou inscrit par téléphone). */
+export async function addManualRegistration(tournamentId: string, fullName: string, phone: string, paid: boolean) {
+  if (fullName.trim().length < 2) throw new FriendlyError('Écris le prénom et le nom.');
+  const all = await backend.list<Registration>('registrations', { eq: { tournament_id: tournamentId } });
+  if (all.some((r) => r.full_name.trim().toLowerCase() === fullName.trim().toLowerCase()))
+    throw new FriendlyError(`${fullName.trim()} est déjà inscrit.`);
+  await backend.insert('registrations', {
+    tournament_id: tournamentId,
+    full_name: fullName.trim(),
+    phone: phone.trim(),
+    position: null,
+    message: null,
+    paid,
+    manual: true,
+    user_id: null,
+  });
+}
 
 /* ---------- Calculs ---------- */
 
@@ -353,7 +395,9 @@ export async function getChampions(limit = 3, only?: RegExp): Promise<Champion[]
 
 export async function getLastEvent(): Promise<LastEvent | null> {
   const tournaments = await backend.list<Tournament>('tournaments');
-  const t = tournaments.filter((x) => x.status === 'termine' && !x.test && x.date).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+  const t = tournaments
+    .filter((x) => x.status === 'termine' && !x.test && x.date)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
   if (!t) return null;
   const [teams, players, matches, goals, awards] = await Promise.all([
     backend.list<Team>('teams', { eq: { tournament_id: t.id } }),

@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
-import { Card, Chips, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { PlayerNameInput } from '@/components/profile-picker';
+import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getTournaments } from '@/lib/api';
+import { addManualRegistration, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { getFive, leaveFive, setPaid } from '@/lib/fives';
+import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
 import type { Five, Registration, Tournament } from '@/lib/types';
 
 /** Un événement où l'on s'inscrit : un five ou une compétition. */
@@ -38,11 +39,24 @@ export default function AdminInscriptions() {
       // Les compétitions qui ont des inscrits ou des inscriptions ouvertes
       ...tournaments
         .filter((t: Tournament) => t.registrations_open || regs.some((r) => r.tournament_id === t.id))
-        .map((t: Tournament) => ({ key: `t:${t.id}`, kind: 'tournoi' as const, id: t.id, label: t.name, date: t.date, price: t.price ?? null })),
+        .map((t: Tournament) => ({
+          key: `t:${t.id}`,
+          kind: 'tournoi' as const,
+          id: t.id,
+          label: t.name,
+          date: t.date,
+          price: t.price ?? null,
+        })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
     return { regs, evs };
   });
   const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newProfile, setNewProfile] = useState<string | null>(null);
+  const [newPhone, setNewPhone] = useState('');
+  const [newPaid, setNewPaid] = useState(false);
+  const [busy, setBusy] = useState(false);
   const ev = base.data?.evs.find((e) => e.key === picked) ?? base.data?.evs[0] ?? null;
   const five = useLoad(async () => (ev?.kind === 'five' ? getFive(ev.id) : null), [ev?.key]);
 
@@ -56,12 +70,24 @@ export default function AdminInscriptions() {
   const lines: Line[] =
     ev?.kind === 'five'
       ? [
-          ...(five.data?.confirmed ?? []).map((s) => ({ id: s.id, name: s.pseudo, profileId: s.user_id, paid: !!s.paid })),
+          ...(five.data?.confirmed ?? []).map((s) => ({
+            id: s.id,
+            name: s.pseudo,
+            profileId: s.user_id,
+            paid: !!s.paid,
+            note: s.guest_name ? 'Ajouté par le président' : null,
+          })),
           ...(five.data?.waitlist ?? []).map((s) => ({ id: s.id, name: s.pseudo, profileId: s.user_id, paid: !!s.paid, waiting: true })),
         ]
       : base.data.regs
           .filter((r) => r.tournament_id === ev?.id)
-          .map((r) => ({ id: r.id, name: r.full_name, paid: !!r.paid, phone: r.phone, note: r.message }));
+          .map((r) => ({
+            id: r.id,
+            name: r.full_name,
+            paid: !!r.paid,
+            phone: r.phone,
+            note: r.manual ? 'Ajouté par le président' : r.message,
+          }));
   const paid = lines.filter((l) => l.paid && !l.waiting).length;
   const inList = lines.filter((l) => !l.waiting).length;
 
@@ -74,6 +100,28 @@ export default function AdminInscriptions() {
       toast('Erreur', String(e));
     }
   };
+  // Ajout à la main : quelqu'un qui s'inscrit par téléphone, ou sans compte
+  const addManual = async () => {
+    if (!ev) return;
+    setBusy(true);
+    try {
+      if (ev.kind === 'five')
+        await addManualFiveSignup(ev.id, newName, newProfile && !newProfile.startsWith('n:') ? newProfile : null, newPaid);
+      else await addManualRegistration(ev.id, newName, newPhone, newPaid);
+      toast('Inscrit ajouté', `${newName.trim()} est dans la liste.`);
+      setNewName('');
+      setNewProfile(null);
+      setNewPhone('');
+      setNewPaid(false);
+      setAdding(false);
+      reload();
+    } catch (e) {
+      toast('Oups', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = (l: Line) =>
     confirm(`Retirer ${l.name} ?`, '', async () => {
       try {
@@ -108,6 +156,48 @@ export default function AdminInscriptions() {
         )}
       </Row>
 
+      {adding ? (
+        <Card gold style={{ gap: S.md }}>
+          <T style={{ fontWeight: '800' }}>Ajouter une inscription · {ev?.label}</T>
+          <PlayerNameInput
+            label="Prénom et nom"
+            name={newName}
+            profileId={newProfile}
+            onChange={(n, pid) => {
+              setNewName(n);
+              setNewProfile(pid);
+            }}
+          />
+          {ev?.kind === 'tournoi' && (
+            <Field
+              label="Téléphone (facultatif)"
+              value={newPhone}
+              onChangeText={setNewPhone}
+              keyboardType="phone-pad"
+              placeholder="06 12 34 56 78"
+            />
+          )}
+          {!!ev?.price && (
+            <Pressable
+              onPress={() => setNewPaid(!newPaid)}
+              style={[styles.pill, { alignSelf: 'flex-start' }, newPaid && { borderColor: C.green }]}>
+              <Ionicons name={newPaid ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={newPaid ? C.green : C.faint} />
+              <Text style={[styles.pillText, { color: newPaid ? C.green : C.faint }]}>{newPaid ? 'Déjà payé' : 'Pas encore payé'}</Text>
+            </Pressable>
+          )}
+          <Row style={{ gap: S.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button title="Annuler" variant="ghost" onPress={() => setAdding(false)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Ajouter" icon="person-add" onPress={addManual} loading={busy} disabled={newName.trim().length < 2} />
+            </View>
+          </Row>
+        </Card>
+      ) : (
+        <Button title="Ajouter une inscription à la main" icon="person-add-outline" variant="ghost" onPress={() => setAdding(true)} />
+      )}
+
       {!lines.length ? (
         <T style={{ color: C.muted, textAlign: 'center' }}>Personne pour l&apos;instant.</T>
       ) : (
@@ -123,7 +213,7 @@ export default function AdminInscriptions() {
                   </T>
                   {!!l.note && (
                     <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
-                      « {l.note} »
+                      {l.note === 'Ajouté par le président' ? l.note : `« ${l.note} »`}
                     </T>
                   )}
                 </View>

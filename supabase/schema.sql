@@ -1014,3 +1014,20 @@ alter table public.matches add column if not exists clock_started_at timestamptz
 alter table public.matches add column if not exists clock_elapsed_ms bigint;
 alter table public.matches add column if not exists own_goals jsonb;
 alter table public.matches add column if not exists cards jsonb;
+
+-- Inscriptions aux tournois : une seule par compte ; le président peut en ajouter à la main
+alter table public.registrations add column if not exists user_id uuid references public.profiles(id) on delete set null;
+alter table public.registrations add column if not exists manual boolean not null default false;
+create unique index if not exists registrations_un_par_compte on public.registrations (tournament_id, user_id) where user_id is not null;
+drop policy if exists "s'inscrire" on public.registrations;
+create policy "s'inscrire" on public.registrations for insert with check (
+  (user_id = auth.uid() and exists (select 1 from public.tournaments t where t.id = tournament_id and t.registrations_open))
+  or public.is_admin()
+);
+create policy "voir sa propre inscription" on public.registrations for select using (user_id = auth.uid());
+create policy "admin modifie inscriptions" on public.registrations for update using (public.is_admin());
+
+-- Fives : inscrits ajoutés à la main par le président (avec ou sans compte)
+alter table public.five_signups alter column user_id drop not null;
+alter table public.five_signups add column if not exists guest_name text;
+create policy "président inscrit à la main" on public.five_signups for insert with check (public.is_admin());

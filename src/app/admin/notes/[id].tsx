@@ -20,6 +20,8 @@ export default function NotesFive() {
 
   if (!ok || !data?.b) return <Loading />;
   const b = data.b;
+  // Les inscrits ajoutés à la main sans compte ne sont pas notés (pas de FIFAC Manager)
+  const people = b.confirmed.filter((s): s is typeof s & { user_id: string } => !!s.user_id);
   const value = (u: string) => edits[u] ?? data.ratings.find((r) => r.user_id === u)?.rating ?? 6;
   const set = (u: string, d: number) => setEdits((n) => ({ ...n, [u]: Math.min(10, Math.max(0, value(u) + d)) }));
 
@@ -27,7 +29,7 @@ export default function NotesFive() {
     setBusy(true);
     try {
       const notes: Record<string, number> = {};
-      b.confirmed.forEach((s) => {
+      people.forEach((s) => {
         if (!absent[s.user_id]) notes[s.user_id] = value(s.user_id);
       });
       await saveRatings(id, notes);
@@ -47,7 +49,7 @@ export default function NotesFive() {
         Note de 0 à 10. Touche « absent ? » pour un inscrit qui n&apos;est pas venu : il aura 0 dans FIFAC Manager.
       </T>
       <Card style={{ gap: S.md }}>
-        {b.confirmed.map((s) => {
+        {people.map((s) => {
           const off = !!absent[s.user_id];
           const v = value(s.user_id);
           return (

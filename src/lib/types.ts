@@ -103,6 +103,10 @@ export interface Registration {
   message: string | null;
   created_at: string;
   paid?: boolean; // coché par les admins
+  /** Compte qui a fait l'inscription (une seule par compte et par tournoi). */
+  user_id?: string | null;
+  /** Ajoutée à la main par le président. */
+  manual?: boolean | null;
 }
 
 export interface WeeklyPlayer {
@@ -276,7 +280,9 @@ export interface Five {
 export interface FiveSignup {
   id: string;
   five_id: string;
-  user_id: string;
+  user_id: string | null;
+  /** Inscrit ajouté à la main par le président (sans compte). */
+  guest_name?: string | null;
   created_at: string;
 }
 

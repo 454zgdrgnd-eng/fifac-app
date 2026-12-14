@@ -340,7 +340,7 @@ export async function getPlayerChoices(ctx?: {
   } else if (ctx?.five_id) {
     const signups = await backend.list<FiveSignup>('five_signups', { eq: { five_id: ctx.five_id } });
     const profiles = await backend.list<Profile>('profiles');
-    signups.forEach((s) => add(profiles.find((p) => p.id === s.user_id)?.pseudo ?? '', s.user_id));
+    signups.forEach((s) => add(s.guest_name ?? profiles.find((p) => p.id === s.user_id)?.pseudo ?? '', s.user_id));
   } else if (scope !== 'free') {
     const [season, signups, profiles] = await Promise.all([
       getSeason().catch(() => null),
@@ -348,7 +348,7 @@ export async function getPlayerChoices(ctx?: {
       backend.list<Profile>('profiles'),
     ]);
     season?.players.forEach((p) => add(p.name, p.profileId));
-    signups.forEach((s) => add(profiles.find((p) => p.id === s.user_id)?.pseudo ?? '', s.user_id));
+    signups.forEach((s) => add(s.guest_name ?? profiles.find((p) => p.id === s.user_id)?.pseudo ?? '', s.user_id));
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }

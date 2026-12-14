@@ -10,7 +10,7 @@ import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
 import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { daysUntil, fmtDate, getChampions, getHome, type Champion } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { tap } from '@/lib/haptics';
 import type { WeeklyTeam } from '@/lib/types';
@@ -19,6 +19,7 @@ export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
   const champs = useLoad(() => getChampions(1, /coupe du monde/i));
+  const me = useLoad(getMe);
 
   if (loading && !data) return <Loading />;
 
@@ -41,6 +42,8 @@ export default function Home() {
       </Row>
     </Card>
   );
+  // Compétition (pas terminée) où je suis désigné arbitre.
+  const refT = data?.tournaments.find((t) => t.status !== 'termine' && me.data?.refTournaments.includes(t.id));
   const fiveCard = five.data && <FiveCard key="f" b={five.data} onChange={five.reload} compact />;
   // Le rendez-vous le plus proche passe toujours en premier.
   const fiveFirst = !!five.data && (!next || new Date(five.data.five.date).getTime() < new Date(next.date!).getTime());
@@ -54,12 +57,33 @@ export default function Home() {
         refresh();
         five.reload();
         champs.reload();
+        me.reload();
       }}>
       <View style={{ alignItems: 'center' }}>
         <Logo width={140} />
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
+
+      {!!refT && (
+        <Card onPress={() => router.push('/arbitre')} style={{ borderColor: C.muted }}>
+          <Row>
+            <Ionicons name="flag" size={22} color={C.text} />
+            <View style={{ flex: 1 }}>
+              <T variant="label" style={{ color: C.text }}>
+                Tu es arbitre
+              </T>
+              <T variant="h3" numberOfLines={1}>
+                {refT.name}
+              </T>
+            </View>
+            <T variant="small" style={{ color: C.text, fontWeight: '800' }}>
+              Feuilles de match
+            </T>
+            <Ionicons name="chevron-forward" size={18} color={C.text} />
+          </Row>
+        </Card>
+      )}
 
       {events}
 

@@ -60,15 +60,27 @@ export default function Plus() {
         )}
         {!!PRIVACY_URL && <ListRow icon="document-text" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />}
       </ListGroup>
-      {me.data?.isAdmin && (
+      {(me.data?.refTournaments.length || me.data?.isAdmin) && (
         <ListGroup>
-          <ListRow
-            icon="shield-checkmark"
-            iconBg={C.gold}
-            iconColor={C.bg}
-            title="Espace président"
-            onPress={() => router.push('/admin')}
-          />
+          {(me.data?.refTournaments.length ?? 0) > 0 && (
+            <ListRow
+              icon="flag"
+              iconBg={C.text}
+              iconColor={C.bg}
+              title="Espace arbitre"
+              value={`${me.data!.refTournaments.length} compétition${me.data!.refTournaments.length > 1 ? 's' : ''}`}
+              onPress={() => router.push('/arbitre')}
+            />
+          )}
+          {me.data?.isAdmin && (
+            <ListRow
+              icon="shield-checkmark"
+              iconBg={C.gold}
+              iconColor={C.bg}
+              title="Espace président"
+              onPress={() => router.push('/admin')}
+            />
+          )}
         </ListGroup>
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.lg }}>

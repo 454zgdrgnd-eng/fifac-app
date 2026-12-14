@@ -1,26 +1,38 @@
-import { useNames } from '@/hooks/use-names';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { initialsOf } from './avatar';
+import { useLoad } from '@/hooks/use-load';
+import { getCareersCached } from '@/lib/career';
+import { cardHeight } from './fut-card';
+import { PersonCard } from './person-card';
 
 import { C, R, S } from '@/constants/theme';
-import { FIVE_SLOTS, SUB_INDEX, type WeeklyTeam } from '@/lib/types';
+import { SUB_INDEX, type WeeklyTeam } from '@/lib/types';
 
-/** Terrain de five avec les 5 joueurs de l'équipe de la semaine (1-2-2), et le remplaçant sur le banc. */
+/** Terrain de five : les cartes TOTW des 5 joueurs de l'équipe de la semaine (1-2-2), et le remplaçant sur le banc. */
 export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
-  const nameOf = useNames();
-  const p = (i: number) => (
-    <PlayerCard
-      key={i}
-      name={team.players[i]?.name ? nameOf(team.players[i].name, team.players[i].profile_id) : '—'}
-      note={team.players[i]?.note ?? null}
-      photo={team.players[i]?.photo_url ?? null}
-      pos={FIVE_SLOTS[i].short}
-      star={false}
-      totw={team.players[i]?.totw ?? null}
-    />
-  );
+  const careers = useLoad(getCareersCached);
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(140, Math.floor((Math.min(width, 520) - 2 * S.lg - 3 * S.md) / 2));
+  const period = `Five du ${new Date(team.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+  const p = (i: number) => {
+    const pl = team.players[i];
+    if (!pl?.name || pl.name === '—') return <View key={i} style={{ width: cardW, height: cardHeight(cardW) }} />;
+    return careers.data ? (
+      <PersonCard
+        key={i}
+        careers={careers.data}
+        name={pl.name}
+        profileId={pl.profile_id}
+        photo={pl.photo_url}
+        typeId="semaine"
+        rating={pl.totw?.rating}
+        period={period}
+        width={cardW}
+      />
+    ) : (
+      <View key={i} style={{ width: cardW, height: cardHeight(cardW) }} />
+    );
+  };
   const sub = team.players[SUB_INDEX];
   return (
     <View style={{ gap: S.sm }}>
@@ -51,55 +63,6 @@ export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
   );
 }
 
-function PlayerCard({
-  name,
-  note,
-  pos,
-  star,
-  photo,
-  totw,
-}: {
-  name: string;
-  note: string | null;
-  pos: string;
-  star: boolean;
-  photo: string | null;
-  totw: { rating: number; color: string } | null;
-}) {
-  return (
-    <View style={styles.slot}>
-      <View style={[styles.card, star && styles.cardStar, !!totw && !star && { backgroundColor: totw.color, borderColor: '#E5C66B' }]}>
-        {!!totw && (
-          <View style={styles.totw}>
-            <Text style={styles.totwText}>{totw.rating}</Text>
-          </View>
-        )}
-        {star && (
-          <View style={styles.starBadge}>
-            <Ionicons name="star" size={12} color={C.bg} />
-          </View>
-        )}
-        <Text style={[styles.pos, star && { color: C.bg }]}>{pos}</Text>
-        {photo ? (
-          <Image source={{ uri: photo }} style={styles.photo} />
-        ) : (
-          <Text style={[styles.init, star && { color: C.bg }]}>{initialsOf(name)}</Text>
-        )}
-        <View style={[styles.nameBar, star && { backgroundColor: C.bg }]}>
-          <Text numberOfLines={1} style={[styles.name, star && { color: C.gold }]}>
-            {name}
-          </Text>
-        </View>
-      </View>
-      {!!note && (
-        <Text numberOfLines={2} style={styles.note}>
-          {note}
-        </Text>
-      )}
-    </View>
-  );
-}
-
 const LINE = 'rgba(238,229,204,0.22)';
 
 const styles = StyleSheet.create({
@@ -116,7 +79,6 @@ const styles = StyleSheet.create({
   },
   totwText: { color: '#0E0D0C', fontSize: 11, fontWeight: '900' },
   pitch: {
-    aspectRatio: 0.78,
     borderRadius: R.md,
     overflow: 'hidden',
     backgroundColor: '#171511',
@@ -148,7 +110,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 60,
   },
   goal: { position: 'absolute', bottom: 4, alignSelf: 'center', width: '20%', height: 6, backgroundColor: LINE, borderRadius: 3 },
-  rows: { flex: 1, justifyContent: 'space-around', paddingTop: S.lg, paddingBottom: S.xl },
+  rows: { gap: S.md, paddingTop: S.lg, paddingBottom: S.xl },
   row: { flexDirection: 'row', justifyContent: 'space-evenly' },
   slot: { alignItems: 'center', width: 104, gap: 4 },
   card: {

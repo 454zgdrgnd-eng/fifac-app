@@ -159,6 +159,8 @@ export function FutCard({
   const inner = inset(shape, special ? 0.93 : 0.965);
   const uid = `${name}-${rating}-${special?.period ?? 'base'}-${width}`.replace(/[^\w-]/g, '');
   const badge = special ? (BADGES[special.type?.id ?? ''] ?? [(special.type?.name ?? 'Spéciale').toUpperCase(), '']) : null;
+  // Petite carte (sur le terrain) : note, poste, photo et nom seulement
+  const mini = width < 150;
   const cutout = !!photo && /\.png($|\?)/i.test(photo);
   const leaves = [115, 140, 165, 190, 215, 65, 40, 15, -10, -35];
 
@@ -276,7 +278,7 @@ export function FutCard({
           </G>
         )}
         {/* Séparation des deux colonnes de stats */}
-        <Path d="M150,300 L150,362" stroke={look.line} strokeWidth={1.4} />
+        {!mini && <Path d="M150,300 L150,362" stroke={look.line} strokeWidth={1.4} />}
 
         {/* Emblème : ballon dans une couronne de laurier */}
         <G>
@@ -355,17 +357,21 @@ export function FutCard({
       </View>
 
       {/* Stats sur deux colonnes */}
-      <View style={[styles.statsRow, { top: 297 * k, left: 34 * k, right: 34 * k }]}>
-        {[0, 3].map((col) => (
-          <View key={col} style={styles.statsCol}>
-            {[col, col + 1, col + 2].map((i) => (
-              <Text key={i} style={[styles.stat, { color: look.label, fontFamily: CONDENSED_MED, fontSize: 14 * f, lineHeight: 16.5 * f }]}>
-                <Text style={[styles.statN, { color: look.num, fontFamily: CONDENSED, fontSize: 16 * f }]}>{values[i]}</Text> {labels[i]}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
+      {!mini && (
+        <View style={[styles.statsRow, { top: 297 * k, left: 34 * k, right: 34 * k }]}>
+          {[0, 3].map((col) => (
+            <View key={col} style={styles.statsCol}>
+              {[col, col + 1, col + 2].map((i) => (
+                <Text
+                  key={i}
+                  style={[styles.stat, { color: look.label, fontFamily: CONDENSED_MED, fontSize: 14 * f, lineHeight: 16.5 * f }]}>
+                  <Text style={[styles.statN, { color: look.num, fontFamily: CONDENSED, fontSize: 16 * f }]}>{values[i]}</Text> {labels[i]}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

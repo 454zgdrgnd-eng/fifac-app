@@ -2,6 +2,8 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { useState } from 'react';
+import { Chips } from './ui';
 import { findCareer, getCareersCached } from '@/lib/career';
 import { monthLabel } from '@/lib/player-photo';
 import type { MonthlyAward } from '@/lib/types';
@@ -82,7 +84,7 @@ export function MonthlyCard({ awards }: { awards: MonthlyAward[]; compact?: bool
 }
 
 /** En attendant le premier vote : les deux cartes du mois, encore à débloquer. */
-export function MonthlyPlaceholder() {
+export function MonthlyPlaceholder({ note }: { note?: string } = {}) {
   const w = useHalf();
   const now = new Date();
   const month = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -95,7 +97,7 @@ export function MonthlyPlaceholder() {
           <LockedCard key={c} title={LABEL[c]} icon={ICON[c]} width={w} label="À venir" />
         ))}
       </View>
-      <Text style={styles.note}>Dévoilés début {next}</Text>
+      <Text style={styles.note}>{note ?? `Dévoilés début ${next}`}</Text>
     </View>
   );
 }
@@ -115,3 +117,35 @@ const styles = StyleSheet.create({
   quote: { color: C.text, fontFamily: Fonts.serif, fontStyle: 'italic', fontSize: 16, lineHeight: 21 },
   guill: { fontFamily: Fonts.serif, fontSize: 18, fontWeight: '700', fontStyle: 'normal' },
 });
+
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/**
+ * Joueurs du mois, mois par mois : « Décembre (en cours) », « Novembre », « Octobre »…
+ * S'ouvre sur le mois en cours s'il a déjà ses joueurs, sinon sur le dernier mois récompensé.
+ */
+export function MonthlyBrowser({ awards }: { awards: MonthlyAward[] }) {
+  const current = monthKey(new Date());
+  const months = [...new Set([current, ...awards.map((a) => a.month)])].sort((a, b) => b.localeCompare(a));
+  const has = (m: string) => awards.some((a) => a.month === m);
+  const [picked, setPicked] = useState<string | null>(null);
+  const month = picked ?? (has(current) ? current : (months.find(has) ?? current));
+  const year = new Date().getFullYear();
+  const label = (m: string) => {
+    const [y, mo] = m.split('-').map(Number);
+    const name = new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long' });
+    const cap = name.charAt(0).toUpperCase() + name.slice(1);
+    return `${cap}${y !== year ? ` ${y}` : ''}${m === current ? ' · en cours' : ''}`;
+  };
+  const list = awards.filter((a) => a.month === month);
+  return (
+    <View style={{ gap: S.md }}>
+      {months.length > 1 && <Chips value={month} onChange={setPicked} options={months.map((m) => ({ value: m, label: label(m) }))} />}
+      {list.length ? (
+        <MonthlyCard awards={list} />
+      ) : (
+        <MonthlyPlaceholder note={month === current ? 'Le mois est en cours : dévoilés à la fin du mois' : undefined} />
+      )}
+    </View>
+  );
+}

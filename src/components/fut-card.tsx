@@ -413,14 +413,14 @@ export function LockedCard({
   return (
     <View style={{ width, height: cardHeight(width), alignItems: 'center', justifyContent: 'center', gap: 10 * f }}>
       <Svg width={width} height={cardHeight(width)} viewBox="0 0 300 420" style={StyleSheet.absoluteFill}>
-        <Path d={SHAPE_SPECIAL} fill="#171512" stroke="#3A342C" strokeWidth="3" strokeDasharray="10 8" />
+        <Path d={SHAPE_SPECIAL} fill={C.card} stroke={C.border} strokeWidth="3" strokeDasharray="10 8" />
       </Svg>
-      <Ionicons name={icon} size={36 * f} color="#6B645A" />
+      <Ionicons name={icon} size={36 * f} color={C.faint} />
       <Text allowFontScaling={false} style={[styles.lockedTitle, { fontSize: Math.max(12, 17 * f), paddingHorizontal: 24 * f }]}>
         {title}
       </Text>
       <View style={styles.lockedPill}>
-        <Ionicons name="lock-closed" size={11} color="#6B645A" />
+        <Ionicons name="lock-closed" size={11} color={C.faint} />
         <Text allowFontScaling={false} style={styles.lockedText}>
           {label}
         </Text>
@@ -483,16 +483,16 @@ const styles = StyleSheet.create({
   statsCol: { flex: 1, alignItems: 'center' },
   stat: { fontWeight: '700' },
   statN: { fontWeight: '900' },
-  lockedTitle: { color: '#9A9286', fontSize: 16, fontWeight: '800', textAlign: 'center', paddingHorizontal: 30 },
+  lockedTitle: { color: C.muted, fontSize: 16, fontWeight: '800', textAlign: 'center', paddingHorizontal: 30 },
   lockedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: '#3A342C',
+    borderColor: C.border,
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  lockedText: { color: '#6B645A', fontSize: 11, fontWeight: '700' },
+  lockedText: { color: C.faint, fontSize: 11, fontWeight: '700' },
 });

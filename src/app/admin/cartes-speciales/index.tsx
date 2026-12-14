@@ -65,7 +65,7 @@ export default function CartesSpeciales() {
   return (
     <Screen>
       <T variant="small" style={{ color: C.muted }}>
-        Choisis la carte à donner, puis coche les joueurs : tu peux en donner à plusieurs d'un coup (toute l'équipe de la semaine, par exemple).
+        Choisis la carte à donner, puis coche les joueurs : tu peux en donner à plusieurs d&apos;un coup (toute l&apos;équipe de la semaine, par exemple).
       </T>
       <ListGroup>
         {data.types.map((t) => (

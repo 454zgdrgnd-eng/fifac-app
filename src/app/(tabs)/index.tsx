@@ -1,20 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
 import { CompGlyph, compKind } from '@/components/comp-icon';
 import { FiveCard } from '@/components/five-card';
 import { Laurel } from '@/components/laurel';
-import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
+import { MonthlyBrowser } from '@/components/monthly-card';
 import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useNames } from '@/hooks/use-names';
 import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
-import { tap } from '@/lib/haptics';
 import type { WeeklyTeam } from '@/lib/types';
 
 export default function Home() {
@@ -126,13 +125,7 @@ export default function Home() {
           <SectionTitle action="Tout voir" onAction={() => router.push('/joueurs-du-mois')}>
             Joueurs du mois
           </SectionTitle>
-          <Pressable
-            onPress={() => {
-              tap();
-              router.push('/joueurs-du-mois');
-            }}>
-            {data.monthly.length ? <MonthlyCard awards={data.monthly} /> : <MonthlyPlaceholder />}
-          </Pressable>
+          <MonthlyBrowser awards={data.monthlyAll} />
         </>
       )}
 

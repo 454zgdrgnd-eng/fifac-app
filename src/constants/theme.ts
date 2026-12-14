@@ -78,7 +78,7 @@ export type ThemeName = keyof typeof THEMES;
 /** L'ambiance de l'app. (Sur le web, « ?theme=nuit » dans l'adresse permet d'essayer les autres.) */
 const fromUrl =
   Platform.OS === 'web' && typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('theme') as ThemeName | null) : null;
-export const THEME: ThemeName = fromUrl && fromUrl in THEMES ? fromUrl : 'bordeaux';
+export const THEME: ThemeName = fromUrl && fromUrl in THEMES ? fromUrl : 'nuit';
 
 const T = THEMES[THEME];
 const fond = FONDS[T.fond];

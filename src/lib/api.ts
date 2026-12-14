@@ -93,6 +93,7 @@ export const getWeeklyTeams = async () => {
 export interface HomeData {
   weekly: WeeklyTeam | null;
   monthly: MonthlyAward[]; // joueur + gardien du dernier mois
+  monthlyAll: MonthlyAward[]; // tous les mois, du plus récent au plus ancien
   tournaments: Tournament[];
   live: Match[];
   recent: Match[];
@@ -115,7 +116,7 @@ export async function getHome(): Promise<HomeData> {
   const weekly = await withTotw(withAvatars(weeklyRaw, avatars));
   const lastMonth = monthlyAll[0]?.month;
   const monthly = monthlyAll.filter((m) => m.month === lastMonth);
-  return { weekly: weekly[0] ?? null, monthly, tournaments, live, recent, teams, article: articles[0] ?? null };
+  return { weekly: weekly[0] ?? null, monthly, monthlyAll, tournaments, live, recent, teams, article: articles[0] ?? null };
 }
 
 /* ---------- Compte connecté ---------- */

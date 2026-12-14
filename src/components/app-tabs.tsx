@@ -24,6 +24,9 @@ export default function AppTabs() {
         <TabTrigger name="journal" href="/journal" asChild>
           <TabButton icon="camera">Actu</TabButton>
         </TabTrigger>
+        <TabTrigger name="classements" href="/classements" asChild>
+          <TabButton icon="podium">Classement</TabButton>
+        </TabTrigger>
         <TabTrigger name="jeux" href="/jeux" asChild>
           <TabButton icon="game-controller">Jeux</TabButton>
         </TabTrigger>
@@ -50,7 +53,9 @@ function TabButton({ children, isFocused, icon, onPress, ...props }: Props) {
       <View style={[styles.pill, isFocused && { backgroundColor: C.goldSoft }]}>
         <Ionicons name={isFocused ? icon : (`${icon}-outline` as IconName)} size={22} color={color} />
       </View>
-      <Text style={[styles.label, { color }]}>{children}</Text>
+      <Text style={[styles.label, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {children}
+      </Text>
     </Pressable>
   );
 }
@@ -64,6 +69,6 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   btn: { flex: 1, alignItems: 'center', gap: 2 },
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pill: { width: 50, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 10, fontWeight: '700' },
 });

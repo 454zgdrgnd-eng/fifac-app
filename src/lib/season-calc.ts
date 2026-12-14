@@ -63,12 +63,14 @@ export interface SeasonInput {
   weekly: WeeklyTeam[];
   profiles: Profile[];
   bonus: { player_id: string; ballon: number; glove: number }[];
+  /** Prénom et nom à afficher par joueur (nom de la carte, sinon nom donné à l'inscription) : jamais le pseudo du compte. */
+  names?: Map<string, string>;
   monthly?: MonthlyAward[];
 }
 
 /** Calcul pur (testable) du classement de la saison. */
 export function computeSeason(
-  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [] }: SeasonInput,
+  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [], names }: SeasonInput,
   now = Date.now(),
 ): SeasonData {
   const start = new Date(SEASON.start).getTime();
@@ -126,6 +128,8 @@ export function computeSeason(
       };
       map.set(key, s);
     }
+    const realName = names?.get(key);
+    if (realName && s.name !== realName) s.name = realName;
     return s;
   };
   const byPlayerId = new Map(sPlayers.map((p) => [p.id, get(p.profile_id, p.name)]));

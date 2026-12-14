@@ -28,7 +28,8 @@ export default function Classements() {
   const open = (p: SeasonPlayer) => router.push({ pathname: '/joueur/[id]', params: { id: p.profileId ?? p.key } });
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
+    <Screen topInset refreshing={refreshing} onRefresh={refresh}>
+      <T variant="h1">Classements</T>
       <DemoBanner />
       <Segmented<Tab>
         value={tab}

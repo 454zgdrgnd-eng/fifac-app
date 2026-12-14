@@ -1,6 +1,6 @@
 import { backend } from './backend';
 import { computeSeason, type SeasonData } from './season-calc';
-import type { Award, Goal, MonthlyAward, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, Goal, Identity, MonthlyAward, Match, Player, PlayerCardData, Profile, Team, Tournament, WeeklyTeam } from './types';
 
 export { fmtChance, type SeasonData, type SeasonPlayer } from './season-calc';
 
@@ -18,6 +18,14 @@ export async function getSeason(): Promise<SeasonData> {
     backend.rpcRows<{ player_id: string; ballon: number; glove: number }>('season_bonus').catch(() => []),
     backend.list<MonthlyAward>('monthly_awards').catch(() => [] as MonthlyAward[]),
   ]);
+  // Prénom et nom : celui de la carte (fixé par le président), sinon celui de l'inscription quand on peut le lire
+  const [cards, ids] = await Promise.all([
+    backend.list<PlayerCardData>('player_cards').catch(() => [] as PlayerCardData[]),
+    backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
+  ]);
+  const names = new Map<string, string>();
+  for (const i of ids) if (`${i.first_name} ${i.last_name}`.trim()) names.set(i.id, `${i.first_name} ${i.last_name}`.trim());
+  for (const c of cards) if (c.name?.trim()) names.set(c.id, c.name.trim());
 
-  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly });
+  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names });
 }

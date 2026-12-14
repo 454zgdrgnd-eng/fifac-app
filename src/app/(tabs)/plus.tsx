@@ -24,22 +24,22 @@ export default function Plus() {
     push.reload();
   };
   const profile = me.data?.profile;
+  // Prénom et nom en grand, le pseudo du compte à côté
+  const id = me.data?.identity;
+  const realName = id ? `${id.first_name} ${id.last_name}`.trim() : '';
   return (
     <Screen topInset>
       <T variant="h1">Plus</T>
       <DemoBanner />
       <ListGroup>
         <ListRow
-          title={profile?.pseudo ?? (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}
-          value="Mon profil"
+          title={realName || profile?.pseudo || (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}
+          value={realName && profile?.pseudo && profile.pseudo !== realName ? profile.pseudo : 'Mon profil'}
           onPress={() => router.push('/profil')}
-          left={<Avatar name={profile?.pseudo ?? '?'} url={profile?.avatar_url} size={44} gold />}
+          left={<Avatar name={realName || profile?.pseudo || '?'} url={profile?.avatar_url} size={44} gold />}
         />
       </ListGroup>
       <ListGroup>
-        <ListRow icon="people" title="Équipe de la semaine" onPress={() => router.push('/equipe-semaine')} />
-        <ListRow icon="star" title="Joueurs du mois" onPress={() => router.push('/joueurs-du-mois')} />
-        <ListRow icon="podium" title="Classements" onPress={() => router.push('/classements')} />
         <ListRow icon="star" title="Hall of Fame" onPress={() => router.push('/hall-of-fame')} />
         <ListRow icon="create" title="Inscriptions" onPress={() => router.push('/inscription')} />
       </ListGroup>

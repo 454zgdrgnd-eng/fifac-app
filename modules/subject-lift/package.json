@@ -1,0 +1,9 @@
+{
+  "name": "subject-lift",
+  "version": "1.0.0",
+  "description": "Détoure le joueur d'une photo (Vision, iOS 17+) pour les cartes FIFAC",
+  "license": "MIT",
+  "author": "FIFAC",
+  "homepage": "https://fifac.fr",
+  "private": true
+}

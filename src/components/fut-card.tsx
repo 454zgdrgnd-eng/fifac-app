@@ -41,6 +41,7 @@ type Look = {
   kind: 'base' | 'gold' | 'silver';
   bg: [string, string, string];
   frame: [string, string, string, string];
+  rim: string; // liseré extérieur sombre
   streak: string;
   rating: string; // note et poste
   name: string;
@@ -55,7 +56,8 @@ export function tierOf(rating: number): Look & { tier: string } {
     tier,
     kind: 'base',
     bg,
-    frame: [lighten(bg[0], 0.3), darken(bg[2], 0.1), lighten(bg[1], 0.2), darken(bg[2], 0.3)],
+    frame: [lighten(bg[0], 0.4), darken(bg[2], 0.12), lighten(bg[1], 0.3), darken(bg[2], 0.38)],
+    rim: darken(bg[2], 0.55),
     streak: '#FFFFFF',
     rating: ink,
     name: ink,
@@ -63,7 +65,7 @@ export function tierOf(rating: number): Look & { tier: string } {
     label: ink,
     line,
   });
-  if (rating >= 75) return base('Or', ['#F6E08E', '#E3BE57', '#C99A32'], '#1E1505', 'rgba(30,21,5,0.35)');
+  if (rating >= 75) return base('Or', ['#FFEFB0', '#E8C25C', '#B5852A'], '#1E1505', 'rgba(30,21,5,0.35)');
   if (rating >= 65) return base('Argent', ['#F4F6F8', '#CDD3D9', '#A3ACB5'], '#1F2328', 'rgba(31,35,40,0.3)');
   return base('Bronze', ['#F0CDAE', '#CF9468', '#A96A42'], '#2E1708', 'rgba(46,23,8,0.3)');
 }
@@ -79,6 +81,7 @@ function specialLook(color: string): Look {
       kind: 'gold',
       bg: ['#2A2723', '#141312', '#050505'],
       frame: ['#FFF0B5', '#B8862B', '#F7D77A', '#7A5714'],
+      rim: '#2E2005',
       streak: '#E8C36A',
       rating: '#F2CF76',
       name: '#F2CF76',
@@ -90,6 +93,7 @@ function specialLook(color: string): Look {
     kind: 'silver',
     bg: [lighten(color, 0.22), color, darken(color, 0.62)],
     frame: ['#FFFFFF', '#A9B4C2', '#F3F6FA', '#6E7A8C'],
+    rim: darken(color, 0.7),
     streak: lighten(color, 0.65),
     rating: '#FFFFFF',
     name: darken(color, 0.55),
@@ -155,6 +159,7 @@ export function FutCard({
   const inner = inset(shape, special ? 0.93 : 0.965);
   const uid = `${name}-${rating}-${special?.period ?? 'base'}-${width}`.replace(/[^\w-]/g, '');
   const badge = special ? (BADGES[special.type?.id ?? ''] ?? [(special.type?.name ?? 'Spéciale').toUpperCase(), '']) : null;
+  const cutout = !!photo && /\.png($|\?)/i.test(photo);
   const leaves = [115, 140, 165, 190, 215, 65, 40, 15, -10, -35];
 
   return (
@@ -172,41 +177,46 @@ export function FutCard({
             <Stop offset="0.6" stopColor={look.frame[2]} />
             <Stop offset="1" stopColor={look.frame[3]} />
           </SvgGradient>
-          <SvgGradient id={`mv-${uid}`} x1="0" y1="30" x2="0" y2="262" gradientUnits="userSpaceOnUse">
-            <Stop offset="0.7" stopColor="#FFFFFF" />
+          <SvgGradient id={`mv-${uid}`} x1="0" y1="24" x2="0" y2="262" gradientUnits="userSpaceOnUse">
+            <Stop offset="0.86" stopColor="#FFFFFF" />
             <Stop offset="1" stopColor="#000000" />
-          </SvgGradient>
-          <SvgGradient id={`mh-${uid}`} x1="70" y1="0" x2="160" y2="0" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#000000" />
-            <Stop offset="1" stopColor="#FFFFFF" />
           </SvgGradient>
           <Mask id={`maskv-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="420">
             <Rect x="0" y="0" width="300" height="420" fill={`url(#mv-${uid})`} />
-          </Mask>
-          <Mask id={`maskh-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="420">
-            <Rect x="0" y="0" width="300" height="420" fill={`url(#mh-${uid})`} />
           </Mask>
           <SvgGradient id={`band-${uid}`} x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor="#C9D2DE" />
             <Stop offset="0.5" stopColor="#FFFFFF" />
             <Stop offset="1" stopColor="#B7C1CF" />
           </SvgGradient>
+          <ClipPath id={`photo-${uid}`}>
+            <Rect x="104" y="50" width="170" height="192" rx="12" />
+          </ClipPath>
           <ClipPath id={`clip-${uid}`}>
             <Path d={inner} />
           </ClipPath>
         </Defs>
 
         {/* Cadre puis fond */}
-        <Path d={shape} fill={`url(#frame-${uid})`} />
+        <Path d={shape} fill={`url(#frame-${uid})`} stroke={look.rim} strokeWidth={2.5} />
         <Path d={inner} fill={`url(#bg-${uid})`} />
+        <Path d={inner} fill="none" stroke={look.rim} strokeOpacity={0.55} strokeWidth={2} />
+        <Path
+          d={inset(shape, special ? 0.905 : 0.945)}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={look.kind === 'base' ? 0.45 : 0.18}
+          strokeWidth={1}
+        />
 
         {/* Éclats en diagonale */}
         <G clipPath={`url(#clip-${uid})`}>
           {look.kind === 'base' ? (
             <>
-              <Path d="M170,20 L300,20 L300,90 L120,250 L60,250 Z" fill="#FFFFFF" opacity={0.18} />
-              <Path d="M240,40 L300,40 L300,60 L150,250 L130,250 Z" fill="#FFFFFF" opacity={0.25} />
-              <Path d="M0,300 L120,250 L140,250 L0,340 Z" fill="#FFFFFF" opacity={0.15} />
+              <Path d="M150,0 L300,0 L300,70 L100,262 L20,262 Z" fill="#FFFFFF" opacity={0.16} />
+              <Path d="M250,0 L300,0 L300,30 L130,262 L112,262 Z" fill="#FFFFFF" opacity={0.28} />
+              <Path d="M0,320 L150,262 L175,262 L0,350 Z" fill="#FFFFFF" opacity={0.14} />
+              <Path d="M300,330 L300,350 L200,420 L170,420 Z" fill="#7A5510" opacity={0.12} />
             </>
           ) : (
             <>
@@ -222,17 +232,32 @@ export function FutCard({
         {/* Photo du joueur, fondue sur la gauche et vers le bandeau */}
         {!!photo && (
           <G clipPath={`url(#clip-${uid})`}>
-            <G mask={`url(#maskh-${uid})`}>
+            {cutout ? (
+              // Joueur détouré : posé directement sur la carte, fondu juste avant le bandeau du nom
               <SvgImage
                 href={{ uri: photo }}
-                x="70"
-                y="30"
-                width="222"
-                height="232"
-                preserveAspectRatio="xMidYMid slice"
+                x="64"
+                y="24"
+                width="232"
+                height="238"
+                preserveAspectRatio="xMidYMax slice"
                 mask={`url(#maskv-${uid})`}
               />
-            </G>
+            ) : (
+              // Photo avec son fond : dans un cadre net, sans effet de fumée
+              <>
+                <SvgImage
+                  href={{ uri: photo }}
+                  x="104"
+                  y="50"
+                  width="170"
+                  height="192"
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath={`url(#photo-${uid})`}
+                />
+                <Rect x="104" y="50" width="170" height="192" rx="12" fill="none" stroke={look.line} strokeWidth={2} />
+              </>
+            )}
           </G>
         )}
 

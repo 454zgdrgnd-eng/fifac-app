@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { backend, FriendlyError } from './backend';
 import { normName } from './names';
+import { liftSubject } from './subject-lift';
 import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
 /** Choisit une photo dans la galerie (carrée) et l'envoie. Renvoie son adresse, ou null si annulé. */
@@ -12,6 +13,9 @@ export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<str
   if (r.canceled || !r.assets[0]) return null;
   const a = r.assets[0];
   if (a.fileSize && a.fileSize > 10 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (10 Mo maximum).');
+  // Photo de carte : le joueur est détouré (fond transparent), comme sur les cartes FUT.
+  const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;
+  if (lifted) return backend.upload('photos', `${me}/${kind}-${Date.now()}.png`, lifted, 'image/png');
   const mime = a.mimeType ?? 'image/jpeg';
   const ext = mime.includes('png') ? 'png' : 'jpg';
   return backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);

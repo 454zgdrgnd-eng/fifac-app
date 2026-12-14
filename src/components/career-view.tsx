@@ -61,9 +61,19 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
   const inner = Math.min(width, MAX_WIDTH);
   const side = Math.max(S.lg, (inner - CARD_W) / 2);
   const [index, setIndex] = useState(0);
-  const owned = new Set(c.specials.map((s) => s.type_id));
-  const locked = c.cardTypes.filter((t) => !owned.has(t.id));
-  const total = 1 + c.specials.length + locked.length;
+  // Par rareté, comme sur FUT : la carte ordinaire, puis chaque type dans l'ordre (semaine, mois, MVP…).
+  // Un type gagné montre ses cartes (la plus récente d'abord), sinon son emplacement à débloquer.
+  const rank = (id: string) => c.cardTypes.find((t) => t.id === id)?.sort ?? 99;
+  const slots = [
+    ...c.cardTypes.map((t) => ({ sort: t.sort, type: t, cards: c.specials.filter((s) => s.type_id === t.id) })),
+    // Cartes d'un type supprimé depuis : à la fin
+    ...[...new Set(c.specials.filter((s) => rank(s.type_id) === 99).map((s) => s.type_id))].map((id) => ({
+      sort: 99,
+      type: null,
+      cards: c.specials.filter((s) => s.type_id === id),
+    })),
+  ].sort((x, y) => x.sort - y.sort);
+  const total = 1 + slots.reduce((n, sl) => n + Math.max(1, sl.cards.length), 0);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / (CARD_W + GAP));
     if (i !== index) setIndex(Math.max(0, Math.min(total - 1, i)));
@@ -89,20 +99,23 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
           hallOfFame={c.hof.inducted}
           onPhoto={onPhoto}
         />
-        {c.specials.map((s) => (
-          <FutCard
-            key={s.id}
-            name={c.cardName}
-            rating={s.rating}
-            position={pos}
-            photo={s.photo_url ?? photo}
-            stats={boostStats(c.stats, c.rating, s.rating)}
-            special={{ type: s.type, period: s.period }}
-          />
-        ))}
-        {locked.map((t) => (
-          <LockedCard key={t.id} title={t.name} icon={t.icon as IconName} />
-        ))}
+        {slots.map((sl) =>
+          sl.cards.length ? (
+            sl.cards.map((s) => (
+              <FutCard
+                key={s.id}
+                name={c.cardName}
+                rating={s.rating}
+                position={pos}
+                photo={s.photo_url ?? photo}
+                stats={boostStats(c.stats, c.rating, s.rating)}
+                special={{ type: s.type, period: s.period }}
+              />
+            ))
+          ) : sl.type ? (
+            <LockedCard key={sl.type.id} title={sl.type.name} icon={sl.type.icon as IconName} />
+          ) : null,
+        )}
       </ScrollView>
       <View style={styles.dots}>
         {Array.from({ length: total }).map((_, i) => (

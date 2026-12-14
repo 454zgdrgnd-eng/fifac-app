@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, type Article, type Match, type Team, type Tournament }
 import { C, Fonts, S } from '@/constants/theme';
 import { pagesOf } from '@/lib/journal-pages';
 import { Card, Pill, Row, T, TeamDot } from './ui';
+import { CompIcon } from './comp-icon';
 import { PdfView } from './pdf-view';
 import { UneCover } from './une-pages';
 
@@ -72,8 +73,13 @@ export function TournamentCard({ t }: { t: Tournament }) {
         <TournamentStatusPill t={t} />
         {t.registrations_open && <Pill label="Inscriptions ouvertes" color={C.green} />}
       </Row>
-      <T variant="h2">{t.name}</T>
-      {t.edition && <T style={{ color: C.gold, fontWeight: '600' }}>{t.edition}</T>}
+      <Row style={{ gap: S.md }}>
+        <CompIcon name={t.name} size={48} />
+        <View style={{ flex: 1 }}>
+          <T variant="h2">{t.name}</T>
+          {t.edition && <T style={{ color: C.gold, fontWeight: '600' }}>{t.edition}</T>}
+        </View>
+      </Row>
       <T variant="small" style={{ color: C.muted }}>
         {fmtDate(t.date)}
         {t.location ? ` · ${t.location}` : ''}

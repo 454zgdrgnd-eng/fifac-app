@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 
 import { TournamentCard } from '@/components/cards';
+import { CompIcon } from '@/components/comp-icon';
 import { FiveCard } from '@/components/five-card';
 import { DemoBanner, Empty, ErrorBox, ListGroup, ListRow, Loading, Screen, SectionTitle, T } from '@/components/ui';
-import { C } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
@@ -44,9 +44,7 @@ export default function Tournois() {
           {past.map((t) => (
             <ListRow
               key={t.id}
-              icon="trophy"
-              iconBg={/coupe du monde/i.test(t.name) ? C.gold : C.goldSoft}
-              iconColor={/coupe du monde/i.test(t.name) ? C.bg : C.gold}
+              left={<CompIcon name={t.name} />}
               title={[t.name, t.edition].filter(Boolean).join(' · ')}
               value={t.date ? String(new Date(t.date).getFullYear()) : null}
               onPress={() => router.push(`/tournoi/${t.id}`)}

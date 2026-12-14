@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
+import { CompGlyph, compKind } from '@/components/comp-icon';
 import { FiveCard } from '@/components/five-card';
 import { Laurel } from '@/components/laurel';
 import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
@@ -184,7 +185,7 @@ function ChampionCard({ c }: { c: Champion }) {
   return (
     <Card gold style={{ alignItems: 'center', gap: 2, paddingVertical: S.lg }} onPress={() => router.push(`/tournoi/${c.tournament.id}`)}>
       <Laurel size={200}>
-        <Ionicons name="trophy" size={18} color={C.gold} />
+        <CompGlyph kind={compKind(c.tournament.name)} size={26} />
         <Text style={styles.champ} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
           {c.team}
         </Text>

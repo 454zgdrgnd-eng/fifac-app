@@ -6,9 +6,10 @@ import { TournamentStatusPill } from '@/components/cards';
 import { DraftView } from '@/components/draft-view';
 import { availableTabs, AwardsView, MatchesView, StandingsView, TeamsView } from '@/components/tournament-views';
 import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
-import { C } from '@/constants/theme';
+import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
+import { CompIcon } from '@/components/comp-icon';
 import { Face } from '@/components/face';
 
 type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses' | 'inscrits';
@@ -43,7 +44,12 @@ export default function TournoiScreen() {
           <TournamentStatusPill t={t} />
           {t.edition && <T style={{ color: C.gold, fontWeight: '700' }}>{t.edition}</T>}
         </Row>
-        <T variant="h2">{t.name}</T>
+        <Row style={{ gap: S.md }}>
+          <CompIcon name={t.name} size={48} />
+          <T variant="h2" style={{ flex: 1 }}>
+            {t.name}
+          </T>
+        </Row>
         {!!t.winner_team_id && (
           <T style={{ color: C.gold, fontWeight: '800' }}>🏆 Champion : {b.teams.find((x) => x.id === t.winner_team_id)?.name}</T>
         )}

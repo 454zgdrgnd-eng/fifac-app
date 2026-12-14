@@ -87,14 +87,23 @@ export function computeSeason(
 
   const pseudo = (id: string) => profiles.find((p) => p.id === id)?.pseudo;
   const map = new Map<string, SeasonPlayer>();
+  // Un compte relié à son nom de l'historique ne fait qu'un seul joueur : ses tournois (par nom) et ce qui
+  // lui est donné sur son compte (joueur du mois, équipe de la semaine…) comptent ensemble.
+  const linked = new Map(profiles.filter((p) => p.player_key).map((p) => [`n:${p.player_key}`, p.id]));
+  const histName = new Map(profiles.filter((p) => p.player_key).map((p) => [p.id, '']));
   const get = (profileId: string | null | undefined, name: string) => {
-    const key = profileId ? profileId : `n:${normName(name)}`;
+    const byName = `n:${normName(name)}`;
+    const key = profileId || linked.get(byName) || byName;
+    const isProfile = key !== byName || !!profileId;
+    // Le prénom et le nom de l'historique priment sur le pseudo du compte
+    if (histName.has(key) && /\s/.test(name.trim()) && !profileId) histName.set(key, displayName(name));
     let s = map.get(key);
+    if (s && histName.get(key) && s.name !== histName.get(key)) s.name = histName.get(key)!;
     if (!s) {
       s = {
         key,
-        name: (profileId && pseudo(profileId)) || displayName(name),
-        profileId: profileId ?? null,
+        name: histName.get(key) || (isProfile && pseudo(key)) || displayName(name),
+        profileId: isProfile ? key : null,
         team: null,
         goals: 0,
         matches: 0,

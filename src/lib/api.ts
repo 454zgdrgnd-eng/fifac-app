@@ -208,21 +208,34 @@ export async function castOrganizerVote(matchId: string, playerId: string) {
 
 /* ---------- Inscriptions ---------- */
 
-/** Inscription à un tournoi : une seule par compte. */
+/** Mon prénom et nom (identité du compte), pour retrouver mes inscriptions faites avant l'appli ou par le président. */
+async function myFullName(me: string) {
+  const id = await backend.get<Identity>('profile_identities', me).catch(() => null);
+  return id ? normName(`${id.first_name} ${id.last_name}`) : null;
+}
+
+/** Inscription à un tournoi : une seule par compte (et pas deux fois le même nom). */
 export async function submitRegistration(r: Omit<Registration, 'id' | 'created_at' | 'user_id' | 'manual'>) {
   const me = await backend.userId();
   if (!me) throw new FriendlyError('Connecte-toi pour t’inscrire.');
-  const mine = await backend.list<Registration>('registrations', { eq: { tournament_id: r.tournament_id, user_id: me } });
-  if (mine.length) throw new FriendlyError('Tu es déjà inscrit à ce tournoi : une seule inscription par compte.');
+  if ((await getMyRegistrations()).some((x) => x.tournament_id === r.tournament_id))
+    throw new FriendlyError('Tu es déjà inscrit à ce tournoi : une seule inscription par compte.');
+  const all = await backend.list<Registration>('registrations', { eq: { tournament_id: r.tournament_id } }).catch(() => [] as Registration[]);
+  if (all.some((x) => normName(x.full_name) === normName(r.full_name))) throw new FriendlyError(`${r.full_name.trim()} est déjà inscrit à ce tournoi.`);
   await backend.insert('registrations', { ...r, user_id: me });
 }
 
-/** Tournois où mon compte est déjà inscrit. */
-export async function getMyRegistrations(): Promise<string[]> {
+/** Mes inscriptions aux tournois (avec le paiement, validé par la FIFAC) : faites avec mon compte, ou à mon nom. */
+export async function getMyRegistrations(): Promise<Registration[]> {
   const me = await backend.userId();
   if (!me) return [];
-  const mine = await backend.list<Registration>('registrations', { eq: { user_id: me } }).catch(() => [] as Registration[]);
-  return mine.map((r) => r.tournament_id);
+  const [mine, all, name] = await Promise.all([
+    backend.list<Registration>('registrations', { eq: { user_id: me } }).catch(() => [] as Registration[]),
+    backend.list<Registration>('registrations').catch(() => [] as Registration[]),
+    myFullName(me),
+  ]);
+  const byName = name ? all.filter((r) => !r.user_id && normName(r.full_name) === name) : [];
+  return [...mine, ...byName.filter((r) => !mine.some((m) => m.tournament_id === r.tournament_id))];
 }
 
 /** Président : inscription ajoutée à la main (quelqu'un sans compte, ou inscrit par téléphone). */

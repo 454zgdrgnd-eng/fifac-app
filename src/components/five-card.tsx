@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
-import { PayButton } from './pay-button';
+import { PaidTag, PayButton } from './pay-button';
 import { daysUntil } from '@/lib/api';
 import { Button, Card, KindChip, Row, T } from './ui';
 
@@ -73,13 +73,19 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
       </View>
 
       {mine && (
-        <Row>
-          <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.five : C.green} />
-          <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row style={{ flex: 1 }}>
+            <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.five : C.green} />
+            <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
+          </Row>
+          {!myRank && !!five.price && <PaidTag paid={!!mine.paid} />}
         </Row>
       )}
 
-      {mine && !myRank && !!five.price && !compact && <PayButton label="Payer mon five" price={five.price} reference="five" />}
+      {/* Pas encore payé : on repropose de payer tout de suite */}
+      {mine && !myRank && !!five.price && !mine.paid && !compact && (
+        <PayButton label="Payer maintenant" price={five.price} reference="five" />
+      )}
 
       {!closed && (
         <Button

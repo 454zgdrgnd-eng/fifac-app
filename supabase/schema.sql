@@ -1031,3 +1031,7 @@ create policy "admin modifie inscriptions" on public.registrations for update us
 alter table public.five_signups alter column user_id drop not null;
 alter table public.five_signups add column if not exists guest_name text;
 create policy "président inscrit à la main" on public.five_signups for insert with check (public.is_admin());
+-- Chacun voit si son inscription à un five est payée (pour lui reproposer de payer)
+create policy "voir son paiement" on public.five_payments for select using (
+  exists (select 1 from public.five_signups s where s.id = five_payments.id and s.user_id = auth.uid())
+);

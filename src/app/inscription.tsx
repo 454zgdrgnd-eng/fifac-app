@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
-import { PayButton } from '@/components/pay-button';
+import { PaidTag, PayButton } from '@/components/pay-button';
 import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMyRegistrations, getTournaments, submitRegistration } from '@/lib/api';
 import { getFive, getFives, type FiveBundle } from '@/lib/fives';
-import type { Tournament } from '@/lib/types';
+import type { Registration, Tournament } from '@/lib/types';
 
 type Tab = 'tournois' | 'fives';
 
@@ -78,7 +78,7 @@ function TournamentForm({
 }: {
   open: Tournament[];
   initial: string | null;
-  mine: string[];
+  mine: Registration[];
   onDone: () => void;
 }) {
   const [picked, setTid] = useState<string | null>(initial);
@@ -123,7 +123,8 @@ function TournamentForm({
   }
 
   // Une seule inscription par compte et par tournoi
-  const already = !!tid && mine.includes(tid);
+  const myReg = tid ? (mine.find((r) => r.tournament_id === tid) ?? null) : null;
+  const already = !!myReg;
   const valid = !!tid && !already && name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 8;
 
   const submit = async () => {
@@ -153,7 +154,11 @@ function TournamentForm({
         <T variant="small" style={{ color: C.muted }}>
           Tournoi
         </T>
-        <Chips value={tid} onChange={setTid} options={open.map((t) => ({ value: t.id, label: mine.includes(t.id) ? `${t.name} ✓` : t.name }))} />
+        <Chips
+          value={tid}
+          onChange={setTid}
+          options={open.map((t) => ({ value: t.id, label: mine.some((r) => r.tournament_id === t.id) ? `${t.name} ✓` : t.name }))}
+        />
         {!!selected?.price && (
           <T variant="small" style={{ color: C.gold }}>
             Inscription : {selected.price}, à payer juste après pour la valider.
@@ -164,7 +169,19 @@ function TournamentForm({
         <Card gold style={{ alignItems: 'center', gap: S.sm }}>
           <Ionicons name="checkmark-circle" size={40} color={C.gold} />
           <T style={{ fontWeight: '800', textAlign: 'center' }}>Tu es déjà inscrit à {selected?.name}</T>
-          <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+          {!!myReg && (
+            <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+              Au nom de {myReg.full_name}
+            </T>
+          )}
+          {!!selected?.price && <PaidTag paid={!!myReg?.paid} />}
+          {/* Pas encore payé : on repropose de payer tout de suite */}
+          {!!selected?.price && !myReg?.paid && (
+            <View style={{ alignSelf: 'stretch', gap: S.sm }}>
+              <PayButton label="Payer maintenant" price={selected.price} reference={`${myReg?.full_name ?? ''} – ${selected.name}`} />
+            </View>
+          )}
+          <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
             Une seule inscription par compte. Pour inscrire quelqu&apos;un d&apos;autre, il doit le faire depuis son compte, ou demander au
             président.
           </T>

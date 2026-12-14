@@ -21,7 +21,9 @@ export function timeAgo(iso: string) {
 }
 
 /** Likes + commentaires sous un article du Journal. */
-export function ArticleSocialBlock({ articleId }: { articleId: string }) {
+export function ArticleSocialBlock({ articleId, collapsible = false }: { articleId: string; collapsible?: boolean }) {
+  // Dans le fil des vidéos : les commentaires s'ouvrent sur place, en touchant la bulle
+  const [open, setOpen] = useState(!collapsible);
   const social = useLoad(() => getArticleSocial(articleId), [articleId]);
   const me = useLoad(getMe);
   const [text, setText] = useState('');
@@ -107,48 +109,65 @@ export function ArticleSocialBlock({ articleId }: { articleId: string }) {
           <Ionicons name={s?.likedByMe ? 'heart' : 'heart-outline'} size={24} color={s?.likedByMe ? C.live : C.text} />
           <Text style={styles.count}>{s?.likes ?? 0}</Text>
         </Pressable>
-        <View style={styles.action}>
-          <Ionicons name="chatbubble-outline" size={22} color={C.text} />
-          <Text style={styles.count}>{s?.comments.length ?? 0}</Text>
-        </View>
-      </View>
-
-      {s?.comments.map((c) => (
-        <View key={c.id} style={styles.comment}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(c.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.pseudo).slice(0, 2).toUpperCase()}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={styles.pseudo}>
-                {c.pseudo} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
-              </Text>
-              <Pressable hitSlop={12} onPress={() => actions(c)}>
-                <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
-              </Pressable>
-            </Row>
-            <T>{c.body}</T>
-          </View>
-        </View>
-      ))}
-
-      {canPost ? (
-        <View style={styles.inputRow}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder="Ajouter un commentaire…"
-            placeholderTextColor={C.faint}
-            style={styles.input}
-            multiline
-            maxLength={500}
+        <Pressable onPress={() => collapsible && setOpen(!open)} hitSlop={8} style={styles.action} disabled={!collapsible}>
+          <Ionicons
+            name={open && collapsible ? 'chatbubble' : 'chatbubble-outline'}
+            size={22}
+            color={open && collapsible ? C.gold : C.text}
           />
-          <Pressable onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
-            <Ionicons name="arrow-up" size={20} color={C.bg} />
+          <Text style={styles.count}>{s?.comments.length ?? 0}</Text>
+        </Pressable>
+        {collapsible && !open && (s?.comments.length ?? 0) > 0 && (
+          <Pressable onPress={() => setOpen(true)} hitSlop={8}>
+            <Text style={styles.time}>Voir les commentaires</Text>
           </Pressable>
-        </View>
-      ) : (
-        <Button title="Connecte-toi pour commenter" variant="ghost" icon="person-circle-outline" onPress={() => router.push('/profil')} />
+        )}
+      </View>
+      {!open ? null : (
+        <>
+          {s?.comments.map((c) => (
+            <View key={c.id} style={styles.comment}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{(c.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.pseudo).slice(0, 2).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Text style={styles.pseudo}>
+                    {c.pseudo} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
+                  </Text>
+                  <Pressable hitSlop={12} onPress={() => actions(c)}>
+                    <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
+                  </Pressable>
+                </Row>
+                <T>{c.body}</T>
+              </View>
+            </View>
+          ))}
+
+          {canPost ? (
+            <View style={styles.inputRow}>
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder="Ajouter un commentaire…"
+                placeholderTextColor={C.faint}
+                style={styles.input}
+                multiline
+                maxLength={500}
+              />
+              <Pressable onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+                <Ionicons name="arrow-up" size={20} color={C.bg} />
+              </Pressable>
+            </View>
+          ) : (
+            <Button
+              title="Connecte-toi pour commenter"
+              variant="ghost"
+              icon="person-circle-outline"
+              onPress={() => router.push('/profil')}
+            />
+          )}
+        </>
       )}
     </View>
   );

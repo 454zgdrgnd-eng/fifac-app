@@ -13,7 +13,7 @@ import { success } from '@/lib/haptics';
 export default function AdminVideo() {
   const ok = useAdminGuard();
   const [phrase, setPhrase] = useState('');
-  const [video, setVideo] = useState<{ uri: string; mime: string; size?: number } | null>(null);
+  const [video, setVideo] = useState<{ uri: string; mime: string; size?: number; ratio: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const pick = async () => {
@@ -24,7 +24,9 @@ export default function AdminVideo() {
       toast('Vidéo trop lourde', 'Maximum 50 Mo : coupe le passage avant de la publier.');
       return;
     }
-    setVideo({ uri: a.uri, mime: a.mimeType ?? 'video/mp4', size: a.fileSize ?? undefined });
+    // Format réel (le sélecteur tient compte de la rotation : une vidéo filmée en vertical donne bien 9:16)
+    const ratio = a.width && a.height ? Math.abs(a.width) / Math.abs(a.height) : null;
+    setVideo({ uri: a.uri, mime: a.mimeType ?? 'video/mp4', size: a.fileSize ?? undefined, ratio });
   };
 
   if (!ok) return <Loading />;
@@ -41,6 +43,7 @@ export default function AdminVideo() {
         subtitle: null,
         body: '',
         video_url,
+        video_ratio: video.ratio,
         link_url: null,
         pages: null,
         published_at: new Date().toISOString(),

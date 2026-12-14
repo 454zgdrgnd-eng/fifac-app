@@ -78,6 +78,7 @@ export interface Article {
   category: ArticleCategory;
   published_at: string;
   video_url?: string | null; // vidéo envoyée (Foot Sans Filtre)
+  video_ratio?: number | null; // largeur / hauteur de la vidéo (0,56 pour une vidéo verticale de téléphone)
   link_url?: string | null; // ou lien (clip Twitch, YouTube…)
   pages?: string[] | null; // pages de la une, en images (sinon intégrées à l'appli)
   pdf_url?: string | null; // la une en PDF (importée par le président)

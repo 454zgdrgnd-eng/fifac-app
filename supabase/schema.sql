@@ -941,3 +941,6 @@ create policy "admin envoie les unes" on storage.objects for insert to authentic
   with check (bucket_id = 'journal' and public.is_admin());
 create policy "admin supprime les unes" on storage.objects for delete to authenticated
   using (bucket_id = 'journal' and public.is_admin());
+
+-- Format de chaque vidéo (largeur / hauteur), pour l'afficher à sa vraie taille
+alter table public.articles add column if not exists video_ratio real;

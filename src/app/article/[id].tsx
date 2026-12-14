@@ -31,7 +31,7 @@ export default function ArticleScreen() {
           <Text style={styles.phrase}>{a.title}</Text>
         </>
       )}
-      {!!a.video_url && <VideoPlayer uri={a.video_url} />}
+      {!!a.video_url && <VideoPlayer uri={a.video_url} ratio={a.video_ratio} />}
       {!!a.link_url && !a.video_url && (
         <Button title="Voir le clip" icon="play-circle" onPress={() => WebBrowser.openBrowserAsync(a.link_url!)} />
       )}

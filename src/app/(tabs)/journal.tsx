@@ -1,19 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { usePreventScreenCapture } from 'expo-screen-capture';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { ArticleSocialBlock } from '@/components/article-social';
 import { ArticleCard } from '@/components/cards';
 import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
-import { Card, DemoBanner, Empty, ErrorBox, Loading, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, DemoBanner, Empty, ErrorBox, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { toast } from '@/hooks/use-admin';
+import { confirm, toast } from '@/hooks/use-admin';
+import { backend } from '@/lib/backend';
 import { fmtDate, getArticles, getMe } from '@/lib/api';
 import { deletePhoto, getFeed, reportPhoto, togglePhotoLike, type PhotoView } from '@/lib/photos';
 import { tap } from '@/lib/haptics';
 import { getCounts, hideUser } from '@/lib/social';
 import type { Article } from '@/lib/types';
+import { VideoPlayer } from '@/components/video-player';
 
 type Section = 'photos' | 'journal' | 'fsf';
 
@@ -101,6 +106,7 @@ export default function Journal() {
         ]}
       />
       <DemoBanner />
+      {section === 'fsf' && <NoScreenCapture />}
       {error && <ErrorBox message={error} />}
       {section === 'photos' && (
         <>
@@ -120,49 +126,54 @@ export default function Journal() {
         ? null
         : section === 'journal'
           ? list.map((a, i) => <ArticleCard key={a.id} a={a} big={i === 0} counts={c(a.id)} />)
-          : list.map((a) => <VideoCard key={a.id} a={a} counts={c(a.id)} />)}
+          : list.map((a) => <VideoPost key={a.id} a={a} admin={!!me.data?.isAdmin} onDeleted={refresh} />)}
     </Screen>
   );
 }
 
-function VideoCard({ a, counts }: { a: Article; counts: { likes: number; comments: number } }) {
+/** Une vidéo dans le fil : la phrase en grand, la vidéo à sa vraie taille, puis likes et commentaires sur place. */
+function VideoPost({ a, admin, onDeleted }: { a: Article; admin: boolean; onDeleted: () => void }) {
   return (
-    <Card onPress={() => router.push(`/article/${a.id}`)} style={{ padding: 0, overflow: 'hidden', gap: 0 }}>
-      {/* La phrase du président, en grand au-dessus de la vidéo */}
+    <Card style={{ gap: S.md }}>
+      {admin && (
+        // Président : retirer une vidéo (par exemple pour la republier)
+        <Pressable
+          hitSlop={10}
+          style={styles.videoMenu}
+          accessibilityLabel="Supprimer la vidéo"
+          onPress={() =>
+            confirm('Supprimer cette vidéo ?', 'Ses likes et commentaires partent avec.', async () => {
+              await backend.remove('articles', a.id);
+              onDeleted();
+            })
+          }>
+          <Ionicons name="trash-outline" size={18} color={C.faint} />
+        </Pressable>
+      )}
       <Text style={styles.phrase}>{a.title}</Text>
-      <View style={styles.thumb}>
-        <View style={styles.play}>
-          <Ionicons name="play" size={28} color={C.bg} style={{ marginLeft: 3 }} />
-        </View>
-        <Text style={styles.badge}>{a.video_url ? 'VIDÉO' : 'CLIP'}</Text>
-      </View>
-      <View style={{ padding: S.lg, gap: 6 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T variant="small" style={{ color: C.muted }}>
-            {fmtDate(a.published_at)}
-          </T>
-          <Row style={{ gap: S.lg }}>
-            <Row style={{ gap: 4 }}>
-              <Ionicons name="heart-outline" size={15} color={C.muted} />
-              <T variant="small" style={{ color: C.muted }}>
-                {counts.likes}
-              </T>
-            </Row>
-            <Row style={{ gap: 4 }}>
-              <Ionicons name="chatbubble-outline" size={14} color={C.muted} />
-              <T variant="small" style={{ color: C.muted }}>
-                {counts.comments}
-              </T>
-            </Row>
-          </Row>
-        </Row>
-      </View>
+      {a.video_url ? (
+        <VideoPlayer uri={a.video_url} ratio={a.video_ratio} />
+      ) : a.link_url ? (
+        <Button title="Voir le clip" icon="play-circle" onPress={() => WebBrowser.openBrowserAsync(a.link_url!)} />
+      ) : null}
+      {!!a.body && a.body !== a.title && <T style={{ color: C.muted }}>{a.body}</T>}
+      <T variant="small" style={{ color: C.faint }}>
+        {fmtDate(a.published_at)}
+      </T>
+      <ArticleSocialBlock articleId={a.id} collapsible />
     </Card>
   );
 }
 
+/** Vidéos protégées : tant que l'onglet est ouvert, une capture ou un enregistrement d'écran donne un écran noir. */
+function NoScreenCapture() {
+  usePreventScreenCapture('videos');
+  return null;
+}
+
 const styles = StyleSheet.create({
-  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 21, lineHeight: 26, fontWeight: '700', padding: S.lg, paddingBottom: S.md },
+  videoMenu: { position: 'absolute', top: S.md, right: S.md, zIndex: 2 },
+  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 22, lineHeight: 27, fontWeight: '700', textAlign: 'center', paddingHorizontal: S.lg },
   add: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   thumb: { aspectRatio: 16 / 9, backgroundColor: '#050505', alignItems: 'center', justifyContent: 'center' },
   play: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },

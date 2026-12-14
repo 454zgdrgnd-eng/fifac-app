@@ -30,13 +30,16 @@ export const isOpen = (m: Match) => m.status === 'a_venir' && (!m.kickoff || new
 
 export async function getPronos() {
   const me = await backend.userId();
-  const [matches, teams, tournaments, preds, profiles] = await Promise.all([
+  const [allMatches, teams, tournaments, preds, profiles] = await Promise.all([
     backend.list<Match>('matches', { order: { column: 'kickoff' } }),
     backend.list<Team>('teams'),
     backend.list<Tournament>('tournaments'),
     backend.list<Prediction>('predictions'),
     backend.list<Profile>('profiles'),
   ]);
+  // Pas de pronos sur la compétition de test
+  const testIds = new Set(tournaments.filter((t) => t.test).map((t) => t.id));
+  const matches = allMatches.filter((m) => !testIds.has(m.tournament_id));
   const view = (m: Match): PronoMatch => {
     const mine = preds.find((p) => p.match_id === m.id && p.user_id === me) ?? null;
     return {

@@ -22,6 +22,8 @@ export interface Tournament {
   registrations_open: boolean;
   price?: string | null; // prix de l'inscription, ex. « 10 € »
   winner_team_id?: string | null; // vainqueur (si les matchs ne sont pas saisis)
+  /** Compétition inventée pour tester (mode arbitre…) : jamais comptée dans les stats, classements et palmarès. */
+  test?: boolean | null;
 }
 
 export interface Team {
@@ -369,7 +371,9 @@ export interface MatchPrivate {
 export interface Photo {
   id: string;
   user_id: string;
-  image_url: string;
+  image_url: string; // photo, ou vidéo si media_type = 'video'
+  media_type?: 'image' | 'video' | null;
+  video_ratio?: number | null; // largeur / hauteur de la vidéo
   caption: string | null;
   tournament_id: string | null;
   five_id: string | null;

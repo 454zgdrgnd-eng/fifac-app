@@ -51,7 +51,7 @@ function Dashboard() {
       reports: comments.length + photos.length,
       unpaid: regs.filter((r) => !r.paid).length,
       nextFive,
-      upcoming: tournaments.filter((t) => t.status !== 'termine').length,
+      upcoming: tournaments.filter((t) => t.status !== 'termine' && !t.test).length,
       code: settings?.invite_code ?? '',
     };
   });
@@ -85,6 +85,7 @@ function Dashboard() {
         <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
+        <ListRow icon="flag" title="Tester le mode arbitre" value="Simulation" onPress={go('/admin/test-arbitre')} />
       </ListGroup>
 
       <ListGroup title="Récompenses et cartes">
@@ -94,7 +95,7 @@ function Dashboard() {
 
       <ListGroup title="Contenu">
         <ListRow icon="newspaper" title="Journal (unes en PDF)" onPress={go('/admin/journal')} />
-        <ListRow icon="videocam" title="Publier une vidéo" onPress={go('/admin/video')} />
+        <ListRow icon="videocam" title="Publier un temps fort" onPress={go('/admin/video')} />
         <ListRow
           icon="radio"
           iconBg="rgba(255,90,82,0.16)"

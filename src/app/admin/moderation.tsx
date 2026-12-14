@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { PhotoImage } from '@/components/photo-ui';
+import { VideoPlayer } from '@/components/video-player';
 import { Button, Card, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
@@ -41,12 +42,12 @@ export default function Moderation() {
       {photos.data.map(({ photo: p, reports }) => (
         <Card key={p.id} style={{ gap: S.md }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T style={{ fontWeight: '800' }}>{p.pseudo}</T>
+            <T style={{ fontWeight: '800' }}>{p.name}</T>
             <T variant="small" style={{ color: C.live }}>
               {count(reports)}
             </T>
           </Row>
-          <PhotoImage url={p.image_url} />
+          {p.media_type === 'video' ? <VideoPlayer uri={p.image_url} ratio={p.video_ratio} maxHeight={360} /> : <PhotoImage url={p.image_url} />}
           {!!p.caption && <T>« {p.caption} »</T>}
           <Row style={{ gap: S.sm }}>
             <View style={{ flex: 1 }}>

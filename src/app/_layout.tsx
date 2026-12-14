@@ -49,7 +49,7 @@ export default function RootLayout() {
           <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
           <Stack.Screen name="article/[id]" options={{ title: '' }} />
           <Stack.Screen name="photo/[id]" options={{ title: 'Photo' }} />
-          <Stack.Screen name="photo/nouvelle" options={{ title: 'Nouvelle photo', presentation: 'modal' }} />
+          <Stack.Screen name="photo/nouvelle" options={{ title: 'Nouvelle publication', presentation: 'modal' }} />
           <Stack.Screen name="equipe-semaine" options={{ title: 'Équipe de la semaine' }} />
           <Stack.Screen name="joueurs-du-mois" options={{ title: 'Joueurs du mois' }} />
           <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Semaine et mois' }} />
@@ -60,6 +60,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/journal" options={{ title: 'Journal' }} />
           <Stack.Screen name="admin/tournois" options={{ title: 'Tournois' }} />
           <Stack.Screen name="admin/invitation" options={{ title: "Code d'invitation" }} />
+          <Stack.Screen name="admin/test-arbitre" options={{ title: 'Tester le mode arbitre' }} />
           <Stack.Screen name="admin/carte/[key]" options={{ title: 'Carte du joueur' }} />
           <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Donner des cartes'}} />
           <Stack.Screen name="admin/cartes-speciales/[type]" options={{ title: 'Donner une carte' }} />
@@ -76,7 +77,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />
           <Stack.Screen name="admin/match/[id]" options={{ title: 'Feuille de match' }} />
           <Stack.Screen name="admin/article" options={{ title: 'Publier', presentation: 'modal' }} />
-          <Stack.Screen name="admin/video" options={{ title: 'Nouvelle vidéo', presentation: 'modal' }} />
+          <Stack.Screen name="admin/video" options={{ title: 'Nouveau temps fort', presentation: 'modal' }} />
           <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
         </Stack.Protected>
         <Stack.Screen name="profil" options={{ title: '' }} />

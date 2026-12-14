@@ -9,7 +9,7 @@ import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { success } from '@/lib/haptics';
 
-/** Président : publier une vidéo dans Actu > Vidéos, avec la phrase affichée en grand au-dessus. */
+/** Président : publier un temps fort officiel dans Actu > Temps forts, avec la phrase affichée en grand au-dessus. */
 export default function AdminVideo() {
   const ok = useAdminGuard();
   const [phrase, setPhrase] = useState('');
@@ -49,7 +49,7 @@ export default function AdminVideo() {
         published_at: new Date().toISOString(),
       });
       success();
-      toast('Vidéo publiée 🎬', 'Elle est en ligne dans Actu > Vidéos.');
+      toast('Temps fort publié 🎬', 'Il est en ligne dans Actu > Temps forts.');
       router.back();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -90,7 +90,7 @@ export default function AdminVideo() {
           </Card>
         )}
 
-        <Button title="Publier la vidéo" icon="send" onPress={publish} disabled={!video || !phrase.trim()} loading={busy} />
+        <Button title="Publier le temps fort" icon="send" onPress={publish} disabled={!video || !phrase.trim()} loading={busy} />
         <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
           Tout le monde peut la regarder, la liker et la commenter. Les captures d&apos;écran donnent un écran noir.
         </T>

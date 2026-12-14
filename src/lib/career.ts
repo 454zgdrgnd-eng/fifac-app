@@ -3,6 +3,7 @@ import { backend } from './backend';
 import { displayName, normName } from './names';
 import { cardDataMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
+import { withoutTest } from './test-competition';
 import type {
   Award,
   CardType,
@@ -57,12 +58,12 @@ export { normName };
 export async function getCareers(): Promise<Career[]> {
   const [
     profiles,
-    players,
-    teams,
-    tournaments,
-    matches,
-    goals,
-    awards,
+    allPlayers,
+    allTeams,
+    allTournaments,
+    allMatches,
+    allGoals,
+    allAwards,
     weekly,
     legacy,
     seasonAwards,
@@ -86,6 +87,15 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
     backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
   ]);
+  // La compétition de test (mode arbitre) ne compte jamais
+  const { players, teams, tournaments, matches, goals, awards } = withoutTest({
+    tournaments: allTournaments,
+    teams: allTeams,
+    players: allPlayers,
+    matches: allMatches,
+    goals: allGoals,
+    awards: allAwards,
+  });
   const identities = await backend.list<Identity>('profile_identities').catch(() => [] as Identity[]);
   const realNameOf = new Map(identities.map((i) => [i.id, `${i.first_name} ${i.last_name}`.trim()]));
 

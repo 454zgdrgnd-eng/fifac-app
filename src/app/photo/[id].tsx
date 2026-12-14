@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { timeAgo } from '@/components/article-social';
-import { initials, PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
+import { Face } from '@/components/face';
+import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
 import { Button, Empty, Loading, Row, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
@@ -21,7 +22,7 @@ export default function PhotoScreen() {
   const [busy, setBusy] = useState(false);
   if (loading && !data) return <Loading />;
   const p = data?.photo;
-  if (!p) return <Empty icon="image-outline" title="Photo introuvable" text="Elle a peut-être été supprimée." />;
+  if (!p) return <Empty icon="image-outline" title="Publication introuvable" text="Elle a peut-être été supprimée." />;
 
   const err = (e: unknown) => toast('Oups', e instanceof Error ? e.message : String(e));
   const like = () => (me.data?.profile ? togglePhotoLike(p.id).then(reload).catch(err) : router.push('/profil'));
@@ -29,9 +30,9 @@ export default function PhotoScreen() {
   const menu = () => {
     const opts: MenuOption[] = [];
     if (mine || me.data?.isAdmin)
-      opts.push({ label: 'Supprimer la photo', destructive: true, run: () => deletePhoto(p.id).then(() => router.back()).catch(err) });
+      opts.push({ label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo', destructive: true, run: () => deletePhoto(p.id).then(() => router.back()).catch(err) });
     if (!mine) {
-      opts.push({ label: 'Signaler', destructive: true, run: () => reportPhoto(p.id).then(() => toast('Merci', 'La photo a été signalée à la FIFAC.')).catch(err) });
+      opts.push({ label: 'Signaler', destructive: true, run: () => reportPhoto(p.id).then(() => toast('Merci', 'La publication a été signalée à la FIFAC.')).catch(err) });
       opts.push({ label: `Masquer les publications de ${p.pseudo}`, run: () => hideUser(p.user_id).then(() => router.back()) });
     }
     showMenu(p.pseudo, opts);
@@ -63,13 +64,11 @@ export default function PhotoScreen() {
         <View style={{ gap: S.md, marginTop: S.sm }}>
           {data.comments.map((c) => (
             <View key={c.id} style={styles.comment}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initials(c.pseudo)}</Text>
-              </View>
+              <Face name={c.name} id={c.user_id} size={32} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text style={styles.pseudo}>
-                    {c.pseudo} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
+                    {c.name} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
                   </Text>
                   <Pressable hitSlop={12} onPress={() => commentMenu(c)}>
                     <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />

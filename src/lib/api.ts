@@ -326,7 +326,7 @@ export interface Champion {
 /** Vainqueurs des dernières compétitions terminées (sans le 8 contre 8), éventuellement d'un seul type. */
 export async function getChampions(limit = 3, only?: RegExp): Promise<Champion[]> {
   const tournaments = (await backend.list<Tournament>('tournaments'))
-    .filter((t) => t.status === 'termine' && t.date && !isEightVsEight(t.name) && (!only || only.test(t.name)))
+    .filter((t) => t.status === 'termine' && !t.test && t.date && !isEightVsEight(t.name) && (!only || only.test(t.name)))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     .slice(0, limit);
   if (!tournaments.length) return [];
@@ -353,7 +353,7 @@ export async function getChampions(limit = 3, only?: RegExp): Promise<Champion[]
 
 export async function getLastEvent(): Promise<LastEvent | null> {
   const tournaments = await backend.list<Tournament>('tournaments');
-  const t = tournaments.filter((x) => x.status === 'termine' && x.date).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+  const t = tournaments.filter((x) => x.status === 'termine' && !x.test && x.date).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
   if (!t) return null;
   const [teams, players, matches, goals, awards] = await Promise.all([
     backend.list<Team>('teams', { eq: { tournament_id: t.id } }),

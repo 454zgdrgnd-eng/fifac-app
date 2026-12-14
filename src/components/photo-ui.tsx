@@ -6,7 +6,9 @@ import { ActionSheetIOS, Alert, Image, Platform, Pressable, StyleSheet, Text, Vi
 import { C, S } from '@/constants/theme';
 import type { PhotoView } from '@/lib/photos';
 import { timeAgo } from './article-social';
+import { Face } from './face';
 import { Row } from './ui';
+import { VideoPlayer } from './video-player';
 
 /** Images d'illustration du mode démo (« demo:photo1 »…). */
 const DEMO_IMAGES: Record<string, number> = {
@@ -69,18 +71,25 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
   return (
     <View style={styles.post}>
       <Row style={styles.head}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(p.pseudo)}</Text>
-        </View>
+        <Pressable onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: p.user_id } })} hitSlop={6}>
+          <Face name={p.name} id={p.user_id} size={38} />
+        </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.pseudo}>{p.pseudo}</Text>
+          <Text style={styles.pseudo} numberOfLines={1}>
+            {p.name}
+            {p.pseudo !== p.name && <Text style={styles.nick}>  {p.pseudo}</Text>}
+          </Text>
           {!!p.context && <Text style={styles.context}>{p.context}</Text>}
         </View>
         <Pressable hitSlop={12} onPress={onMenu} accessibilityLabel="Options">
           <Ionicons name="ellipsis-horizontal" size={20} color={C.muted} />
         </Pressable>
       </Row>
-      <PhotoImage url={p.image_url} onDoublePress={p.likedByMe ? undefined : onLike} />
+      {p.media_type === 'video' ? (
+        <VideoPlayer uri={p.image_url} ratio={p.video_ratio} />
+      ) : (
+        <PhotoImage url={p.image_url} onDoublePress={p.likedByMe ? undefined : onLike} />
+      )}
       <Row style={styles.actions}>
         <Pressable hitSlop={8} onPress={onLike} accessibilityLabel={p.likedByMe ? 'Retirer le like' : 'Liker'}>
           <Ionicons name={p.likedByMe ? 'heart' : 'heart-outline'} size={27} color={p.likedByMe ? C.live : C.text} />
@@ -93,7 +102,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         <Text style={styles.likes}>{p.likes} j&apos;aime</Text>
         {!!p.caption && (
           <Text style={styles.caption}>
-            <Text style={styles.pseudo}>{p.pseudo} </Text>
+            <Text style={styles.pseudo}>{p.name} </Text>
             {p.caption}
           </Text>
         )}
@@ -123,6 +132,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { color: C.gold, fontWeight: '900', fontSize: 12 },
   pseudo: { color: C.text, fontWeight: '800', fontSize: 14 },
+  nick: { color: C.faint, fontWeight: '600', fontSize: 12 },
   context: { color: C.gold, fontSize: 12 },
   frame: { width: '100%', aspectRatio: 1, backgroundColor: C.card, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },

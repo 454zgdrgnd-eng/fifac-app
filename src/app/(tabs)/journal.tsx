@@ -43,19 +43,19 @@ export default function Journal() {
     const mine = p.user_id === me.data?.userId;
     const opts: MenuOption[] = [];
     if (mine || me.data?.isAdmin)
-      opts.push({ label: 'Supprimer la photo', destructive: true, run: () => deletePhoto(p.id).then(feed.reload) });
+      opts.push({ label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo', destructive: true, run: () => deletePhoto(p.id).then(feed.reload) });
     if (!mine) {
       opts.push({
         label: 'Signaler',
         destructive: true,
         run: () =>
           reportPhoto(p.id)
-            .then(() => toast('Merci', 'La photo a été signalée à la FIFAC.'))
+            .then(() => toast('Merci', 'La publication a été signalée à la FIFAC.'))
             .catch((e) => toast('Oups', e instanceof Error ? e.message : String(e))),
       });
-      opts.push({ label: `Masquer les publications de ${p.pseudo}`, run: () => hideUser(p.user_id).then(feed.reload) });
+      opts.push({ label: `Masquer les publications de ${p.name}`, run: () => hideUser(p.user_id).then(feed.reload) });
     }
-    showMenu(p.pseudo, opts);
+    showMenu(p.name, opts);
   };
   const publish = () => (me.data?.profile ? router.push('/photo/nouvelle') : router.push('/profil'));
 
@@ -73,14 +73,14 @@ export default function Journal() {
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h1">Actu</T>
         {section === 'fsf' && me.data?.isAdmin && (
-          // Vidéos : seul le président publie
+          // Temps forts : seul le président publie
           <Pressable
             onPress={() => {
               tap();
               router.push('/admin/video');
             }}
             style={styles.add}
-            accessibilityLabel="Publier une vidéo">
+            accessibilityLabel="Publier un temps fort">
             <Ionicons name="add" size={24} color={C.bg} />
           </Pressable>
         )}
@@ -91,7 +91,7 @@ export default function Journal() {
               publish();
             }}
             style={styles.add}
-            accessibilityLabel="Publier une photo">
+            accessibilityLabel="Publier une photo ou une vidéo">
             <Ionicons name="add" size={24} color={C.bg} />
           </Pressable>
         )}
@@ -100,26 +100,31 @@ export default function Journal() {
         value={section}
         onChange={setSection}
         options={[
-          { value: 'photos', label: 'Photos' },
+          { value: 'photos', label: 'Le fil' },
           { value: 'journal', label: 'Journal' },
-          { value: 'fsf', label: 'Vidéos' },
+          { value: 'fsf', label: 'Temps forts' },
         ]}
       />
       <DemoBanner />
       {section === 'fsf' && <NoScreenCapture />}
+      {section === 'fsf' && (
+        <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+          Les moments forts officiels de la FIFAC : matchs, lives, actions.
+        </T>
+      )}
       {error && <ErrorBox message={error} />}
       {section === 'photos' && (
         <>
           {feed.data?.map((p) => (
             <PhotoPost key={p.id} p={p} onLike={() => like(p)} onMenu={() => menu(p)} />
           ))}
-          {feed.data && !feed.data.length && <Empty icon="camera-outline" title="Pas encore de photo" />}
+          {feed.data && !feed.data.length && <Empty icon="camera-outline" title="Pas encore de publication" text="Partage une photo ou une vidéo avec le +." />}
         </>
       )}
       {section !== 'photos' && !list.length && (
         <Empty
           icon={section === 'fsf' ? 'videocam-outline' : 'newspaper-outline'}
-          title={section === 'fsf' ? 'Pas encore de vidéo' : "Aucune une pour l'instant"}
+          title={section === 'fsf' ? 'Pas encore de temps fort' : "Aucune une pour l'instant"}
         />
       )}
       {section === 'photos'
@@ -131,7 +136,7 @@ export default function Journal() {
   );
 }
 
-/** Une vidéo dans le fil : la phrase en grand, la vidéo à sa vraie taille, puis likes et commentaires sur place. */
+/** Un temps fort officiel : la phrase en grand, la vidéo à sa vraie taille, puis likes et commentaires sur place. */
 function VideoPost({ a, admin, onDeleted }: { a: Article; admin: boolean; onDeleted: () => void }) {
   return (
     <Card style={{ gap: S.md }}>
@@ -140,9 +145,9 @@ function VideoPost({ a, admin, onDeleted }: { a: Article; admin: boolean; onDele
         <Pressable
           hitSlop={10}
           style={styles.videoMenu}
-          accessibilityLabel="Supprimer la vidéo"
+          accessibilityLabel="Supprimer le temps fort"
           onPress={() =>
-            confirm('Supprimer cette vidéo ?', 'Ses likes et commentaires partent avec.', async () => {
+            confirm('Supprimer ce temps fort ?', 'Ses likes et commentaires partent avec.', async () => {
               await backend.remove('articles', a.id);
               onDeleted();
             })
@@ -150,6 +155,7 @@ function VideoPost({ a, admin, onDeleted }: { a: Article; admin: boolean; onDele
           <Ionicons name="trash-outline" size={18} color={C.faint} />
         </Pressable>
       )}
+      <Text style={styles.official}>OFFICIEL FIFAC</Text>
       <Text style={styles.phrase}>{a.title}</Text>
       {a.video_url ? (
         <VideoPlayer uri={a.video_url} ratio={a.video_ratio} />
@@ -173,22 +179,18 @@ function NoScreenCapture() {
 
 const styles = StyleSheet.create({
   videoMenu: { position: 'absolute', top: S.md, right: S.md, zIndex: 2 },
-  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 22, lineHeight: 27, fontWeight: '700', textAlign: 'center', paddingHorizontal: S.lg },
-  add: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
-  thumb: { aspectRatio: 16 / 9, backgroundColor: '#050505', alignItems: 'center', justifyContent: 'center' },
-  play: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute',
-    top: S.md,
-    left: S.md,
+  official: {
+    alignSelf: 'center',
     color: C.bg,
     backgroundColor: C.gold,
     fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 1,
-    paddingHorizontal: 8,
+    letterSpacing: 1.2,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: R.sm,
     overflow: 'hidden',
   },
+  phrase: { color: C.text, fontFamily: Fonts.serif, fontSize: 22, lineHeight: 27, fontWeight: '700', textAlign: 'center', paddingHorizontal: S.lg },
+  add: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
 });

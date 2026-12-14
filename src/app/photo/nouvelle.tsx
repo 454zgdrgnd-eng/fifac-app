@@ -7,13 +7,14 @@ import { Button, Card, Field, Loading, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getPhotoContexts, publishPhoto } from '@/lib/photos';
+import { VideoPlayer } from '@/components/video-player';
+import { getPhotoContexts, publishPhoto, type PickedMedia } from '@/lib/photos';
 
 type Ctx = { kind: 'five' | 'tournament'; id: string } | null;
 
 export default function NewPhoto() {
   const contexts = useLoad(getPhotoContexts);
-  const [asset, setAsset] = useState<{ uri: string; mime: string } | null>(null);
+  const [asset, setAsset] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState('');
   const [ctx, setCtx] = useState<Ctx>(null);
   const [busy, setBusy] = useState(false);
@@ -21,22 +22,37 @@ export default function NewPhoto() {
   const pick = async (camera: boolean) => {
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return toast('Appareil photo', "Autorise l'appareil photo dans les réglages pour prendre une photo.");
+      if (!perm.granted) return toast('Appareil photo', "Autorise l'appareil photo dans les réglages pour prendre une photo ou une vidéo.");
     }
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] };
+    // Photo recadrée en carré ; vidéo : on peut couper le passage (1 min maximum)
+    const opts: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images', 'videos'],
+      quality: 0.8,
+      allowsEditing: true,
+      aspect: [1, 1],
+      videoMaxDuration: 60,
+    };
     const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 10 * 1024 * 1024) return toast('Photo trop lourde', 'Maximum 10 Mo.');
-    setAsset({ uri: a.uri, mime: a.mimeType ?? 'image/jpeg' });
+    const video = a.type === 'video';
+    if (video && a.fileSize && a.fileSize > 50 * 1024 * 1024) return toast('Vidéo trop lourde', 'Maximum 50 Mo : coupe le passage.');
+    if (!video && a.fileSize && a.fileSize > 10 * 1024 * 1024) return toast('Photo trop lourde', 'Maximum 10 Mo.');
+    setAsset({
+      uri: a.uri,
+      mime: a.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),
+      video,
+      // Format réel (une vidéo filmée en vertical donne bien 9:16)
+      ratio: video && a.width && a.height ? Math.abs(a.width) / Math.abs(a.height) : null,
+    });
   };
 
   const publish = async () => {
     if (!asset) return;
     setBusy(true);
     try {
-      await publishPhoto(asset.uri, asset.mime, caption, ctx);
-      toast('Publiée', 'Ta photo est dans le fil.');
+      await publishPhoto(asset, caption, ctx);
+      toast('Publiée', asset.video ? 'Ta vidéo est dans le fil.' : 'Ta photo est dans le fil.');
       router.back();
     } catch (e) {
       toast('Publication impossible', e instanceof Error ? e.message : String(e));
@@ -47,14 +63,19 @@ export default function NewPhoto() {
 
   return (
     <Screen>
-      {asset ? (
+      {asset?.video ? (
+        <View style={{ gap: S.sm }}>
+          <VideoPlayer uri={asset.uri} ratio={asset.ratio} maxHeight={420} />
+          <Button title="Changer de vidéo" icon="swap-horizontal" variant="ghost" onPress={() => pick(false)} />
+        </View>
+      ) : asset ? (
         <Pressable onPress={() => pick(false)}>
           <Image source={{ uri: asset.uri }} style={styles.preview} />
         </Pressable>
       ) : (
         <View style={styles.empty}>
-          <T style={{ color: C.muted, textAlign: 'center' }}>Une photo de five, de tournoi ou de vestiaire</T>
-          <Button title="Prendre une photo" icon="camera" onPress={() => pick(true)} />
+          <T style={{ color: C.muted, textAlign: 'center' }}>Une photo ou une vidéo de five, de tournoi ou de vestiaire</T>
+          <Button title="Prendre une photo ou une vidéo" icon="camera" onPress={() => pick(true)} />
           <Button title="Choisir dans la galerie" icon="images-outline" variant="ghost" onPress={() => pick(false)} />
         </View>
       )}
@@ -75,7 +96,7 @@ export default function NewPhoto() {
         </Card>
       )}
       <T variant="small" style={{ color: C.muted }}>
-        Publie seulement des photos où tout le monde est d&apos;accord pour apparaître. Les photos signalées sont vérifiées par la FIFAC.
+        Publie seulement des photos et vidéos où tout le monde est d&apos;accord pour apparaître. Les publications signalées sont vérifiées par la FIFAC.
       </T>
       <Button title={busy ? 'Publication…' : 'Publier'} icon="send" disabled={!asset || busy} onPress={publish} />
     </Screen>

@@ -944,3 +944,10 @@ create policy "admin supprime les unes" on storage.objects for delete to authent
 
 -- Format de chaque vidéo (largeur / hauteur), pour l'afficher à sa vraie taille
 alter table public.articles add column if not exists video_ratio real;
+-- Le fil accepte aussi des vidéos ; compétition de test (mode arbitre) jamais comptée
+alter table public.photos add column if not exists media_type text not null default 'image' check (media_type in ('image', 'video'));
+alter table public.photos add column if not exists video_ratio real;
+update storage.buckets set file_size_limit = 52428800,
+  allowed_mime_types = array['image/jpeg','image/png','image/heic','image/webp','video/mp4','video/quicktime']
+  where id = 'photos';
+alter table public.tournaments add column if not exists test boolean not null default false;

@@ -1,17 +1,26 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { timeAgo } from '@/components/article-social';
 import { Face } from '@/components/face';
 import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
 import { Button, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { MentionInput, MentionText } from '@/components/mention';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { addPhotoComment, deletePhoto, deletePhotoComment, getPhoto, reportPhoto, togglePhotoLike, type PhotoCommentView } from '@/lib/photos';
+import {
+  addPhotoComment,
+  deletePhoto,
+  deletePhotoComment,
+  getPhoto,
+  reportPhoto,
+  togglePhotoLike,
+  type PhotoCommentView,
+} from '@/lib/photos';
 import { hideUser } from '@/lib/social';
 
 export default function PhotoScreen() {
@@ -30,9 +39,23 @@ export default function PhotoScreen() {
   const menu = () => {
     const opts: MenuOption[] = [];
     if (mine || me.data?.isAdmin)
-      opts.push({ label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo', destructive: true, run: () => deletePhoto(p.id).then(() => router.back()).catch(err) });
+      opts.push({
+        label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo',
+        destructive: true,
+        run: () =>
+          deletePhoto(p.id)
+            .then(() => router.back())
+            .catch(err),
+      });
     if (!mine) {
-      opts.push({ label: 'Signaler', destructive: true, run: () => reportPhoto(p.id).then(() => toast('Merci', 'La publication a été signalée à la FIFAC.')).catch(err) });
+      opts.push({
+        label: 'Signaler',
+        destructive: true,
+        run: () =>
+          reportPhoto(p.id)
+            .then(() => toast('Merci', 'La publication a été signalée à la FIFAC.'))
+            .catch(err),
+      });
       opts.push({ label: `Masquer les publications de ${p.pseudo}`, run: () => hideUser(p.user_id).then(() => router.back()) });
     }
     showMenu(p.pseudo, opts);
@@ -40,7 +63,8 @@ export default function PhotoScreen() {
   const commentMenu = (c: PhotoCommentView) => {
     const own = c.user_id === me.data?.userId;
     const opts: MenuOption[] = [];
-    if (own || me.data?.isAdmin) opts.push({ label: 'Supprimer', destructive: true, run: () => deletePhotoComment(c.id).then(reload).catch(err) });
+    if (own || me.data?.isAdmin)
+      opts.push({ label: 'Supprimer', destructive: true, run: () => deletePhotoComment(c.id).then(reload).catch(err) });
     if (!own) opts.push({ label: `Masquer les commentaires de ${c.pseudo}`, run: () => hideUser(c.user_id).then(reload) });
     showMenu(c.pseudo, opts);
   };
@@ -58,7 +82,10 @@ export default function PhotoScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={90}>
       <Screen>
         <PhotoPost p={p} full onLike={like} onMenu={menu} />
         <View style={{ gap: S.md, marginTop: S.sm }}>
@@ -74,7 +101,7 @@ export default function PhotoScreen() {
                     <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
                   </Pressable>
                 </Row>
-                <T>{c.body}</T>
+                <MentionText body={c.body} />
               </View>
             </View>
           ))}
@@ -85,21 +112,26 @@ export default function PhotoScreen() {
           )}
           {me.data?.profile ? (
             <View style={styles.inputRow}>
-              <TextInput
+              <MentionInput
                 value={text}
                 onChangeText={setText}
-                placeholder="Ajouter un commentaire…"
+                placeholder="Commenter… @ pour identifier"
                 placeholderTextColor={C.faint}
                 style={styles.input}
                 multiline
                 maxLength={500}
               />
-              <Pressable onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+              <Pressable accessibilityLabel="Envoyer" onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
                 <Ionicons name="arrow-up" size={20} color={C.bg} />
               </Pressable>
             </View>
           ) : (
-            <Button title="Connecte-toi pour commenter" variant="ghost" icon="person-circle-outline" onPress={() => router.push('/profil')} />
+            <Button
+              title="Connecte-toi pour commenter"
+              variant="ghost"
+              icon="person-circle-outline"
+              onPress={() => router.push('/profil')}
+            />
           )}
         </View>
       </Screen>
@@ -114,6 +146,17 @@ const styles = StyleSheet.create({
   pseudo: { color: C.text, fontWeight: '800', fontSize: 14 },
   time: { color: C.faint, fontWeight: '400' },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: S.sm },
-  input: { flex: 1, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.md, color: C.text, paddingHorizontal: S.md, paddingVertical: 10, fontSize: 15, maxHeight: 120 },
+  input: {
+    flex: 1,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: R.md,
+    color: C.text,
+    paddingHorizontal: S.md,
+    paddingVertical: 10,
+    fontSize: 15,
+    maxHeight: 120,
+  },
   send: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
 });

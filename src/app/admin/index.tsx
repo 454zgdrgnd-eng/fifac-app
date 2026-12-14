@@ -37,13 +37,14 @@ export default function AdminHome() {
 function Dashboard() {
   // Ce qui attend le président : signalements, inscriptions pas payées, prochain five
   const todo = useLoad(async () => {
-    const [comments, photos, regs, fives, tournaments, settings] = await Promise.all([
+    const [comments, photos, regs, fives, tournaments, settings, profiles] = await Promise.all([
       getReports().catch(() => []),
       getPhotoReports().catch(() => []),
       backend.list<Registration>('registrations').catch(() => [] as Registration[]),
       backend.list<Five>('fives').catch(() => [] as Five[]),
       getTournaments().catch(() => []),
       backend.get<AppSettings>('app_settings', '1').catch(() => null),
+      backend.list<{ id: string }>('profiles', { columns: 'id' }).catch(() => []),
     ]);
     const now = Date.now();
     const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
@@ -53,6 +54,7 @@ function Dashboard() {
       nextFive,
       upcoming: tournaments.filter((t) => t.status !== 'termine' && !t.test).length,
       code: settings?.invite_code ?? '',
+      members: profiles.length,
     };
   });
   const d = todo.data;
@@ -119,6 +121,7 @@ function Dashboard() {
       </ListGroup>
 
       <ListGroup title="Communauté">
+        <ListRow icon="people" title="Membres de l'appli" value={d?.members ? String(d.members) : null} onPress={go('/admin/membres')} />
         <ListRow icon="person" title="Joueurs" value="carte, compte, droits" onPress={go('/admin/cartes')} />
         <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
         <ListRow icon="key" title="Code d'invitation" value={d?.code || null} onPress={go('/admin/invitation')} />

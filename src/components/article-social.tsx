@@ -1,15 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { useNames } from '@/hooks/use-names';
 import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, type CommentView } from '@/lib/social';
-import { Button, Row, T } from './ui';
+import { Face } from './face';
+import { MentionInput, MentionText } from './mention';
+import { Button, Row } from './ui';
 
 export function timeAgo(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -29,6 +32,7 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const s = social.data;
+  const nameOf = useNames();
   const canPost = !!me.data?.profile;
 
   const like = async () => {
@@ -127,35 +131,33 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
         <>
           {s?.comments.map((c) => (
             <View key={c.id} style={styles.comment}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{(c.pseudo.replace(/[^\p{L}\p{N}]/gu, '') || c.pseudo).slice(0, 2).toUpperCase()}</Text>
-              </View>
+              <Face name={nameOf(c.pseudo, c.user_id)} id={c.user_id} size={32} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text style={styles.pseudo}>
-                    {c.pseudo} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
+                    {nameOf(c.pseudo, c.user_id)} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
                   </Text>
                   <Pressable hitSlop={12} onPress={() => actions(c)}>
                     <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
                   </Pressable>
                 </Row>
-                <T>{c.body}</T>
+                <MentionText body={c.body} />
               </View>
             </View>
           ))}
 
           {canPost ? (
             <View style={styles.inputRow}>
-              <TextInput
+              <MentionInput
                 value={text}
                 onChangeText={setText}
-                placeholder="Ajouter un commentaire…"
+                placeholder="Commenter… @ pour identifier"
                 placeholderTextColor={C.faint}
                 style={styles.input}
                 multiline
                 maxLength={500}
               />
-              <Pressable onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+              <Pressable accessibilityLabel="Envoyer" onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
                 <Ionicons name="arrow-up" size={20} color={C.bg} />
               </Pressable>
             </View>

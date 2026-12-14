@@ -1,14 +1,15 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { FutCard, KEEPER_STAT_LABELS, STAT_LABELS } from '@/components/fut-card';
-import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Chips, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getCareers, type Career } from '@/lib/career';
+import { getCareers, nickOf, type Career } from '@/lib/career';
+import type { AdminRow, Legacy } from '@/lib/types';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 
 const clamp = (v: string) => {
@@ -20,13 +21,48 @@ const clamp = (v: string) => {
 export default function AdminCarte() {
   const ok = useAdminGuard();
   const { key } = useLocalSearchParams<{ key: string }>();
-  const { data, reload } = useLoad(getCareers);
-  const c = data?.find((x) => x.profile.id === key);
+  const { data, reload } = useLoad(async () => {
+    const [careers, admins, legacy, me] = await Promise.all([
+      getCareers(),
+      backend.list<AdminRow>('admins').catch(() => [] as AdminRow[]),
+      backend.list<Legacy>('profile_legacy').catch(() => [] as Legacy[]),
+      backend.userId(),
+    ]);
+    return { careers, admins: admins.map((a) => a.id), legacy, me };
+  });
+  const c = data?.careers.find((x) => x.profile.id === key);
   if (!ok || !data || !c) return <Loading />;
-  return <Editor key={c.profile.id} c={c} reload={reload} />;
+  return (
+    <Editor
+      key={c.profile.id}
+      c={c}
+      reload={reload}
+      isAdmin={data.admins.includes(c.profile.id)}
+      isMe={c.profile.id === data.me}
+      past={data.legacy.find((l) => l.id === c.profile.id) ?? null}
+    />
+  );
 }
 
-function Editor({ c, reload }: { c: Career; reload: () => void }) {
+/** Tout ce qui concerne un joueur au même endroit : sa carte, ses cartes spéciales, son compte. */
+function Editor({
+  c,
+  reload,
+  isAdmin,
+  isMe,
+  past,
+}: {
+  c: Career;
+  reload: () => void;
+  isAdmin: boolean;
+  isMe: boolean;
+  past: Legacy | null;
+}) {
+  const [giveType, setGiveType] = useState<string | null>(c.cardTypes[0]?.id ?? null);
+  const [givePeriod, setGivePeriod] = useState('');
+  const [giveRating, setGiveRating] = useState(String(Math.min(99, c.rating + 2)));
+  const [titles, setTitles] = useState(String(past?.titles ?? 0));
+  const [awards, setAwards] = useState(String(past?.awards ?? 0));
   const [rating, setRating] = useState(String(c.rating));
   const [cardName, setCardNameText] = useState(c.cardName);
   const [stats, setStats] = useState<string[]>((c.stats ?? [0, 0, 0, 0, 0, 0]).map((n) => (n ? String(n) : '')));
@@ -107,12 +143,7 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
       </Card>
 
       <Card style={{ gap: S.sm }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T variant="label">Cartes spéciales · {c.specials.length}</T>
-          <Text style={{ color: C.gold, fontSize: 13 }} onPress={() => router.push('/admin/cartes-speciales')}>
-            Donner une carte
-          </Text>
-        </Row>
+        <T variant="label">Ses cartes spéciales · {c.specials.length}</T>
         {!c.specials.length && (
           <T variant="small" style={{ color: C.muted }}>
             Aucune pour l&apos;instant.
@@ -141,6 +172,95 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
           </Row>
         ))}
       </Card>
+
+      {/* Donner une carte spéciale à ce joueur, sans changer de page */}
+      <Card style={{ gap: S.md }}>
+        <T variant="label">Lui donner une carte spéciale</T>
+        <Chips value={giveType} onChange={setGiveType} options={c.cardTypes.map((t) => ({ value: t.id, label: t.name }))} />
+        <Field label="Période" value={givePeriod} onChangeText={setGivePeriod} placeholder="Semaine du 17 déc., Décembre 2026…" />
+        <Field label="Note de la carte" value={giveRating} onChangeText={setGiveRating} keyboardType="number-pad" maxLength={2} />
+        <Button
+          title="Donner la carte"
+          icon="sparkles-outline"
+          disabled={!giveType || !givePeriod.trim()}
+          onPress={async () => {
+            try {
+              await backend.insert('special_cards', {
+                type_id: giveType,
+                player_key: c.profile.id,
+                player_name: c.cardName,
+                period: givePeriod.trim(),
+                rating: clamp(giveRating) ?? c.rating,
+                photo_url: null,
+                created_at: new Date().toISOString(),
+              });
+              toast('Carte donnée', `${c.cardTypes.find((t) => t.id === giveType)?.name} · ${givePeriod.trim()}`);
+              setGivePeriod('');
+              reload();
+            } catch (e) {
+              toast('Erreur', e instanceof Error ? e.message : String(e));
+            }
+          }}
+        />
+      </Card>
+
+      {c.hasAccount && (
+        <Card style={{ gap: S.md }}>
+          <T variant="label">Son compte</T>
+          {!!nickOf(c) && (
+            <T variant="small" style={{ color: C.muted }}>
+              Pseudo : {nickOf(c)}
+            </T>
+          )}
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field label="Titres avant l'appli" value={titles} onChangeText={setTitles} keyboardType="number-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field label="Récompenses avant" value={awards} onChangeText={setAwards} keyboardType="number-pad" />
+            </View>
+          </Row>
+          <Button
+            title="Enregistrer le palmarès d'avant"
+            variant="ghost"
+            onPress={async () => {
+              try {
+                await backend.upsert('profile_legacy', {
+                  id: c.profile.id,
+                  titles: Math.max(0, parseInt(titles, 10) || 0),
+                  awards: Math.max(0, parseInt(awards, 10) || 0),
+                });
+                toast('Palmarès enregistré');
+                reload();
+              } catch (e) {
+                toast('Erreur', String(e));
+              }
+            }}
+          />
+          {!isMe && (
+            <Button
+              title={isAdmin ? 'Retirer les droits président' : 'Donner les droits président'}
+              icon="shield-outline"
+              variant={isAdmin ? 'danger' : 'ghost'}
+              onPress={() =>
+                confirm(
+                  isAdmin ? 'Retirer les droits ?' : 'Donner les droits ?',
+                  "Il pourra tout gérer dans l'Espace président.",
+                  async () => {
+                    try {
+                      if (isAdmin) await backend.remove('admins', c.profile.id);
+                      else await backend.insert('admins', { id: c.profile.id });
+                      reload();
+                    } catch (e) {
+                      toast('Erreur', String(e));
+                    }
+                  },
+                )
+              }
+            />
+          )}
+        </Card>
+      )}
     </Screen>
   );
 }

@@ -24,13 +24,11 @@ export default function AdminCartes() {
   const hay = (c: Career) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase();
   // Toujours le prénom et le nom ; le pseudo du compte à côté
   const list = data.filter((c) => !n || hay(c).includes(n)).sort((a, b) => a.cardName.localeCompare(b.cardName, 'fr'));
-  const withPhoto = data.filter((c) => c.photo).length;
 
   return (
     <Screen>
       <T variant="small" style={{ color: C.muted }}>
-        {withPhoto} carte{withPhoto > 1 ? 's' : ''} avec photo sur {data.length} joueurs. Touche un joueur pour changer la photo de sa
-        carte.
+        Touche un joueur pour tout gérer au même endroit : sa carte (photo, note, stats), ses cartes spéciales et son compte.
       </T>
       <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
       <ListGroup>

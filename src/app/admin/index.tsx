@@ -1,17 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
-import { TournamentStatusPill } from '@/components/cards';
-import { Button, Card, DateField, DemoBanner, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, DemoBanner, ListGroup, ListRow, Loading, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, previewDateTime, toast } from '@/hooks/use-admin';
+import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getMe, getTournaments } from '@/lib/api';
+import { getMe, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import { getPhotoReports } from '@/lib/photos';
 import { notifyAll } from '@/lib/push';
-import type { AppSettings } from '@/lib/types';
+import { getReports } from '@/lib/social';
+import type { AppSettings, Five, Registration } from '@/lib/types';
 import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
@@ -35,166 +35,93 @@ export default function AdminHome() {
 }
 
 function Dashboard() {
-  const { data, refreshing, refresh, reload } = useLoad(getTournaments);
-  const [showNew, setShowNew] = useState(false);
-  const [name, setName] = useState('');
-  const [edition, setEdition] = useState('');
-  const [date, setDate] = useState('');
-  const [location, setLocation] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const create = async () => {
-    setBusy(true);
-    try {
-      await backend.insert('tournaments', {
-        name: name.trim(),
-        edition: edition.trim() || null,
-        date: parseLocalDateTime(date),
-        location: location.trim() || null,
-        status: 'a_venir',
-        registrations_open: false,
-      });
-      setName('');
-      setEdition('');
-      setDate('');
-      setLocation('');
-      setShowNew(false);
-      reload();
-    } catch (e) {
-      toast('Erreur', String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Ce qui attend le président : signalements, inscriptions pas payées, prochain five
+  const todo = useLoad(async () => {
+    const [comments, photos, regs, fives, tournaments, settings] = await Promise.all([
+      getReports().catch(() => []),
+      getPhotoReports().catch(() => []),
+      backend.list<Registration>('registrations').catch(() => [] as Registration[]),
+      backend.list<Five>('fives').catch(() => [] as Five[]),
+      getTournaments().catch(() => []),
+      backend.get<AppSettings>('app_settings', '1').catch(() => null),
+    ]);
+    const now = Date.now();
+    const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
+    return {
+      reports: comments.length + photos.length,
+      unpaid: regs.filter((r) => !r.paid).length,
+      nextFive,
+      upcoming: tournaments.filter((t) => t.status !== 'termine').length,
+      code: settings?.invite_code ?? '',
+    };
+  });
+  const d = todo.data;
+  const go = (path: Href) => () => router.push(path);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
+    <Screen refreshing={todo.refreshing} onRefresh={todo.refresh}>
       <DemoBanner />
-      <Row style={{ gap: S.md }}>
-        <Button title="Journal" icon="newspaper-outline" onPress={() => router.push('/admin/journal')} style={{ flex: 1 }} />
-        <Button
-          title="Inscriptions"
-          icon="create-outline"
-          variant="ghost"
-          onPress={() => router.push('/admin/inscriptions')}
-          style={{ flex: 1 }}
-        />
-      </Row>
 
-      <Row style={{ gap: S.md }}>
-        <Button title="Fives" icon="football" variant="ghost" onPress={() => router.push('/admin/fives')} style={{ flex: 1 }} />
-        <Button
-          title="Semaine / mois"
-          icon="people"
-          variant="ghost"
-          onPress={() => router.push('/admin/equipe-semaine')}
-          style={{ flex: 1 }}
-        />
-      </Row>
-      <Row style={{ gap: S.md }}>
-        <Button title="Joueurs" icon="person" variant="ghost" onPress={() => router.push('/admin/joueurs')} style={{ flex: 1 }} />
-        <Button
-          title="Signalements"
-          icon="flag-outline"
-          variant="ghost"
-          onPress={() => router.push('/admin/moderation')}
-          style={{ flex: 1 }}
-        />
-      </Row>
-      <Row style={{ gap: S.md }}>
-        <Button
-          title="Cartes joueurs"
-          icon="id-card-outline"
-          variant="ghost"
-          onPress={() => router.push('/admin/cartes')}
-          style={{ flex: 1 }}
-        />
-        <Button
-          title="Cartes spéciales"
-          icon="sparkles-outline"
-          variant="ghost"
-          onPress={() => router.push('/admin/cartes-speciales')}
-          style={{ flex: 1 }}
-        />
-      </Row>
-
-      <Button
-        title="Annoncer le live 🔴"
-        icon="notifications-outline"
-        onPress={() =>
-          confirm('Envoyer la notification ?', 'Tout le monde recevra : « La FIFAC est en live ».', async () => {
-            try {
-              await notifyAll('🔴 La FIFAC est en live', 'Rejoins le live maintenant sur Twitch', TWITCH_URL);
-              toast('Envoyé 📣');
-            } catch (e) {
-              toast('Erreur', String(e));
-            }
-          })
-        }
-      />
-
-      <InviteCode />
-
-      <SectionTitle action={showNew ? 'Fermer' : '+ Nouveau'} onAction={() => setShowNew(!showNew)}>
-        Tournois
-      </SectionTitle>
-
-      {showNew && (
-        <Card gold style={{ gap: S.md }}>
-          <Field label="Nom" value={name} onChangeText={setName} placeholder="Ex. Coupe du Monde FIFAC" />
-          <Field label="Édition" value={edition} onChangeText={setEdition} placeholder="Ex. 7e édition" />
-          <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
-          <Field label="Lieu" value={location} onChangeText={setLocation} placeholder="Paris 18e" />
-          <Button title="Créer le tournoi" onPress={create} loading={busy} disabled={name.trim().length < 2} />
-        </Card>
+      {!!d && (d.reports > 0 || d.unpaid > 0 || !d.nextFive) && (
+        <ListGroup title="À faire">
+          {d.reports > 0 && (
+            <ListRow
+              icon="flag"
+              iconBg="rgba(255,90,82,0.16)"
+              iconColor={C.live}
+              title="Signalements à traiter"
+              value={String(d.reports)}
+              onPress={go('/admin/moderation')}
+            />
+          )}
+          {d.unpaid > 0 && (
+            <ListRow icon="card" title="Inscriptions pas encore payées" value={String(d.unpaid)} onPress={go('/admin/inscriptions')} />
+          )}
+          {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" value="Créer" onPress={go('/admin/fives')} />}
+        </ListGroup>
       )}
 
-      {data?.map((t) => (
-        <Card key={t.id} onPress={() => router.push(`/admin/tournoi/${t.id}`)}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <TournamentStatusPill t={t} />
-              <T variant="h3">{t.name}</T>
-              <T variant="small" style={{ color: C.muted }}>
-                {fmtDate(t.date)}
-              </T>
-            </View>
-            <Ionicons name="settings-outline" size={20} color={C.gold} />
-          </Row>
-        </Card>
-      ))}
+      <ListGroup title="Événements">
+        <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
+        <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
+        <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
+      </ListGroup>
+
+      <ListGroup title="Récompenses et cartes">
+        <ListRow icon="people" title="Équipe de la semaine et joueurs du mois" onPress={go('/admin/equipe-semaine')} />
+        <ListRow icon="sparkles" title="Donner des cartes spéciales" onPress={go('/admin/cartes-speciales')} />
+      </ListGroup>
+
+      <ListGroup title="Contenu">
+        <ListRow icon="newspaper" title="Journal (unes en PDF)" onPress={go('/admin/journal')} />
+        <ListRow icon="videocam" title="Publier une vidéo" onPress={go('/admin/video')} />
+        <ListRow
+          icon="radio"
+          iconBg="rgba(255,90,82,0.16)"
+          iconColor={C.live}
+          title="Annoncer le live"
+          onPress={() =>
+            confirm('Envoyer la notification ?', 'Tout le monde recevra : « La FIFAC est en live ».', async () => {
+              try {
+                await notifyAll('🔴 La FIFAC est en live', 'Rejoins le live maintenant sur Twitch', TWITCH_URL);
+                toast('Envoyé 📣');
+              } catch (e) {
+                toast('Erreur', String(e));
+              }
+            })
+          }
+        />
+      </ListGroup>
+
+      <ListGroup title="Communauté">
+        <ListRow icon="person" title="Joueurs" value="carte, compte, droits" onPress={go('/admin/cartes')} />
+        <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
+        <ListRow icon="key" title="Code d'invitation" value={d?.code || null} onPress={go('/admin/invitation')} />
+      </ListGroup>
     </Screen>
   );
 }
 
-/** Code d'invitation : à donner aux membres de la commu pour créer leur compte. */
-function InviteCode() {
-  const { data, reload } = useLoad(() => backend.get<AppSettings>('app_settings', '1'));
-  const [code, setCode] = useState<string | null>(null);
-  const value = code ?? data?.invite_code ?? '';
-  const save = async () => {
-    const next = value.trim().toUpperCase();
-    if (next.length < 4) return toast('Code trop court', '4 caractères minimum.');
-    try {
-      await backend.update('app_settings', '1', { invite_code: next });
-      setCode(null);
-      reload();
-      toast('Code changé', `Nouveau code : ${next}. Les comptes déjà créés ne sont pas touchés.`);
-    } catch (e) {
-      toast('Erreur', String(e));
-    }
-  };
-  return (
-    <Card style={{ gap: S.md }}>
-      <Row>
-        <Ionicons name="key-outline" size={18} color={C.gold} />
-        <T style={{ fontWeight: '800', flex: 1 }}>Code d&apos;invitation</T>
-      </Row>
-      <T variant="small" style={{ color: C.muted }}>
-        Il faut ce code pour créer un compte. Donne-le seulement à la commu, et change-le s&apos;il circule trop.
-      </T>
-      <Field label="" value={value} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} />
-      {code !== null && code.trim().toUpperCase() !== data?.invite_code && <Button title="Enregistrer le nouveau code" onPress={save} />}
-    </Card>
-  );
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }

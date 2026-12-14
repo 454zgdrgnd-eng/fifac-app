@@ -65,7 +65,7 @@ export default function CartesSpeciales() {
   return (
     <Screen>
       <T variant="small" style={{ color: C.muted }}>
-        Touche un type de carte pour la donner à des joueurs. Elle se range derrière leur carte ordinaire.
+        Choisis la carte à donner, puis coche les joueurs : tu peux en donner à plusieurs d'un coup (toute l'équipe de la semaine, par exemple).
       </T>
       <ListGroup>
         {data.types.map((t) => (

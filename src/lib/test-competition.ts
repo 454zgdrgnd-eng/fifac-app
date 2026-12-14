@@ -82,7 +82,7 @@ export async function createTestCompetition(refereeId: string) {
     date: at(0),
     location: 'Five de test',
     referees: 'Toi',
-    description: "Compétition inventée pour tester le mode arbitre. Elle ne compte nulle part : ni stats, ni classements, ni palmarès.",
+    description: 'Compétition inventée pour tester le mode arbitre. Elle ne compte nulle part : ni stats, ni classements, ni palmarès.',
     status: 'en_cours',
     registrations_open: false,
     price: null,

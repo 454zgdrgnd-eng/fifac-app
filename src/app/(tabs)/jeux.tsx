@@ -13,7 +13,7 @@ export default function Jeux() {
   const leagues = useLoad(getMyLeagues);
   const pronos = useLoad(getPronos);
   const nL = leagues.data?.leagues.length ?? 0;
-  const nP = pronos.data?.upcoming.filter((m) => !m.mine).length ?? 0;
+  const nP = (pronos.data?.upcoming.filter((m) => !m.mine).length ?? 0) + (pronos.data?.bets.filter((b) => b.open && !b.mine).length ?? 0);
 
   return (
     <Screen topInset>
@@ -29,7 +29,7 @@ export default function Jeux() {
       <Game
         icon="analytics"
         title="Pronos FIFAC"
-        text="Devine les scores des matchs"
+        text="Paris de la FIFAC et scores des matchs"
         badge={nP ? `${nP} à jouer` : 'Classement'}
         onPress={() => router.push('/jeux/pronos')}
       />

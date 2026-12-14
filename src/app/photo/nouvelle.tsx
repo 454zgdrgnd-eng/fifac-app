@@ -88,7 +88,10 @@ export default function NewPhoto() {
           {[{ kind: null, id: '', label: 'Rien de précis' }, ...contexts.data].map((c) => {
             const on = (c.kind === null && !ctx) || (ctx?.id === c.id && ctx.kind === c.kind);
             return (
-              <Pressable key={`${c.kind}-${c.id}`} onPress={() => setCtx(c.kind ? { kind: c.kind, id: c.id } : null)} style={[styles.opt, on && styles.optOn]}>
+              <Pressable
+                key={`${c.kind}-${c.id}`}
+                onPress={() => setCtx(c.kind ? { kind: c.kind, id: c.id } : null)}
+                style={[styles.opt, on && styles.optOn]}>
                 <Text style={[styles.optText, on && { color: C.gold, fontWeight: '800' }]}>{c.label}</Text>
               </Pressable>
             );
@@ -96,7 +99,8 @@ export default function NewPhoto() {
         </Card>
       )}
       <T variant="small" style={{ color: C.muted }}>
-        Publie seulement des photos et vidéos où tout le monde est d&apos;accord pour apparaître. Les publications signalées sont vérifiées par la FIFAC.
+        Publie seulement des photos et vidéos où tout le monde est d&apos;accord pour apparaître. Les publications signalées sont vérifiées
+        par la FIFAC.
       </T>
       <Button title={busy ? 'Publication…' : 'Publier'} icon="send" disabled={!asset || busy} onPress={publish} />
     </Screen>
@@ -105,7 +109,18 @@ export default function NewPhoto() {
 
 const styles = StyleSheet.create({
   preview: { width: '100%', aspectRatio: 1, borderRadius: R.md, backgroundColor: C.card },
-  empty: { aspectRatio: 1, borderRadius: R.md, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border, backgroundColor: C.card, alignItems: 'stretch', justifyContent: 'center', padding: S.xl, gap: S.md },
+  empty: {
+    aspectRatio: 1,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: C.border,
+    backgroundColor: C.card,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    padding: S.xl,
+    gap: S.md,
+  },
   opt: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md, backgroundColor: C.cardAlt },
   optOn: { borderColor: C.gold, backgroundColor: C.goldSoft },
   optText: { color: C.text },

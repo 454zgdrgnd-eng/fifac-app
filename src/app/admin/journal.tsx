@@ -10,6 +10,7 @@ import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getArticles } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import { pdfToPages } from '@/lib/pdf-pages';
 import { success } from '@/lib/haptics';
 
 /** Espace président : importer la une en PDF. Elle passe tout de suite « À la une » ; les précédentes restent dans le Journal. */
@@ -42,12 +43,15 @@ export default function AdminJournal() {
     setBusy(true);
     try {
       const url = await backend.upload('journal', `une-${Date.now()}.pdf`, file.uri, 'application/pdf');
+      // Les pages en images : la une s'ouvre directement, page après page, comme les autres
+      const pages = await pdfToPages(file.uri);
       await backend.insert('articles', {
         title: title.trim(),
         subtitle: null,
         body: '',
         category: 'une',
         pdf_url: url,
+        pages,
         published_at: new Date().toISOString(),
       });
       success();

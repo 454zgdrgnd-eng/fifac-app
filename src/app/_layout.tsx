@@ -72,6 +72,8 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/manager/index" options={{ title: 'FIFAC Manager' }} />
           <Stack.Screen name="jeux/manager/[id]" options={{ title: 'Ligue' }} />
           <Stack.Screen name="jeux/pronos" options={{ title: 'Pronos FIFAC' }} />
+          <Stack.Screen name="jeux/pari/[id]" options={{ title: 'Pari' }} />
+          <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
           <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />
           <Stack.Screen name="admin/index" options={{ title: 'Espace président' }} />
           <Stack.Screen name="admin/tournoi/[id]" options={{ title: 'Gérer le tournoi' }} />

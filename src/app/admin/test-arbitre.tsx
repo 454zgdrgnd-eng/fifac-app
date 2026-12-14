@@ -52,8 +52,8 @@ export default function TestArbitre() {
           Coupe Test · Simulation
         </T>
         <T style={{ color: C.muted, textAlign: 'center' }}>
-          Une compétition inventée : 4 équipes (Les Lions du 93, Atlético Banlieue, Real Mozzarella, Inter Mi-Temps), 20 joueurs, 6 matchs de poule et
-          une finale. Tu es désigné arbitre.
+          Une compétition inventée : 4 équipes (Les Lions du 93, Atlético Banlieue, Real Mozzarella, Inter Mi-Temps), 20 joueurs, 6 matchs
+          de poule et une finale. Tu es désigné arbitre.
         </T>
         <View style={{ gap: 4 }}>
           <T variant="small" style={{ color: C.muted }}>
@@ -76,7 +76,14 @@ export default function TestArbitre() {
           <Button title="Ouvrir l'espace arbitre" icon="flag" onPress={() => router.push('/arbitre')} />
           <Button title="Voir la compétition" icon="trophy-outline" variant="ghost" onPress={() => router.push(`/tournoi/${test.id}`)} />
           <Button title="Repartir de zéro" icon="refresh" variant="ghost" onPress={create} loading={busy === 'create'} disabled={!!busy} />
-          <Button title="Effacer la Coupe Test" icon="trash-outline" variant="danger" onPress={remove} loading={busy === 'delete'} disabled={!!busy} />
+          <Button
+            title="Effacer la Coupe Test"
+            icon="trash-outline"
+            variant="danger"
+            onPress={remove}
+            loading={busy === 'delete'}
+            disabled={!!busy}
+          />
         </>
       ) : (
         <Button title="Créer la Coupe Test" icon="sparkles" onPress={create} loading={busy === 'create'} />

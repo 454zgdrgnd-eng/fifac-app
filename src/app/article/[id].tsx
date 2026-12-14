@@ -12,7 +12,9 @@ import { Button, Empty, Loading, Screen, T } from '@/components/ui';
 import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getArticle } from '@/lib/api';
+import { backend } from '@/lib/backend';
 import { pagesOf } from '@/lib/journal-pages';
+import { canRenderPdf, pdfToPages } from '@/lib/pdf-pages';
 import { CATEGORY_LABELS } from '@/lib/types';
 
 export default function ArticleScreen() {
@@ -21,6 +23,8 @@ export default function ArticleScreen() {
   if (loading && !a) return <Loading />;
   if (!a) return <Empty title="Article introuvable" />;
   const pages = pagesOf(a);
+  // Une importée en PDF avant la mise à jour : on fabrique ses pages une fois, puis elle s'ouvre comme les autres
+  const needPages = !!a.pdf_url && !pages.length && canRenderPdf();
 
   return (
     <Screen>
@@ -44,10 +48,12 @@ export default function ArticleScreen() {
           {a.category === 'fsf' ? 'Foot Sans Filtre' : 'La rédaction FIFAC'} · {fmtDate(a.published_at)}
         </T>
       </View>
-      {a.pdf_url ? (
-        <PdfReader uri={a.pdf_url} />
-      ) : pages.length ? (
+      {pages.length ? (
         <UnePages pages={pages} />
+      ) : needPages ? (
+        <MakePages id={a.id} pdf={a.pdf_url!} />
+      ) : a.pdf_url ? (
+        <PdfReader uri={a.pdf_url} />
       ) : (
         a.body
           .split(/\n\s*\n/)
@@ -61,6 +67,17 @@ export default function ArticleScreen() {
       <ArticleSocialBlock articleId={a.id} />
     </Screen>
   );
+}
+
+/** Prépare les pages d'une une en PDF, les garde avec l'article, puis les affiche. */
+function MakePages({ id, pdf }: { id: string; pdf: string }) {
+  const { data, loading } = useLoad(async () => {
+    const urls = await pdfToPages(pdf);
+    if (urls) await backend.update('articles', id, { pages: urls });
+    return urls;
+  }, [id]);
+  if (loading && !data) return <Loading />;
+  return data ? <UnePages pages={data.map((uri) => ({ uri }))} /> : <PdfReader uri={pdf} />;
 }
 
 /** Empêche captures et enregistrements d'écran tant que la page de la vidéo est ouverte. */

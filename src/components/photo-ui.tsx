@@ -77,7 +77,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         <View style={{ flex: 1 }}>
           <Text style={styles.pseudo} numberOfLines={1}>
             {p.name}
-            {p.pseudo !== p.name && <Text style={styles.nick}>  {p.pseudo}</Text>}
+            {p.pseudo !== p.name && <Text style={styles.nick}> {p.pseudo}</Text>}
           </Text>
           {!!p.context && <Text style={styles.context}>{p.context}</Text>}
         </View>

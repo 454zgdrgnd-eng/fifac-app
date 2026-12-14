@@ -17,6 +17,8 @@ export function VideoPlayer({ uri, ratio: known, maxHeight = 560 }: { uri: strin
   // Format enregistré à l'envoi (fiable même pour une vidéo filmée en vertical), sinon celui lu dans le fichier
   const ratio = known && known > 0 ? known : found;
   const { width } = useWindowDimensions();
+  // Largeur réellement disponible (dans une carte, un fil…) : la vidéo ne déborde jamais de son cadre
+  const [box, setBox] = useState(0);
   // Format réel de la vidéo (verticale 9:16, horizontale 16:9…), dès qu'il est connu
   const fit = (size?: { width: number; height: number } | null) => {
     if (size?.width && size?.height) setRatio(size.width / size.height);
@@ -24,7 +26,7 @@ export function VideoPlayer({ uri, ratio: known, maxHeight = 560 }: { uri: strin
   useEventListener(player, 'sourceLoad', ({ availableVideoTracks }) => fit(availableVideoTracks?.[0]?.size));
   useEventListener(player, 'videoTrackChange', ({ videoTrack }) => fit(videoTrack?.size));
 
-  const avail = Math.min(width, 560) - 2 * S.lg;
+  const avail = box > 0 ? Math.min(box, 560) : Math.min(width, 560) - 2 * S.lg;
   let w = avail;
   let h = avail / ratio;
   if (h > maxHeight) {
@@ -33,7 +35,7 @@ export function VideoPlayer({ uri, ratio: known, maxHeight = 560 }: { uri: strin
   }
 
   return (
-    <View style={{ alignItems: 'center' }}>
+    <View style={{ alignItems: 'center', alignSelf: 'stretch' }} onLayout={(e) => setBox(Math.floor(e.nativeEvent.layout.width))}>
       <View
         style={{
           width: w,

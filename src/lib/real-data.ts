@@ -768,5 +768,7 @@ export function createRealDb(): DemoDb {
     player_cards: [],
     card_types: DEFAULT_CARD_TYPES,
     special_cards: [],
+    bets: [],
+    bet_entries: [],
   };
 }

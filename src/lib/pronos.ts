@@ -1,5 +1,7 @@
 import { PRONO_POINTS } from '@/config';
 import { backend, FriendlyError } from './backend';
+import { betPoints, getBets } from './bets';
+import { findCareer } from './career';
 import type { Match, Prediction, Profile, Team, Tournament } from './types';
 
 export interface PronoMatch {
@@ -15,9 +17,12 @@ export interface PronoMatch {
 export interface PronoRow {
   userId: string;
   pseudo: string;
+  /** Prénom et nom (comme sur sa carte), sinon le pseudo. */
+  name: string;
   points: number;
-  exact: number;
-  played: number;
+  exact: number; // scores exacts
+  played: number; // pronos de matchs et paris joués
+  won: number; // paris gagnés (au moins un bon choix)
 }
 
 export function pronoPoints(p: { home: number; away: number }, m: Match) {
@@ -30,13 +35,15 @@ export const isOpen = (m: Match) => m.status === 'a_venir' && (!m.kickoff || new
 
 export async function getPronos() {
   const me = await backend.userId();
-  const [allMatches, teams, tournaments, preds, profiles] = await Promise.all([
+  const [allMatches, teams, tournaments, preds, profiles, betsData] = await Promise.all([
     backend.list<Match>('matches', { order: { column: 'kickoff' } }),
     backend.list<Team>('teams'),
     backend.list<Tournament>('tournaments'),
     backend.list<Prediction>('predictions'),
     backend.list<Profile>('profiles'),
+    getBets(),
   ]);
+  const { careers, entries } = betsData;
   // Pas de pronos sur la compétition de test
   const testIds = new Set(tournaments.filter((t) => t.test).map((t) => t.id));
   const matches = allMatches.filter((m) => !testIds.has(m.tournament_id));
@@ -59,19 +66,36 @@ export async function getPronos() {
     .map(view)
     .filter((v) => v.mine);
 
-  const table = new Map<string, PronoRow>();
+  // Classement de tous les membres : pronos de matchs + paris du président
+  const nameOf = (p: Profile) => findCareer(careers, { name: p.pseudo, profile_id: p.id })?.cardName ?? p.pseudo;
+  const table = new Map<string, PronoRow>(
+    profiles.map((p) => [p.id, { userId: p.id, pseudo: p.pseudo, name: nameOf(p), points: 0, exact: 0, played: 0, won: 0 }]),
+  );
+  const row = (uid: string) => table.get(uid);
   preds.forEach((p) => {
     const m = matches.find((x) => x.id === p.match_id);
     const pts = m ? pronoPoints(p, m) : null;
-    if (pts == null) return;
-    const r = table.get(p.user_id) ?? { userId: p.user_id, pseudo: profiles.find((x) => x.id === p.user_id)?.pseudo ?? 'Joueur', points: 0, exact: 0, played: 0 };
+    const r = row(p.user_id);
+    if (pts == null || !r) return;
     r.points += pts;
     r.played++;
     if (pts === PRONO_POINTS.exact) r.exact++;
-    table.set(p.user_id, r);
   });
-  const ranking = [...table.values()].sort((a, b) => b.points - a.points || b.exact - a.exact);
-  return { me, upcoming, past, ranking };
+  betsData.bets.forEach(({ bet }) => {
+    if (bet.status !== 'regle') return;
+    entries
+      .filter((e) => e.bet_id === bet.id)
+      .forEach((e) => {
+        const r = row(e.user_id);
+        const pts = betPoints(bet, e, careers) ?? 0;
+        if (!r) return;
+        r.points += pts;
+        r.played++;
+        if (pts > 0) r.won++;
+      });
+  });
+  const ranking = [...table.values()].sort((a, b) => b.points - a.points || b.exact - a.exact || a.name.localeCompare(b.name, 'fr'));
+  return { me, upcoming, past, ranking, bets: betsData.bets, careers };
 }
 
 export async function savePrediction(match: Match, home: number, away: number) {
@@ -79,6 +103,7 @@ export async function savePrediction(match: Match, home: number, away: number) {
   if (!me) throw new FriendlyError('Connecte-toi pour pronostiquer.');
   if (!isOpen(match)) throw new FriendlyError('Trop tard, le match a commencé !');
   const mine = await backend.list<Prediction>('predictions', { eq: { match_id: match.id, user_id: me } });
-  if (mine[0]) await backend.update('predictions', mine[0].id, { home, away });
-  else await backend.insert('predictions', { match_id: match.id, user_id: me, home, away });
+  // Une fois validé, le prono ne se change plus
+  if (mine[0]) throw new FriendlyError('Tu as déjà validé ce prono : il ne peut plus être changé.');
+  await backend.insert('predictions', { match_id: match.id, user_id: me, home, away });
 }

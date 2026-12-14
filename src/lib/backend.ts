@@ -48,7 +48,9 @@ export type TableName =
   | 'monthly_awards'
   | 'player_cards'
   | 'card_types'
-  | 'special_cards';
+  | 'special_cards'
+  | 'bets'
+  | 'bet_entries';
 
 type Row = Record<string, unknown>;
 

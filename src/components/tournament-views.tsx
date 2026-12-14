@@ -188,14 +188,13 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
   return (
     <>
       {!awards.length && <Empty icon="trophy-outline" title="Récompenses à venir" />}
-      {/* Le Soulier d'or en grand, les autres récompenses deux par ligne */}
+      {/* Toutes les récompenses à la même taille, deux par ligne (la dernière centrée si elles sont impaires) */}
       <View style={styles.awardGrid}>
         {awards.map((a) => {
-          const big = a.cat === 'soulier_or' || awards.length === 1;
+          const big = awards.length === 1;
           return (
             <Card
               key={a.cat + a.name}
-              gold={a.cat === 'soulier_or'}
               onPress={() => openPlayer({ name: a.name, profile_id: a.profileId })}
               style={[styles.award, big ? { width: '100%' } : { width: '48%' }]}>
               <Row style={{ gap: 5 }}>
@@ -256,7 +255,7 @@ export function ScorersList({
 }
 
 const styles = StyleSheet.create({
-  awardGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: S.md },
+  awardGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: '4%', rowGap: S.md },
   award: { alignItems: 'center', gap: 6, paddingVertical: S.lg, paddingHorizontal: S.sm },
   awardLabel: { color: C.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   headRow: { borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 6 },

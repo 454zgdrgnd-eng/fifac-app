@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,13 +8,47 @@ import { tap } from '@/lib/haptics';
 
 const RATIO = 1080 / 1920;
 
+/** Format réel d'une page (largeur / hauteur) : 1080×1920 pour les unes intégrées, mesuré pour les pages envoyées (PDF A4…). */
+function useRatio(source: ImageSourcePropType) {
+  const uri = typeof source === 'object' && source && 'uri' in source ? (source.uri ?? null) : null;
+  const [found, setFound] = useState<{ uri: string; r: number } | null>(null);
+  useEffect(() => {
+    if (!uri) return;
+    Image.getSize(
+      uri,
+      (w, h) => w > 0 && h > 0 && setFound({ uri, r: w / h }),
+      () => {},
+    );
+  }, [uri]);
+  return found && found.uri === uri ? found.r : RATIO;
+}
+
 /** Une page entière, à la largeur de son conteneur (taille mesurée : pas de zoom ni de recadrage). */
 function PageImage({ source }: { source: ImageSourcePropType }) {
   const [w, setW] = useState(0);
+  const ratio = useRatio(source);
   return (
     <View style={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 && <Image source={source} style={{ width: w, height: w / RATIO }} resizeMode="stretch" />}
+      {w > 0 && <Image source={source} style={{ width: w, height: w / ratio }} resizeMode="stretch" />}
     </View>
+  );
+}
+
+/** Une page en plein écran, à son format, zoomable. */
+function ZoomPage({ source, width, height }: { source: ImageSourcePropType; width: number; height: number }) {
+  const ratio = useRatio(source);
+  const w = Math.min(width, height * ratio);
+  return (
+    <ScrollView
+      style={{ width, height }}
+      contentContainerStyle={{ width, minHeight: height, alignItems: 'center', justifyContent: 'center' }}
+      maximumZoomScale={4}
+      minimumZoomScale={1}
+      centerContent
+      showsVerticalScrollIndicator={false}
+      showsHorizontalScrollIndicator={false}>
+      <Image source={source} style={{ width: w, height: w / ratio }} resizeMode="contain" />
+    </ScrollView>
   );
 }
 
@@ -57,23 +91,12 @@ export function UnePages({ pages }: { pages: ImageSourcePropType[] }) {
 function Viewer({ pages, start, onClose }: { pages: ImageSourcePropType[]; start: number | null; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const pageH = Math.min(height, width / RATIO);
   return (
     <Modal visible={start !== null} animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (start ?? 0) * width, y: 0 }}>
           {pages.map((p, i) => (
-            <ScrollView
-              key={i}
-              style={{ width, height }}
-              contentContainerStyle={{ width, minHeight: height, alignItems: 'center', justifyContent: 'center' }}
-              maximumZoomScale={4}
-              minimumZoomScale={1}
-              centerContent
-              showsVerticalScrollIndicator={false}
-              showsHorizontalScrollIndicator={false}>
-              <Image source={p} style={{ width: pageH * RATIO, height: pageH }} resizeMode="contain" />
-            </ScrollView>
+            <ZoomPage key={i} source={p} width={width} height={height} />
           ))}
         </ScrollView>
         <Pressable onPress={onClose} style={[styles.close, { top: insets.top + S.sm }]} hitSlop={12} accessibilityLabel="Fermer">

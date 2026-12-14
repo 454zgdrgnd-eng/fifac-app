@@ -10,7 +10,7 @@ import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { displayName } from '@/lib/names';
+import { displayName, normName } from '@/lib/names';
 import { fmtChance, getSeason, type SeasonPlayer } from '@/lib/season';
 import type { SeasonAward } from '@/lib/types';
 
@@ -36,8 +36,8 @@ export default function Classements() {
         onChange={setTab}
         options={[
           { value: 'ballon', label: "Ballon d'Or" },
-          { value: 'soulier', label: "Soulier d'or" },
           { value: 'main', label: 'Trophée Yashin' },
+          { value: 'soulier', label: "Soulier d'or" },
         ]}
       />
       <T variant="label">Saison {SEASON.label}</T>
@@ -68,8 +68,9 @@ export default function Classements() {
               )}
               <Card style={{ gap: S.md }}>
                 {data.ballonDor.slice(0, 15).map((p, i) => (
-                  <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.chance} onPress={() => open(p)} />
+                  <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.chance} extra={seasonLine(p, false)} onPress={() => open(p)} />
                 ))}
+                {!!data.ballonDor.length && <StatsLegend />}
                 {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
               </Card>
             </>
@@ -149,15 +150,16 @@ export default function Classements() {
               icon="hand-left"
               title="Favori au Trophée Yashin"
               value={fmtChance(data.mainDor[0].gloveChance)}
-              sub=""
+              sub={keeperLine(data.mainDor[0])}
               noTeam
               onPress={() => open(data.mainDor[0])}
             />
           )}
           <Card style={{ gap: S.md }}>
             {data.mainDor.slice(0, 10).map((p, i) => (
-              <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.gloveChance} onPress={() => open(p)} />
+              <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.gloveChance} extra={keeperLine(p)} onPress={() => open(p)} />
             ))}
+            {!!data.mainDor.length && <StatsLegend keeper />}
             {!data.mainDor.length && <T style={{ color: C.muted }}>Pas encore de gardien classé.</T>}
           </Card>
           {data.mainDor.some((p) => p.matches > 0) && (
@@ -203,14 +205,40 @@ export default function Classements() {
   );
 }
 
-/** Ligne visible sous chaque joueur : buts et hommes du match seulement (le reste reste privé). */
+/**
+ * Ligne visible sous chaque joueur : titres, buts, MOTM, équipes de la semaine, joueur du mois,
+ * et clean sheets pour les gardiens. Défenseur et gardien du match restent privés.
+ */
 function seasonLine(p: SeasonPlayer, withTeam = true) {
   const bits = [withTeam ? p.team : null];
   if (p.titles) bits.push(`🏆 ${p.titles}`);
   if (p.goals) bits.push(`${p.goals} but${p.goals > 1 ? 's' : ''}`);
-  if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} HdM`);
-  if (p.monthly) bits.push(`🏅 ${p.monthly} du mois`);
+  if (p.isKeeper && p.cleanSheets) bits.push(`${p.cleanSheets} CS`);
+  if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} MOTM`);
+  if (p.weekly) bits.push(`${p.weekly} TOTW`);
+  if (p.monthly) bits.push(`${p.monthly} POTM`);
   return bits.filter(Boolean).join(' · ');
+}
+
+/** Ligne d'un gardien (Trophée Yashin) : clean sheets, buts encaissés, MOTM, TOTW, gardien du mois. */
+function keeperLine(p: SeasonPlayer) {
+  const bits: string[] = [];
+  if (p.titles) bits.push(`🏆 ${p.titles}`);
+  if (p.matches) bits.push(`${p.cleanSheets} CS`, `${p.conceded} encaissé${p.conceded > 1 ? 's' : ''}`);
+  if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} MOTM`);
+  if (p.weekly) bits.push(`${p.weekly} TOTW`);
+  if (p.monthly) bits.push(`${p.monthly} GOTM`);
+  return bits.join(' · ');
+}
+
+function StatsLegend({ keeper }: { keeper?: boolean }) {
+  return (
+    <T variant="small" style={{ color: C.faint }}>
+      {keeper
+        ? 'CS : clean sheets · MOTM : homme du match · TOTW : équipe de la semaine · GOTM : gardien du mois'
+        : 'MOTM : homme du match · TOTW : équipe de la semaine · POTM : joueur du mois · CS : clean sheets (gardiens)'}
+    </T>
+  );
 }
 
 function PastSeasons() {
@@ -218,50 +246,86 @@ function PastSeasons() {
   if (!data) return <Loading />;
   if (!data.length) return <Empty icon="trophy-outline" title="Pas encore de saison terminée" />;
   const seasons = [...new Set(data.map((s) => s.season))];
+  const openAward = (s: SeasonAward) =>
+    router.push({ pathname: '/joueur/[id]', params: { id: s.profile_id ?? `n:${normName(s.player_name)}` } });
   return (
     <>
       {seasons.map((season) => {
         const rows = data.filter((s) => s.season === season);
         const podium = rows.filter((s) => s.rank).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
         const others = rows.filter((s) => !s.rank);
+        const at = (r: number) => podium.find((s) => s.rank === r);
         return (
-          <Card key={season} gold style={{ gap: S.md }}>
-            <T variant="label" style={{ color: C.gold }}>
+          <View key={season} style={{ gap: S.md }}>
+            <T variant="label" style={{ color: C.gold, textAlign: 'center' }}>
               Saison {season}
             </T>
-            {podium.map((s) => (
-              <Row key={s.id}>
-                <Text style={[styles.big, { fontSize: s.rank === 1 ? 30 : 22, width: 34, color: s.rank === 1 ? C.gold : C.muted }]}>
-                  {s.rank}
-                </Text>
-                <Face name={s.player_name} id={s.profile_id} size={s.rank === 1 ? 40 : 30} />
-                <View style={{ flex: 1 }}>
-                  <T variant={s.rank === 1 ? 'h2' : 'h3'}>{displayName(s.player_name)}</T>
-                  {s.rank === 1 && (
-                    <T variant="small" style={{ color: C.gold }}>
-                      Ballon d&apos;Or
-                    </T>
-                  )}
-                </View>
-                {s.rank === 1 && <Ionicons name="trophy" size={24} color={C.gold} />}
-              </Row>
-            ))}
-            {others.map((s) => (
-              <Row key={s.id} style={{ justifyContent: 'space-between' }}>
-                <T variant="small" style={{ color: C.muted }}>
-                  {s.title}
-                </T>
-                <Row>
-                  <Face name={s.player_name} id={s.profile_id} size={24} />
-                  <T style={{ fontWeight: '800' }}>{displayName(s.player_name)}</T>
+            {!!podium.length && (
+              <Card gold style={{ gap: S.sm, paddingBottom: 0, overflow: 'hidden' }}>
+                <Row style={{ justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="trophy" size={14} color={C.gold} />
+                  <Text style={styles.podiumTitle}>BALLON D&apos;OR</Text>
                 </Row>
-              </Row>
-            ))}
-          </Card>
+                {/* Podium : 2e à gauche, 1er au centre (plus haut), 3e à droite */}
+                <View style={styles.podium}>
+                  {[2, 1, 3].map((r) => {
+                    const s = at(r);
+                    const first = r === 1;
+                    return (
+                      <Pressable key={r} style={styles.step} disabled={!s} onPress={() => s && openAward(s)}>
+                        {s ? (
+                          <>
+                            {first && <Ionicons name="trophy" size={26} color={C.gold} />}
+                            <Face name={s.player_name} id={s.profile_id} size={first ? 74 : 54} />
+                            <Text style={[styles.podiumName, first && { fontSize: 16, color: C.text }]} numberOfLines={2}>
+                              {displayName(s.player_name)}
+                            </Text>
+                          </>
+                        ) : null}
+                        <View style={[styles.block, { height: first ? 70 : r === 2 ? 48 : 34 }, first && { backgroundColor: C.gold }]}>
+                          <Text style={[styles.blockNum, first && { color: C.bg }]}>{r}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Card>
+            )}
+            {!!others.length && (
+              <View style={styles.awardGrid}>
+                {others.map((s) => (
+                  <Card key={s.id} onPress={() => openAward(s)} style={styles.award}>
+                    <Row style={{ gap: 5, justifyContent: 'center' }}>
+                      <Ionicons name={awardIcon(s.title)} size={14} color={C.gold} />
+                      <Text style={styles.awardLabel} numberOfLines={2}>
+                        {s.title.toUpperCase()}
+                      </Text>
+                    </Row>
+                    <Face name={s.player_name} id={s.profile_id} size={58} />
+                    <T variant="h3" style={{ textAlign: 'center' }} numberOfLines={2}>
+                      {displayName(s.player_name)}
+                    </T>
+                  </Card>
+                ))}
+              </View>
+            )}
+          </View>
         );
       })}
     </>
   );
+}
+
+/** Icône d'une grande récompense de saison, d'après son nom. */
+function awardIcon(title: string): IconName {
+  const t = title.toLowerCase();
+  if (t.includes('soulier')) return 'football';
+  if (t.includes('yashin') || t.includes('gardien') || t.includes('main')) return 'hand-left';
+  if (t.includes('défens') || t.includes('defens')) return 'shield';
+  if (t.includes('passe')) return 'swap-horizontal';
+  if (t.includes('coach') || t.includes('entraîn')) return 'clipboard';
+  if (t.includes('espoir') || t.includes('révélation')) return 'sparkles';
+  return 'medal';
 }
 
 function Leader({
@@ -325,7 +389,23 @@ function ChanceRow({
 }
 
 const styles = StyleSheet.create({
-  big: { color: C.gold, fontSize: 30, fontWeight: '900' },
+  podiumTitle: { color: C.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1.6 },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: S.sm, marginTop: S.sm },
+  step: { flex: 1, alignItems: 'center', gap: 6 },
+  podiumName: { color: C.muted, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  block: {
+    alignSelf: 'stretch',
+    marginTop: 4,
+    backgroundColor: C.cardAlt,
+    borderTopLeftRadius: R.sm,
+    borderTopRightRadius: R.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockNum: { color: C.text, fontSize: 22, fontWeight: '900' },
+  awardGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: '4%', rowGap: S.md },
+  award: { width: '48%', alignItems: 'center', gap: 6, paddingVertical: S.lg, paddingHorizontal: S.sm },
+  awardLabel: { color: C.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1, textAlign: 'center', flexShrink: 1 },
   rank: { color: C.muted, width: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   track: { height: 6, borderRadius: R.pill, backgroundColor: C.cardAlt, overflow: 'hidden', marginLeft: 24 },
   fill: { height: '100%', backgroundColor: C.gold, borderRadius: R.pill },

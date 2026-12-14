@@ -294,6 +294,45 @@ export interface Prediction {
   away: number;
 }
 
+/** Pari créé par le président (Pronos FIFAC) : équipe de la semaine, joueur du mois, Ballon d'Or, vainqueur d'un tournoi… */
+export type BetKind = 'players' | 'team' | 'choice';
+export type BetCategory =
+  | 'totw'
+  | 'potm'
+  | 'gotm'
+  | 'ballon'
+  | 'soulier'
+  | 'yashin'
+  | 'selection'
+  | 'winner'
+  | 'award'
+  | 'other';
+export interface Bet {
+  id: string;
+  category: BetCategory;
+  kind: BetKind;
+  title: string;
+  /** Nombre de choix à faire (5 pour l'équipe de la semaine, 1 pour le Ballon d'Or…). */
+  pick_count: number;
+  /** Points gagnés par bon choix. */
+  points: number;
+  /** Choix possibles (équipes, réponses) ; null pour les joueurs (tous les joueurs FIFAC). */
+  options: string[] | null;
+  closes_at: string | null; // ISO : plus de paris après
+  status: 'ouvert' | 'regle';
+  answer: string[] | null; // bonne(s) réponse(s), fixée(s) par le président
+  tournament_id: string | null;
+  created_at: string;
+}
+/** Le pari d'un membre : définitif une fois validé. */
+export interface BetEntry {
+  id: string;
+  bet_id: string;
+  user_id: string;
+  picks: string[];
+  created_at: string;
+}
+
 export type LeagueStatus = 'mercato' | 'en_cours' | 'termine';
 
 export interface ManagerLeague {

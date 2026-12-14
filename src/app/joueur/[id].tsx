@@ -5,7 +5,7 @@ import { Button, Empty, Loading, Screen } from '@/components/ui';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getCareers } from '@/lib/career';
+import { findCareer, getCareers } from '@/lib/career';
 import { removeCardPhoto, setCardPhoto } from '@/lib/player-photo';
 
 export default function Joueur() {
@@ -13,7 +13,11 @@ export default function Joueur() {
   const { data, loading, reload } = useLoad(getCareers);
   const me = useLoad(getMe);
   if (loading && !data) return <Loading />;
-  const c = data?.find((x) => x.profile.id === id);
+  // Lien vers un compte, ou vers un nom de l'historique (« n:nom ») : on retrouve aussi le compte relié à ce nom
+  const c =
+    data?.find((x) => x.profile.id === id) ??
+    (data && id?.startsWith('n:') ? findCareer(data, { name: id.slice(2) }) : null) ??
+    (data && id ? findCareer(data, { name: id, profile_id: id }) : null);
   if (!c) return <Empty title="Joueur introuvable" />;
   // Seul le président change la photo des cartes joueurs.
   const canEdit = !!me.data?.isAdmin;

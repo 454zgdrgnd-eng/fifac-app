@@ -3,53 +3,107 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Chips, DemoBanner, Empty, Loading, Row, Screen, T, TeamDot } from '@/components/ui';
+import { Face } from '@/components/face';
+import { Button, Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T, TeamDot, type IconName } from '@/components/ui';
 import { PRONO_POINTS } from '@/config';
 import { C, R, S } from '@/constants/theme';
-import { toast } from '@/hooks/use-admin';
+import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate } from '@/lib/api';
+import { fmtDate, getMe } from '@/lib/api';
+import { BET_TEMPLATES, labelOf, ruleOf, type BetView } from '@/lib/bets';
 import { getPronos, savePrediction, type PronoMatch } from '@/lib/pronos';
 
 type Tab = 'a_venir' | 'resultats' | 'classement';
 
 export default function Pronos() {
   const { data, loading, reload, refresh, refreshing } = useLoad(getPronos);
+  const me = useLoad(getMe);
   const [tab, setTab] = useState<Tab>('a_venir');
   if (loading && !data) return <Loading />;
   if (!data) return null;
 
+  const openBets = data.bets.filter((b) => b.open);
+  const toPlay = openBets.filter((b) => !b.mine).length + data.upcoming.filter((m) => !m.mine).length;
+  const myBets = data.bets.filter((b) => b.mine && !b.open);
+  const label = (b: BetView, p: string) => labelOf(data.careers, b.bet, p);
+
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
+      {me.data?.isAdmin && (
+        <Button title="Gérer les paris (président)" icon="settings-outline" variant="ghost" onPress={() => router.push('/admin/paris')} />
+      )}
       <Chips<Tab>
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'a_venir', label: `À pronostiquer (${data.upcoming.length})` },
+          { value: 'a_venir', label: `À jouer${toPlay ? ` (${toPlay})` : ''}` },
           { value: 'resultats', label: 'Mes résultats' },
           { value: 'classement', label: 'Classement' },
         ]}
       />
       {!data.me && <Button title="Connecte-toi pour jouer" icon="person-circle-outline" onPress={() => router.push('/profil')} />}
 
-      {tab === 'a_venir' &&
-        (data.upcoming.length ? (
-          <>
-            <T variant="small" style={{ color: C.muted }}>
-              Score exact : +{PRONO_POINTS.exact} pts · bon résultat : +{PRONO_POINTS.outcome} pt. Modifiable jusqu&apos;au coup d&apos;envoi.
-            </T>
-            {data.upcoming.map((m) => (
-              <PronoCard key={m.match.id} m={m} onSaved={reload} canPlay={!!data.me} />
-            ))}
-          </>
-        ) : (
-          <Empty icon="football-outline" title="Aucun match à pronostiquer" text="Les prochains matchs FIFAC apparaîtront ici." />
-        ))}
+      {tab === 'a_venir' && (
+        <>
+          {!!openBets.length && (
+            <>
+              <SectionTitle>Paris de la FIFAC</SectionTitle>
+              {openBets.map((b) => (
+                <BetCard key={b.bet.id} b={b} />
+              ))}
+            </>
+          )}
+          {!!data.upcoming.length && (
+            <>
+              <SectionTitle>Scores des matchs</SectionTitle>
+              <T variant="small" style={{ color: C.muted }}>
+                Score exact : +{PRONO_POINTS.exact} pts · bon résultat : +{PRONO_POINTS.outcome} pt. Une fois validé, ton prono ne change
+                plus.
+              </T>
+              {data.upcoming.map((m) => (
+                <PronoCard key={m.match.id} m={m} onSaved={reload} canPlay={!!data.me} />
+              ))}
+            </>
+          )}
+          {!openBets.length && !data.upcoming.length && (
+            <Empty
+              icon="football-outline"
+              title="Rien à jouer pour l'instant"
+              text="Les prochains paris et matchs FIFAC apparaîtront ici."
+            />
+          )}
+        </>
+      )}
 
-      {tab === 'resultats' &&
-        (data.past.length ? (
-          data.past.map((m) => (
+      {tab === 'resultats' && (
+        <>
+          {!!myBets.length && <SectionTitle>Mes paris</SectionTitle>}
+          {myBets.map((b) => (
+            <Card
+              key={b.bet.id}
+              onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
+              style={{ gap: S.sm }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <T variant="small" style={{ color: C.muted }}>
+                  {BET_TEMPLATES[b.bet.category].label}
+                </T>
+                {b.points != null ? (
+                  <Text style={[styles.pts, { color: b.points ? C.green : C.faint }]}>+{b.points}</Text>
+                ) : (
+                  <T variant="small" style={{ color: C.gold }}>
+                    Résultat à venir
+                  </T>
+                )}
+              </Row>
+              <T style={{ fontWeight: '800' }}>{b.bet.title}</T>
+              <T variant="small" style={{ color: C.muted }} numberOfLines={2}>
+                Mon pari : {b.mine!.picks.map((p) => label(b, p)).join(', ')}
+              </T>
+            </Card>
+          ))}
+          {!!data.past.length && <SectionTitle>Mes pronos de matchs</SectionTitle>}
+          {data.past.map((m) => (
             <Card key={m.match.id} style={{ gap: S.sm }}>
               <T variant="small" style={{ color: C.muted }}>
                 {m.tournament} · {m.match.stage}
@@ -58,38 +112,87 @@ export default function Pronos() {
                 <T style={{ flex: 1, fontWeight: '700' }}>
                   {m.home?.name} {m.match.home_score} - {m.match.away_score} {m.away?.name}
                 </T>
-                <Text style={[styles.pts, { color: m.points ? C.green : C.faint }]}>+{m.points ?? 0}</Text>
+                <Text style={[styles.pts, { color: m.points ? C.green : C.faint }]}>{m.points == null ? '…' : `+${m.points}`}</Text>
               </Row>
               <T variant="small" style={{ color: C.muted }}>
                 Mon prono : {m.mine!.home} - {m.mine!.away}
                 {m.points === PRONO_POINTS.exact ? ' · score exact 🎯' : m.points ? ' · bon résultat' : ''}
               </T>
             </Card>
-          ))
-        ) : (
-          <Empty icon="time-outline" title="Pas encore de résultat" />
-        ))}
+          ))}
+          {!myBets.length && !data.past.length && (
+            <Empty
+              icon="time-outline"
+              title="Pas encore de résultat"
+              text="Tes paris terminés et ce qu'ils t'ont rapporté apparaîtront ici."
+            />
+          )}
+        </>
+      )}
 
       {tab === 'classement' && (
         <Card style={{ gap: S.md }}>
           {data.ranking.map((r, i) => (
             <Row key={r.userId} style={{ justifyContent: 'space-between' }}>
               <Row style={{ flex: 1 }}>
-                <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+                <Text style={[styles.rank, i === 0 && r.points > 0 && { color: C.gold }]}>{i + 1}</Text>
+                <Face name={r.name} id={r.userId} size={36} />
                 <View style={{ flex: 1 }}>
-                  <T style={{ fontWeight: r.userId === data.me ? '900' : '700' }}>{r.pseudo}</T>
+                  <T style={{ fontWeight: r.userId === data.me ? '900' : '700' }} numberOfLines={1}>
+                    {r.name}
+                    {r.pseudo !== r.name && <Text style={styles.nick}> {r.pseudo}</Text>}
+                  </T>
                   <T variant="small" style={{ color: C.muted }}>
-                    {r.exact} score{r.exact > 1 ? 's' : ''} exact{r.exact > 1 ? 's' : ''} · {r.played} pronos
+                    {r.played ? `${r.played} joué${r.played > 1 ? 's' : ''}` : 'Pas encore joué'}
+                    {r.exact ? ` · ${r.exact} score${r.exact > 1 ? 's' : ''} exact${r.exact > 1 ? 's' : ''}` : ''}
+                    {r.won ? ` · ${r.won} pari${r.won > 1 ? 's' : ''} gagné${r.won > 1 ? 's' : ''}` : ''}
                   </T>
                 </View>
               </Row>
               <Text style={[styles.pts, { color: C.gold }]}>{r.points}</Text>
             </Row>
           ))}
-          {!data.ranking.length && <T style={{ color: C.muted }}>Le classement démarre au premier match terminé.</T>}
+          {!data.ranking.length && <T style={{ color: C.muted }}>Pas encore de membre.</T>}
         </Card>
       )}
     </Screen>
+  );
+}
+
+/** Un pari ouvert : titre, règle, date limite ; « Validé » une fois joué. */
+function BetCard({ b }: { b: BetView }) {
+  const tpl = BET_TEMPLATES[b.bet.category];
+  return (
+    <Card gold={!b.mine} onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} style={{ gap: S.sm }}>
+      <Row style={{ gap: S.md }}>
+        <View style={styles.betIcon}>
+          <Ionicons name={tpl.icon as IconName} size={20} color={C.bg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontWeight: '800' }} numberOfLines={2}>
+            {b.bet.title}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            {ruleOf(b.bet)}
+          </T>
+        </View>
+        {b.mine ? (
+          <Row style={{ gap: 4 }}>
+            <Ionicons name="lock-closed" size={14} color={C.green} />
+            <T variant="small" style={{ color: C.green, fontWeight: '800' }}>
+              Validé
+            </T>
+          </Row>
+        ) : (
+          <Ionicons name="chevron-forward" size={20} color={C.gold} />
+        )}
+      </Row>
+      {!!b.bet.closes_at && (
+        <T variant="small" style={{ color: C.gold }}>
+          Jusqu&apos;au {fmtDate(b.bet.closes_at, true)}
+        </T>
+      )}
+    </Card>
   );
 }
 
@@ -111,19 +214,24 @@ function PronoCard({ m, onSaved, canPlay }: { m: PronoMatch; onSaved: () => void
   const [h, setH] = useState(m.mine?.home ?? 0);
   const [a, setA] = useState(m.mine?.away ?? 0);
   const [busy, setBusy] = useState(false);
-  const changed = !m.mine || m.mine.home !== h || m.mine.away !== a;
+  const locked = !!m.mine;
 
-  const save = async () => {
-    setBusy(true);
-    try {
-      await savePrediction(m.match, h, a);
-      onSaved();
-    } catch (e) {
-      toast('Oups', e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () =>
+    confirm(
+      'Valider ton prono ?',
+      `${m.home?.name ?? ''} ${h} - ${a} ${m.away?.name ?? ''}\nUne fois validé, tu ne pourras plus le changer.`,
+      async () => {
+        setBusy(true);
+        try {
+          await savePrediction(m.match, h, a);
+          onSaved();
+        } catch (e) {
+          toast('Oups', e instanceof Error ? e.message : String(e));
+        } finally {
+          setBusy(false);
+        }
+      },
+    );
 
   return (
     <Card style={{ gap: S.md }}>
@@ -140,23 +248,35 @@ function PronoCard({ m, onSaved, canPlay }: { m: PronoMatch; onSaved: () => void
           <TeamDot color={m.home?.color} size={14} />
           <T style={{ fontWeight: '800', textAlign: 'center' }}>{m.home?.name}</T>
         </View>
-        <Stepper value={h} onChange={setH} />
-        <Text style={styles.dash}>-</Text>
-        <Stepper value={a} onChange={setA} />
+        {locked ? (
+          <Row style={{ gap: S.sm }}>
+            <Text style={styles.num}>{m.mine!.home}</Text>
+            <Text style={styles.dash}>-</Text>
+            <Text style={styles.num}>{m.mine!.away}</Text>
+          </Row>
+        ) : (
+          <>
+            <Stepper value={h} onChange={setH} />
+            <Text style={styles.dash}>-</Text>
+            <Stepper value={a} onChange={setA} />
+          </>
+        )}
         <View style={styles.team}>
           <TeamDot color={m.away?.color} size={14} />
           <T style={{ fontWeight: '800', textAlign: 'center' }}>{m.away?.name}</T>
         </View>
       </Row>
-      {canPlay && (
-        <Button
-          title={m.mine && !changed ? 'Prono enregistré ✓' : m.mine ? 'Modifier mon prono' : 'Valider mon prono'}
-          variant={m.mine && !changed ? 'ghost' : 'gold'}
-          disabled={!changed}
-          loading={busy}
-          onPress={save}
-        />
-      )}
+      {canPlay &&
+        (locked ? (
+          <Row style={{ justifyContent: 'center', gap: 6 }}>
+            <Ionicons name="lock-closed" size={14} color={C.green} />
+            <T variant="small" style={{ color: C.green, fontWeight: '800' }}>
+              Prono validé
+            </T>
+          </Row>
+        ) : (
+          <Button title="Valider mon prono (définitif)" icon="lock-closed" loading={busy} onPress={save} />
+        ))}
     </Card>
   );
 }
@@ -168,4 +288,6 @@ const styles = StyleSheet.create({
   dash: { color: C.faint, fontSize: 22, fontWeight: '900' },
   pts: { fontSize: 20, fontWeight: '900' },
   rank: { color: C.muted, width: 24, fontWeight: '800' },
+  nick: { color: C.faint, fontWeight: '600', fontSize: 12 },
+  betIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
 });

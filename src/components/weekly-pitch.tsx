@@ -153,9 +153,8 @@ const styles = StyleSheet.create({
   name: { color: C.bg, fontSize: 11, fontWeight: '800', textAlign: 'center' },
   note: { color: C.text, fontSize: 11, textAlign: 'center', opacity: 0.85 },
   bench: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: S.lg,
+    gap: S.sm,
     paddingVertical: S.md,
     paddingHorizontal: S.lg,
     borderRadius: R.md,
@@ -163,5 +162,5 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     backgroundColor: C.card,
   },
-  benchLabel: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  benchLabel: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 2, textAlign: 'center' },
 });

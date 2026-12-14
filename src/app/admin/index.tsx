@@ -93,6 +93,10 @@ function Dashboard() {
         <ListRow icon="sparkles" title="Donner des cartes spéciales" onPress={go('/admin/cartes-speciales')} />
       </ListGroup>
 
+      <ListGroup title="Jeux">
+        <ListRow icon="analytics" title="Paris des Pronos FIFAC" onPress={go('/admin/paris')} />
+      </ListGroup>
+
       <ListGroup title="Contenu">
         <ListRow icon="newspaper" title="Journal (unes en PDF)" onPress={go('/admin/journal')} />
         <ListRow icon="videocam" title="Publier un temps fort" onPress={go('/admin/video')} />

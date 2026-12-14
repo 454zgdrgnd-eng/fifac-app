@@ -935,7 +935,7 @@ create policy "admin écrit" on public.special_cards for all using (public.is_ad
 -- Unes du Journal en PDF (importées par le président)
 alter table public.articles add column if not exists pdf_url text;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('journal', 'journal', true, 52428800, array['application/pdf'])
+values ('journal', 'journal', true, 52428800, array['application/pdf','image/jpeg'])
 on conflict (id) do nothing;
 create policy "admin envoie les unes" on storage.objects for insert to authenticated
   with check (bucket_id = 'journal' and public.is_admin());
@@ -951,3 +951,55 @@ update storage.buckets set file_size_limit = 52428800,
   allowed_mime_types = array['image/jpeg','image/png','image/heic','image/webp','video/mp4','video/quicktime']
   where id = 'photos';
 alter table public.tournaments add column if not exists test boolean not null default false;
+-- Les unes en PDF sont aussi gardées en images (une par page), pour s'ouvrir page après page
+update storage.buckets set allowed_mime_types = array['application/pdf','image/jpeg'] where id = 'journal';
+
+-- =====================================================================
+--  Pronos FIFAC : paris créés par le président (équipe de la semaine,
+--  joueur du mois, Ballon d'Or, vainqueur d'un tournoi…). Un pari validé
+--  ne se change plus (ni les pronos de score).
+-- =====================================================================
+create table if not exists public.bets (
+  id uuid primary key default gen_random_uuid(),
+  category text not null,
+  kind text not null check (kind in ('players','team','choice')),
+  title text not null check (char_length(title) between 2 and 120),
+  pick_count int not null default 1 check (pick_count between 1 and 20),
+  points int not null default 1 check (points between 1 and 100),
+  options text[],
+  closes_at timestamptz,
+  status text not null default 'ouvert' check (status in ('ouvert','regle')),
+  answer text[],
+  tournament_id uuid references public.tournaments(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.bet_entries (
+  id uuid primary key default gen_random_uuid(),
+  bet_id uuid not null references public.bets(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  picks text[] not null,
+  created_at timestamptz not null default now(),
+  unique (bet_id, user_id)
+);
+alter table public.bets enable row level security;
+alter table public.bet_entries enable row level security;
+
+create or replace function public.bet_open(b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.bets where id = b and status = 'ouvert' and (closes_at is null or closes_at > now()));
+$$;
+
+create policy "lecture des paris" on public.bets for select using (true);
+create policy "président crée les paris" on public.bets for insert with check (public.is_admin());
+create policy "président règle les paris" on public.bets for update using (public.is_admin());
+create policy "président supprime les paris" on public.bets for delete using (public.is_admin());
+
+-- Son propre pari à tout moment ; ceux des autres une fois les paris fermés. Pas de modification.
+create policy "voir les paris" on public.bet_entries for select
+  using (user_id = auth.uid() or not public.bet_open(bet_id) or public.is_admin());
+create policy "parier" on public.bet_entries for insert
+  with check (user_id = auth.uid() and public.bet_open(bet_id));
+create policy "président retire un pari" on public.bet_entries for delete using (public.is_admin());
+
+-- Un prono de score validé ne se change plus
+drop policy if exists "changer son prono" on public.predictions;

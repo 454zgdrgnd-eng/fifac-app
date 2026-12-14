@@ -92,7 +92,9 @@ export function TournamentCard({ t }: { t: Tournament }) {
 export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; counts?: { likes: number; comments: number } }) {
   return (
     <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
-      {a.pdf_url ? (
+      {pagesOf(a)[0] ? (
+        <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />
+      ) : a.pdf_url ? (
         big ? (
           <PdfView uri={a.pdf_url} style={{ height: 360, borderRadius: 8 }} />
         ) : (
@@ -101,9 +103,7 @@ export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; cou
             <Text style={styles.kicker}>Une en PDF</Text>
           </Row>
         )
-      ) : (
-        !!pagesOf(a)[0] && <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />
-      )}
+      ) : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={styles.kicker}>{CATEGORY_LABELS[a.category]}</Text>
         <T variant="small" style={{ color: C.faint }}>

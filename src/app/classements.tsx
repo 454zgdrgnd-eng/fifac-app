@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
+import { PlayerHighlight } from '@/components/player-highlight';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
 import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
@@ -279,31 +280,9 @@ function Leader({
   noTeam?: boolean;
   onPress: () => void;
 }) {
+  const line = noTeam ? sub : [p.team, sub].filter(Boolean).join(' · ');
   return (
-    <Card gold onPress={onPress} style={{ padding: S.xl }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Row>
-            <Ionicons name={icon} size={16} color={C.gold} />
-            <T variant="label" style={{ color: C.gold }}>
-              {title}
-            </T>
-          </Row>
-          <Row style={{ marginTop: 4 }}>
-            <Face name={p.name} id={p.profileId ?? p.key} size={40} />
-            <T variant="h2" style={{ flex: 1 }} numberOfLines={1}>
-              {p.name}
-            </T>
-          </Row>
-          {!!(noTeam ? sub : [p.team, sub].filter(Boolean).join(' · ')) && (
-            <T variant="small" style={{ color: C.muted }}>
-              {noTeam ? sub : [p.team, sub].filter(Boolean).join(' · ')}
-            </T>
-          )}
-        </View>
-        <Text style={styles.big}>{value}</Text>
-      </Row>
-    </Card>
+    <PlayerHighlight label={title} icon={icon} name={p.name} id={p.profileId ?? p.key} value={value} sub={line || null} onPress={onPress} />
   );
 }
 

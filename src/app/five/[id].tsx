@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
+import { Face } from '@/components/face';
 import { FiveCard } from '@/components/five-card';
 import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
@@ -33,6 +34,7 @@ export default function FiveScreen() {
     <Row key={s.id} style={{ justifyContent: 'space-between', minHeight: 32 }}>
       <Row style={{ flex: 1 }}>
         <Text style={{ color: C.faint, width: 22, fontWeight: '700' }}>{i + 1}</Text>
+        <Face name={s.pseudo} id={s.user_id} size={28} />
         <T style={{ fontWeight: s.user_id === me.data?.userId ? '800' : '500' }}>{s.pseudo}</T>
       </Row>
       {noteOf(s.user_id) != null && (

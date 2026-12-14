@@ -3,8 +3,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Face } from '@/components/face';
 import { MonthlyCard, MonthlyPlaceholder } from '@/components/monthly-card';
 import { PersonCard } from '@/components/person-card';
+import { PlayerHighlight } from '@/components/player-highlight';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, Segmented, T } from '@/components/ui';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
@@ -45,9 +47,12 @@ export default function EquipeSemaine() {
               {(monthly.data ?? [])
                 .filter((m) => m.month === mo)
                 .map((m) => (
-                  <T key={m.id} variant="small" style={{ color: C.muted }}>
-                    {m.category === 'joueur' ? 'Joueur' : 'Gardien'} : {m.name}
-                  </T>
+                  <Row key={m.id} style={{ gap: 6 }}>
+                    <Face name={m.name} id={m.profile_id} size={22} />
+                    <T variant="small" style={{ color: C.muted }}>
+                      {m.category === 'joueur' ? 'Joueur' : 'Gardien'} : {m.name}
+                    </T>
+                  </Row>
                 ))}
             </View>
           ))}
@@ -135,24 +140,7 @@ export default function EquipeSemaine() {
         </View>
       )}
 
-      {star && (
-        <Card gold>
-          <Row>
-            <Ionicons name="star" size={24} color={C.gold} />
-            <View style={{ flex: 1 }}>
-              <T variant="label" style={{ color: C.gold }}>
-                Homme du five
-              </T>
-              <T variant="h3">{star.name}</T>
-              {!!star.note && (
-                <T variant="small" style={{ color: C.muted }}>
-                  {star.note}
-                </T>
-              )}
-            </View>
-          </Row>
-        </Card>
-      )}
+      {star && <PlayerHighlight label="Homme du five" icon="star" name={star.name} id={star.profile_id} sub={star.note} />}
 
       {monthlyBlock}
 
@@ -161,7 +149,8 @@ export default function EquipeSemaine() {
           <T variant="label">Les habitués de l&apos;équipe type</T>
           {regulars.map(([name, n]) => (
             <Row key={name} style={{ justifyContent: 'space-between' }}>
-              <T style={{ fontWeight: '600' }}>{name}</T>
+              <Face name={name} size={28} />
+              <T style={{ fontWeight: '600', flex: 1 }}>{name}</T>
               <T style={{ color: C.gold, fontWeight: '800' }}>{n} sélections</T>
             </Row>
           ))}

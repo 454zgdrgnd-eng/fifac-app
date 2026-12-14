@@ -188,25 +188,35 @@ export function AwardsView({ b }: { b: TournamentBundle }) {
   return (
     <>
       {!awards.length && <Empty icon="trophy-outline" title="Récompenses à venir" />}
-      {awards.map((a) => (
-        <Card key={a.cat + a.name} gold={a.cat === 'soulier_or'} onPress={() => openPlayer({ name: a.name, profile_id: a.profileId })}>
-          <Row>
-            <View style={styles.awardIcon}>
-              <Ionicons name={AWARD_ICONS[a.cat]} size={20} color={C.gold} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <T variant="label" style={{ color: C.gold }}>
-                {AWARD_LABELS[a.cat]}
+      {/* Le Soulier d'or en grand, les autres récompenses deux par ligne */}
+      <View style={styles.awardGrid}>
+        {awards.map((a) => {
+          const big = a.cat === 'soulier_or' || awards.length === 1;
+          return (
+            <Card
+              key={a.cat + a.name}
+              gold={a.cat === 'soulier_or'}
+              onPress={() => openPlayer({ name: a.name, profile_id: a.profileId })}
+              style={[styles.award, big ? { width: '100%' } : { width: '48%' }]}>
+              <Row style={{ gap: 5 }}>
+                <Ionicons name={AWARD_ICONS[a.cat]} size={14} color={C.gold} />
+                <Text style={styles.awardLabel} numberOfLines={1} adjustsFontSizeToFit>
+                  {AWARD_LABELS[a.cat].toUpperCase()}
+                </Text>
+              </Row>
+              <Face name={a.name} id={a.profileId} size={big ? 76 : 58} />
+              <T variant={big ? 'h2' : 'h3'} style={{ textAlign: 'center' }} numberOfLines={2}>
+                {a.name}
               </T>
-              <T variant="h3">{a.name}</T>
-              <T variant="small" style={{ color: C.muted }}>
-                {[a.team, a.extra].filter(Boolean).join(' · ')}
-              </T>
-            </View>
-            <Face name={a.name} id={a.profileId} size={48} />
-          </Row>
-        </Card>
-      ))}
+              {!!(a.team || a.extra) && (
+                <T variant="small" style={{ color: C.muted, textAlign: 'center' }} numberOfLines={2}>
+                  {[a.team, a.extra].filter(Boolean).join(' · ')}
+                </T>
+              )}
+            </Card>
+          );
+        })}
+      </View>
       {scorers.length > 0 && (
         <>
           <SectionTitle>Classement des buteurs</SectionTitle>
@@ -246,6 +256,9 @@ export function ScorersList({
 }
 
 const styles = StyleSheet.create({
+  awardGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: S.md },
+  award: { alignItems: 'center', gap: 6, paddingVertical: S.lg, paddingHorizontal: S.sm },
+  awardLabel: { color: C.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   headRow: { borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 6 },
   row: { paddingVertical: 4 },
   h: { color: C.faint, fontSize: 11, fontWeight: '700' },

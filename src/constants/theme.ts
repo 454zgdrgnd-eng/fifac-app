@@ -98,8 +98,10 @@ export const C = {
   green: seconde,
   // Le five (course au Ballon d'Or, équipe de la semaine) a sa propre couleur, pour ne pas le confondre avec les compétitions.
   five: seconde,
-  goldCard: mix(ACCENTS[T.accent].gold, fond.card, 0.08), // fond des cartes mises en avant
-  fiveBg: mix(seconde, fond.card, 0.08),
+  // Cartes légèrement transparentes : on devine le fond animé derrière
+  glass: `${fond.card}E0`,
+  goldCard: `${mix(ACCENTS[T.accent].gold, fond.card, 0.08)}E0`, // fond des cartes mises en avant
+  fiveBg: `${mix(seconde, fond.card, 0.08)}E0`,
   fiveBorder: mix(seconde, fond.card, 0.4),
 } as const;
 

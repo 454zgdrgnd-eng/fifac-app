@@ -1,3 +1,4 @@
+import { Backdrop } from './backdrop';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import {
@@ -41,39 +42,43 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.bg }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        {
-          padding: S.lg,
-          paddingTop: topInset ? insets.top + S.md : S.lg,
-          paddingBottom: 48,
-          paddingLeft: Math.max(S.lg, insets.left),
-          paddingRight: Math.max(S.lg, insets.right),
-          gap: S.lg,
-          // Grands écrans (iPhone Duo ouvert) : le contenu reste lisible, centré
-          width: '100%',
-          maxWidth: MAX_WIDTH,
-          alignSelf: 'center',
-        },
-        contentStyle,
-      ]}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            refreshing={!!refreshing}
-            onRefresh={() => {
-              bump();
-              onRefresh();
-            }}
-            tintColor={C.gold}
-          />
-        ) : undefined
-      }>
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      {/* Fond animé (dessins qui tombent), fixe derrière le contenu qui défile */}
+      <Backdrop />
+      <ScrollView
+        style={{ flex: 1, backgroundColor: 'transparent' }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          {
+            padding: S.lg,
+            paddingTop: topInset ? insets.top + S.md : S.lg,
+            paddingBottom: 48,
+            paddingLeft: Math.max(S.lg, insets.left),
+            paddingRight: Math.max(S.lg, insets.right),
+            gap: S.lg,
+            // Grands écrans (iPhone Duo ouvert) : le contenu reste lisible, centré
+            width: '100%',
+            maxWidth: MAX_WIDTH,
+            alignSelf: 'center',
+          },
+          contentStyle,
+        ]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={!!refreshing}
+              onRefresh={() => {
+                bump();
+                onRefresh();
+              }}
+              tintColor={C.gold}
+            />
+          ) : undefined
+        }>
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -483,7 +488,7 @@ const styles = StyleSheet.create({
   small: { fontSize: 13, lineHeight: 18 },
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: C.muted },
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
-  card: { backgroundColor: C.card, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
+  card: { backgroundColor: C.glass, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
   cardGold: { borderColor: C.gold, backgroundColor: C.goldCard },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -S.sm },
   btn: {
@@ -536,7 +541,7 @@ const styles = StyleSheet.create({
   segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   segOn: { backgroundColor: C.gold },
   segText: { color: C.text, fontSize: 14, fontWeight: '700' },
-  group: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  group: { backgroundColor: C.glass, borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
   groupTitle: { color: C.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.2 },
   groupFooter: { color: C.faint, fontSize: 12, marginHorizontal: S.md },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 56 },

@@ -293,15 +293,21 @@ export function FutCard({
       </Svg>
 
       {!photo && (
-        <Text style={[styles.initials, { color: look.rating, fontFamily: CONDENSED, fontSize: 70 * f, top: 130 * k, right: 46 * k }]}>
+        <Text
+          allowFontScaling={false}
+          style={[styles.initials, { color: look.rating, fontFamily: CONDENSED, fontSize: 70 * f, top: 130 * k, right: 46 * k }]}>
           {initialsOf(name)}
         </Text>
       )}
 
       {/* Colonne de gauche : note, poste, logo FIFAC */}
-      <View style={[styles.left, { top: (special ? 74 : 62) * k, left: 22 * k, width: 74 * k }]}>
-        <Text style={[styles.rating, { color: look.rating, fontFamily: CONDENSED, fontSize: 46 * f, lineHeight: 48 * f }]}>{rating}</Text>
-        <Text style={[styles.pos, { color: look.rating, fontFamily: CONDENSED_MED, fontSize: 18 * f }]}>
+      <View style={[styles.left, { top: (special ? 72 : 60) * k, left: (special ? 28 : 22) * k, width: 80 * k }]}>
+        <Text
+          allowFontScaling={false}
+          style={[styles.rating, { color: look.rating, fontFamily: CONDENSED, fontSize: 44 * f, lineHeight: 52 * f }]}>
+          {rating}
+        </Text>
+        <Text allowFontScaling={false} style={[styles.pos, { color: look.rating, fontFamily: CONDENSED_MED, fontSize: 18 * f }]}>
           {position ? POS_SHORT[position] : '—'}
         </Text>
         <View style={[styles.miniRule, { backgroundColor: look.line, width: 34 * f, marginVertical: 6 * f }]} />
@@ -317,16 +323,22 @@ export function FutCard({
         <View style={[styles.badge, { top: 60 * k, right: 24 * k, width: 76 * k }]}>
           <Ionicons name={(special?.type?.icon as IconName) ?? 'star'} size={13 * f} color={look.rating} />
           <Text
+            allowFontScaling={false}
             style={[styles.badgeCode, { color: look.rating, fontFamily: CONDENSED, fontSize: 15 * f }]}
             numberOfLines={1}
             adjustsFontSizeToFit>
             {badge[0]}
           </Text>
           {!!badge[1] && width >= 200 && (
-            <Text style={[styles.badgeSub, { color: look.rating, fontSize: 6 * f, lineHeight: 7 * f }]}>{badge[1]}</Text>
+            <Text allowFontScaling={false} style={[styles.badgeSub, { color: look.rating, fontSize: 6 * f, lineHeight: 7 * f }]}>
+              {badge[1]}
+            </Text>
           )}
           {!!special?.period && width >= 200 && (
-            <Text style={[styles.badgeSub, { color: look.rating, fontSize: 6 * f, opacity: 0.8, marginTop: 2 }]} numberOfLines={1}>
+            <Text
+              allowFontScaling={false}
+              style={[styles.badgeSub, { color: look.rating, fontSize: 6 * f, opacity: 0.8, marginTop: 2 }]}
+              numberOfLines={1}>
               {special.period.toUpperCase()}
             </Text>
           )}
@@ -349,6 +361,7 @@ export function FutCard({
       {/* Nom en bandeau */}
       <View style={[styles.nameBox, { top: 254 * k, height: 36 * k, left: 30 * k, right: 30 * k }]}>
         <Text
+          allowFontScaling={false}
           style={[styles.name, { color: look.name, fontFamily: CONDENSED, fontSize: 22 * f, fontStyle: special ? 'italic' : 'normal' }]}
           numberOfLines={1}
           adjustsFontSizeToFit>
@@ -358,14 +371,21 @@ export function FutCard({
 
       {/* Stats sur deux colonnes */}
       {!mini && (
-        <View style={[styles.statsRow, { top: 297 * k, left: 34 * k, right: 34 * k }]}>
+        <View style={[styles.statsRow, { top: 295 * k, left: 34 * k, right: 34 * k }]}>
           {[0, 3].map((col) => (
             <View key={col} style={styles.statsCol}>
               {[col, col + 1, col + 2].map((i) => (
                 <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
                   key={i}
-                  style={[styles.stat, { color: look.label, fontFamily: CONDENSED_MED, fontSize: 14 * f, lineHeight: 16.5 * f }]}>
-                  <Text style={[styles.statN, { color: look.num, fontFamily: CONDENSED, fontSize: 16 * f }]}>{values[i]}</Text> {labels[i]}
+                  style={[styles.stat, { color: look.label, fontFamily: CONDENSED_MED, fontSize: 13 * f, lineHeight: 18 * f }]}>
+                  <Text
+                    allowFontScaling={false}
+                    style={[styles.statN, { color: look.num, fontFamily: CONDENSED, fontSize: 15 * f, lineHeight: 18 * f }]}>
+                    {values[i]}
+                  </Text>{' '}
+                  {labels[i]}
                 </Text>
               ))}
             </View>
@@ -395,10 +415,14 @@ export function LockedCard({
         <Path d={SHAPE_SPECIAL} fill="#171512" stroke="#3A342C" strokeWidth="3" strokeDasharray="10 8" />
       </Svg>
       <Ionicons name={icon} size={36 * f} color="#6B645A" />
-      <Text style={[styles.lockedTitle, { fontSize: Math.max(12, 17 * f), paddingHorizontal: 24 * f }]}>{title}</Text>
+      <Text allowFontScaling={false} style={[styles.lockedTitle, { fontSize: Math.max(12, 17 * f), paddingHorizontal: 24 * f }]}>
+        {title}
+      </Text>
       <View style={styles.lockedPill}>
         <Ionicons name="lock-closed" size={11} color="#6B645A" />
-        <Text style={styles.lockedText}>{label}</Text>
+        <Text allowFontScaling={false} style={styles.lockedText}>
+          {label}
+        </Text>
       </View>
     </View>
   );

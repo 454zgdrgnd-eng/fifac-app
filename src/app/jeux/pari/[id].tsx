@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BetPicker } from '@/components/bet-picker';
 import { Face } from '@/components/face';
+import { OddsEditor, type OddsItem } from '@/components/odds-editor';
 import { Button, Card, Empty, Loading, Row, Screen, SectionTitle, T, type IconName } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
@@ -18,6 +19,8 @@ import {
   getPlayerChoices,
   labelOf,
   placeBet,
+  pointsFor,
+  setOdds,
   ruleOf,
   reopenSettlement,
   settleBet,
@@ -106,11 +109,12 @@ export default function Pari() {
         <>
           <SectionTitle>Ton pari</SectionTitle>
           <Card style={{ gap: S.sm }}>
-            {mine.picks.map((p) => (
+            {mine.picks.map((p, i) => (
               <Pick
                 key={p}
                 name={label(p)}
                 id={isPlayers ? p : null}
+                pts={mine.pick_points?.[i] ?? pointsFor(bet, p, data.careers)}
                 state={bet.status === 'regle' ? (right.has(label(p)) ? 'ok' : 'ko') : 'mine'}
               />
             ))}
@@ -140,7 +144,13 @@ export default function Pari() {
                 value={picks}
                 onChange={setPicks}
                 max={bet.pick_count}
+                pointsOf={(p) => pointsFor(bet, p, data.careers)}
               />
+              {picks.length > 0 && (
+                <T variant="small" style={{ color: C.gold, textAlign: 'center' }}>
+                  Si tout est bon : +{picks.reduce((n, p) => n + pointsFor(bet, p, data.careers), 0)} pts
+                </T>
+              )}
               <Button
                 title="Valider mon pari (définitif)"
                 icon="lock-closed"
@@ -160,6 +170,14 @@ export default function Pari() {
         <>
           <SectionTitle>Président</SectionTitle>
           <Card style={{ gap: S.md }}>
+            {bet.status !== 'regle' && open && (
+              <OddsBlock
+                items={isPlayers ? players.data.map((p) => ({ ...p, face: true })) : (bet.options ?? []).map((o) => ({ id: o, name: o }))}
+                base={bet.points}
+                initial={bet.odds ?? {}}
+                onSave={(odds) => run(() => setOdds(bet.id, odds))}
+              />
+            )}
             {bet.status !== 'regle' ? (
               <>
                 {open && (
@@ -226,13 +244,50 @@ export default function Pari() {
   );
 }
 
-function Pick({ name, id, state }: { name: string; id: string | null; state: 'ok' | 'ko' | 'mine' }) {
+/** Président : régler les points de chaque joueur / choix d'un pari déjà en ligne. */
+function OddsBlock({
+  items,
+  base,
+  initial,
+  onSave,
+}: {
+  items: OddsItem[];
+  base: number;
+  initial: Record<string, number>;
+  onSave: (odds: Record<string, number>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [odds, setOdds_] = useState(initial);
+  if (!open) return <Button title="Régler les points par joueur" icon="options-outline" variant="ghost" onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: S.sm }}>
+      <T variant="label" style={{ color: C.gold }}>
+        Points par {items[0]?.face ? 'joueur' : 'choix'}
+      </T>
+      <OddsEditor items={items} base={base} value={odds} onChange={setOdds_} />
+      <T variant="small" style={{ color: C.faint }}>
+        Les paris déjà validés gardent les points du moment où ils ont été faits.
+      </T>
+      <Button
+        title="Enregistrer les points"
+        icon="save-outline"
+        onPress={() => {
+          onSave(odds);
+          setOpen(false);
+        }}
+      />
+    </View>
+  );
+}
+
+function Pick({ name, id, state, pts }: { name: string; id: string | null; state: 'ok' | 'ko' | 'mine'; pts?: number }) {
   return (
     <Row style={{ gap: S.md }}>
       {id ? <Face name={name} id={id} size={32} /> : <Ionicons name="shield-outline" size={24} color={C.gold} />}
       <T style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
         {name}
       </T>
+      {pts != null && <Text style={[styles.pickPts, state === 'ko' && { color: C.faint }]}>+{pts}</Text>}
       {state === 'ok' && <Ionicons name="checkmark-circle" size={22} color={C.green} />}
       {state === 'ko' && <Ionicons name="close-circle" size={22} color={C.live} />}
     </Row>
@@ -242,4 +297,5 @@ function Pick({ name, id, state }: { name: string; id: string | null; state: 'ok
 const styles = StyleSheet.create({
   icon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   pts: { fontSize: 18, fontWeight: '900' },
+  pickPts: { color: C.gold, fontWeight: '900', fontSize: 14, fontVariant: ['tabular-nums'] },
 });

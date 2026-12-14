@@ -314,8 +314,10 @@ export interface Bet {
   title: string;
   /** Nombre de choix à faire (5 pour l'équipe de la semaine, 1 pour le Ballon d'Or…). */
   pick_count: number;
-  /** Points gagnés par bon choix. */
+  /** Points gagnés par bon choix (par défaut). */
   points: number;
+  /** Points propres à certains joueurs / équipes / réponses, fixés par le président (comme une cote). */
+  odds?: Record<string, number> | null;
   /** Choix possibles (équipes, réponses) ; null pour les joueurs (tous les joueurs FIFAC). */
   options: string[] | null;
   closes_at: string | null; // ISO : plus de paris après
@@ -330,6 +332,8 @@ export interface BetEntry {
   bet_id: string;
   user_id: string;
   picks: string[];
+  /** Points de chaque choix au moment de valider (ils ne bougent plus ensuite). */
+  pick_points?: number[] | null;
   created_at: string;
 }
 

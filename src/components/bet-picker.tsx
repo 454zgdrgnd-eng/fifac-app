@@ -19,12 +19,15 @@ export function BetPicker({
   value,
   onChange,
   max,
+  pointsOf,
 }: {
   players: PlayerChoice[] | null; // null : on choisit parmi `options`
   options: string[] | null;
   value: string[];
   onChange: (v: string[]) => void;
   max: number | null;
+  /** Points que rapporte chaque choix (affichés à côté). */
+  pointsOf?: (id: string) => number;
 }) {
   const [q, setQ] = useState('');
   const toggle = (id: string) => {
@@ -44,6 +47,7 @@ export function BetPicker({
             <Pressable key={o} onPress={() => toggle(o)} style={[styles.opt, on && styles.optOn]}>
               <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? C.gold : C.faint} />
               <Text style={[styles.optText, on && { color: C.gold, fontWeight: '800' }]}>{o}</Text>
+              {!!pointsOf && <Text style={styles.pts}>+{pointsOf(o)} pts</Text>}
             </Pressable>
           );
         })}
@@ -64,6 +68,7 @@ export function BetPicker({
               <Face name={p.name} id={p.id} size={22} />
               <Text style={styles.chipText} numberOfLines={1}>
                 {p.name}
+                {pointsOf ? ` · +${pointsOf(p.id)}` : ''}
               </Text>
               <Ionicons name="close" size={14} color={C.bg} />
             </Pressable>
@@ -92,6 +97,7 @@ export function BetPicker({
                 </T>
               )}
             </View>
+            {!!pointsOf && <Text style={styles.pts}>+{pointsOf(p.id)} pts</Text>}
             <Ionicons name="add-circle-outline" size={22} color={max != null && max > 1 && value.length >= max ? C.faint : C.gold} />
           </Pressable>
         ))}
@@ -118,6 +124,7 @@ const styles = StyleSheet.create({
   },
   optOn: { borderColor: C.gold, backgroundColor: C.goldSoft },
   optText: { color: C.text, fontSize: 16, flex: 1 },
+  pts: { color: C.gold, fontWeight: '900', fontSize: 13, fontVariant: ['tabular-nums'] },
   chosen: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     flexDirection: 'row',

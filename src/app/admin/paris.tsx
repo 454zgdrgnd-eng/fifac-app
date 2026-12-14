@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { OddsEditor } from '@/components/odds-editor';
 import { Button, Card, Chips, DateField, Field, Loading, Row, Screen, SectionTitle, T, type IconName } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { parseLocalDateTime, previewDateTime, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { BET_TEMPLATES, createBet, getBets, ruleOf, type BetView } from '@/lib/bets';
+import { BET_TEMPLATES, createBet, getBets, getPlayerChoices, ruleOf, type BetView } from '@/lib/bets';
 import { success } from '@/lib/haptics';
 import type { BetCategory, Team } from '@/lib/types';
 
@@ -27,10 +28,17 @@ export default function AdminParis() {
   const [closes, setCloses] = useState('');
   const [tid, setTid] = useState<string | null>(null);
   const [optionsText, setOptionsText] = useState('');
+  const [odds, setOdds] = useState<Record<string, number>>({});
+  const players = useLoad(getPlayerChoices);
   const [busy, setBusy] = useState(false);
   if (!ok || !data) return <Loading />;
 
   const tpl = cat ? BET_TEMPLATES[cat] : null;
+  const optionList = optionsText
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const base = Math.max(1, parseInt(points, 10) || tpl?.points || 1);
   const choose = (c: BetCategory) => {
     const t = BET_TEMPLATES[c];
     setCat(c);
@@ -39,6 +47,7 @@ export default function AdminParis() {
     setPoints(String(t.points));
     setOptionsText('');
     setTid(null);
+    setOdds({});
   };
 
   // Vainqueur d'un tournoi : on reprend ses équipes (on peut en ajouter à la main si elles ne sont pas encore connues)
@@ -56,19 +65,18 @@ export default function AdminParis() {
     if (!tpl || !cat) return;
     setBusy(true);
     try {
-      const options =
-        tpl.kind === 'players'
-          ? null
-          : optionsText
-              .split('\n')
-              .map((x) => x.trim())
-              .filter(Boolean);
+      const options = tpl.kind === 'players' ? null : optionList;
+      // On ne garde que les points réglés des choix qui existent encore
+      const keep = Object.fromEntries(
+        Object.entries(odds).filter(([k, v]) => v !== base && (tpl.kind === 'players' || optionList.includes(k))),
+      );
       await createBet({
         category: cat,
         kind: tpl.kind,
         title,
         pick_count: tpl.kind === 'players' ? count : 1,
-        points: Math.max(1, parseInt(points, 10) || tpl.points),
+        points: base,
+        odds: Object.keys(keep).length ? keep : null,
         options,
         closes_at: parseLocalDateTime(closes),
         tournament_id: tid,
@@ -153,11 +161,17 @@ export default function AdminParis() {
             />
           )}
 
-          <Field
-            label={tpl.kind === 'players' && count > 1 ? 'Points par bon joueur' : 'Points si bonne réponse'}
-            value={points}
-            onChangeText={setPoints}
-            keyboardType="number-pad"
+          <Field label="Points de base (pour chaque bon choix)" value={points} onChangeText={setPoints} keyboardType="number-pad" />
+          <T variant="label" style={{ color: C.gold }}>
+            Points par {tpl.kind === 'players' ? 'joueur' : tpl.kind === 'team' ? 'équipe' : 'réponse'}
+          </T>
+          <OddsEditor
+            items={
+              tpl.kind === 'players' ? (players.data ?? []).map((p) => ({ ...p, face: true })) : optionList.map((o) => ({ id: o, name: o }))
+            }
+            base={base}
+            value={odds}
+            onChange={setOdds}
           />
           <DateField label="Fin des paris (facultatif)" value={closes} onChangeText={setCloses} preview={previewDateTime(closes)} />
           <Button title="Mettre le pari en ligne" icon="send" onPress={create} loading={busy} disabled={!title.trim()} />

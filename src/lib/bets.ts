@@ -113,21 +113,39 @@ export const labelOf = (careers: Career[] | null, bet: Bet, pick: string) => {
   return findCareer(careers, { name: pick.startsWith('n:') ? pick.slice(2) : '', profile_id: pick })?.cardName ?? pick.replace(/^n:/, '');
 };
 
+/** Points d'un choix : ceux fixés par le président pour ce joueur / cette équipe, sinon les points du pari. */
+export function pointsFor(bet: Bet, pick: string, careers?: Career[] | null) {
+  const odds = bet.odds ?? {};
+  if (odds[pick] != null) return odds[pick];
+  if (careers && bet.kind === 'players') {
+    const canon = canonOf(careers);
+    const c = canon(pick);
+    for (const [k, v] of Object.entries(odds)) if (canon(k) === c) return v;
+  }
+  return bet.points;
+}
+
+const hasOdds = (bet: Bet) => Object.keys(bet.odds ?? {}).length > 0;
+
 /** Règle des points, en clair. */
 export function ruleOf(bet: Bet) {
-  if (bet.pick_count > 1)
-    return `${bet.pick_count} ${bet.kind === 'players' ? 'joueurs' : 'choix'} · +${bet.points} pts par ${bet.kind === 'players' ? 'joueur trouvé' : 'bonne réponse'}`;
+  const many = bet.pick_count > 1 ? `${bet.pick_count} ${bet.kind === 'players' ? 'joueurs' : 'choix'} · ` : '';
+  if (hasOdds(bet)) return `${many}points selon le ${bet.kind === 'players' ? 'joueur' : 'choix'}`;
+  if (bet.pick_count > 1) return `${many}+${bet.points} pts par ${bet.kind === 'players' ? 'joueur trouvé' : 'bonne réponse'}`;
   return `+${bet.points} pts si tu as bon`;
 }
 
 export const betIsOpen = (b: Bet) => b.status === 'ouvert' && (!b.closes_at || new Date(b.closes_at).getTime() > Date.now());
 
-/** Points gagnés : nombre de bons choix × points du pari (null tant que le président n'a pas donné la réponse). */
+/**
+ * Points gagnés : la somme des points des bons choix (points gardés au moment du pari),
+ * null tant que le président n'a pas donné la réponse.
+ */
 export function betPoints(b: Bet, e: BetEntry | null, careers: Career[]) {
   if (b.status !== 'regle' || !b.answer || !e) return null;
-  const canon = canonOf(careers);
+  const canon = b.kind === 'players' ? canonOf(careers) : (x: string) => x;
   const answer = new Set(b.answer.map(canon));
-  return e.picks.map(canon).filter((p) => answer.has(p)).length * b.points;
+  return e.picks.reduce((sum, p, i) => (answer.has(canon(p)) ? sum + (e.pick_points?.[i] ?? pointsFor(b, p, careers)) : sum), 0);
 }
 
 export interface BetView {
@@ -176,7 +194,14 @@ export async function placeBet(bet: Bet, picks: string[]) {
   if (uniq.length !== bet.pick_count) throw new FriendlyError(`Choisis ${bet.pick_count} réponse${bet.pick_count > 1 ? 's' : ''}.`);
   const mine = await backend.list<BetEntry>('bet_entries', { eq: { bet_id: bet.id, user_id: me } });
   if (mine.length) throw new FriendlyError('Tu as déjà validé ce pari : il ne peut plus être changé.');
-  await backend.insert('bet_entries', { bet_id: bet.id, user_id: me, picks: uniq, created_at: new Date().toISOString() });
+  const careers = await getCareersCached().catch(() => [] as Career[]);
+  await backend.insert('bet_entries', {
+    bet_id: bet.id,
+    user_id: me,
+    picks: uniq,
+    pick_points: uniq.map((p) => pointsFor(bet, p, careers)),
+    created_at: new Date().toISOString(),
+  });
 }
 
 /* ---------- Président ---------- */
@@ -187,6 +212,9 @@ export async function createBet(b: Omit<Bet, 'id' | 'status' | 'answer' | 'creat
   if (b.pick_count < 1) throw new FriendlyError('Au moins 1 choix à faire.');
   await backend.insert('bets', { ...b, title: b.title.trim(), status: 'ouvert', answer: null, created_at: new Date().toISOString() });
 }
+
+/** Le président change les points d'un joueur / d'un choix (les paris déjà validés gardent leurs points). */
+export const setOdds = (id: string, odds: Record<string, number>) => backend.update('bets', id, { odds });
 
 /** Fermer les paris tout de suite (avant la date prévue). */
 export const closeBet = (id: string) => backend.update('bets', id, { closes_at: new Date().toISOString() });

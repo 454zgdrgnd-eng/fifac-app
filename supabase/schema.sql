@@ -1003,3 +1003,6 @@ create policy "président retire un pari" on public.bet_entries for delete using
 
 -- Un prono de score validé ne se change plus
 drop policy if exists "changer son prono" on public.predictions;
+-- Points propres à chaque joueur / choix (le président fixe la « cote »), gardés au moment du pari
+alter table public.bets add column if not exists odds jsonb;
+alter table public.bet_entries add column if not exists pick_points int[];

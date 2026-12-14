@@ -65,6 +65,9 @@ export function getFacesCached() {
   return facesCache.p;
 }
 
+/** Prénom et nom affichés sur la carte d'un joueur (président seulement). Vide : nom de l'historique ou pseudo. */
+export const setCardName = (key: string, name: string) => backend.upsert('player_cards', { id: key, name: name.trim() || null });
+
 /** Règle la note et les stats de la carte ordinaire d'un joueur (président seulement). */
 export const setCardStats = (key: string, rating: number | null, stats: number[] | null) =>
   backend.upsert('player_cards', { id: key, rating, stats });

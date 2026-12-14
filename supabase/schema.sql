@@ -882,8 +882,10 @@ create table if not exists public.player_cards (
   url text,
   rating int check (rating between 1 and 99),
   stats int[] check (stats is null or array_length(stats, 1) = 6),
+  name text,
   updated_at timestamptz not null default now()
 );
+alter table public.player_cards add column if not exists name text;
 alter table public.player_cards enable row level security;
 create policy "membres lisent" on public.player_cards for select using (public.is_member() or public.is_admin());
 create policy "admin écrit" on public.player_cards for all using (public.is_admin()) with check (public.is_admin());

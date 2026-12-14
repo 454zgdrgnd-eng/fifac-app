@@ -35,7 +35,7 @@ export function PersonCard({
   return (
     <FutCard
       width={width}
-      name={name}
+      name={c?.cardName ?? name}
       rating={r}
       position={c?.profile.position ?? null}
       photo={given?.photo_url ?? photo ?? c?.photo ?? c?.profile.avatar_url ?? null}

@@ -9,7 +9,7 @@ import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getCareers, type Career } from '@/lib/career';
-import { removeCardPhoto, setCardPhoto, setCardStats } from '@/lib/player-photo';
+import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 
 const clamp = (v: string) => {
   const n = parseInt(v, 10);
@@ -28,6 +28,7 @@ export default function AdminCarte() {
 
 function Editor({ c, reload }: { c: Career; reload: () => void }) {
   const [rating, setRating] = useState(String(c.rating));
+  const [cardName, setCardNameText] = useState(c.cardName);
   const [stats, setStats] = useState<string[]>((c.stats ?? [0, 0, 0, 0, 0, 0]).map((n) => (n ? String(n) : '')));
 
   const labels = c.profile.position === 'Gardien' ? KEEPER_STAT_LABELS : STAT_LABELS;
@@ -38,6 +39,7 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
   const save = async () => {
     try {
       await setCardStats(c.profile.id, clamp(rating), fullStats);
+      await setCardName(c.profile.id, cardName);
       toast('Carte enregistrée', `${c.profile.pseudo} : ${previewRating}`);
       reload();
     } catch (e) {
@@ -49,7 +51,7 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
     <Screen>
       <Stack.Screen options={{ title: c.profile.pseudo }} />
       <FutCard
-        name={c.profile.pseudo}
+        name={cardName.trim() || c.cardName}
         rating={previewRating}
         position={c.profile.position}
         photo={c.photo}
@@ -64,6 +66,13 @@ function Editor({ c, reload }: { c: Career; reload: () => void }) {
       />
       <Card style={{ gap: S.md }}>
         <T variant="label">Carte ordinaire</T>
+        <Field
+          label="Prénom et nom sur la carte"
+          value={cardName}
+          onChangeText={setCardNameText}
+          placeholder={c.cardName}
+          autoCapitalize="words"
+        />
         <Field label="Note (1 à 99)" value={rating} onChangeText={setRating} keyboardType="number-pad" maxLength={2} />
         <T variant="small" style={{ color: C.muted }}>
           Stats (toutes ou aucune)

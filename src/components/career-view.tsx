@@ -81,7 +81,7 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
         style={{ marginHorizontal: -S.lg, flexGrow: 0 }}
         contentContainerStyle={{ paddingHorizontal: side, gap: GAP }}>
         <FutCard
-          name={c.profile.pseudo}
+          name={c.cardName}
           rating={c.rating}
           position={pos}
           photo={photo}
@@ -92,7 +92,7 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
         {c.specials.map((s) => (
           <FutCard
             key={s.id}
-            name={c.profile.pseudo}
+            name={c.cardName}
             rating={s.rating}
             position={pos}
             photo={s.photo_url ?? photo}

@@ -201,6 +201,7 @@ export interface PlayerCardData {
   id: string;
   url?: string | null;
   rating?: number | null; // note choisie (sinon : note calculée)
+  name?: string | null; // prénom et nom affichés sur la carte (choisis par le président)
   stats?: number[] | null; // 6 stats : VIT TIR PAS DRI DÉF PHY (gardien : PLO JMA DÉG RÉF VIT PLA)
 }
 

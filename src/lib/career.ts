@@ -36,6 +36,8 @@ export interface Career {
   allTime: number; // points du classement général (jamais affichés)
   monthly: string[]; // « Joueur du mois · novembre 2026 » (ne compte pas pour le Hall of Fame)
   hof: { titles: number; awards: number; weekly: number; met: number; inducted: boolean };
+  /** Prénom et nom sur la carte : choisis par le président, sinon ceux de l'historique, sinon le pseudo. */
+  cardName: string;
   /** Photo de la carte : posée par le président seul. */
   photo: string | null;
   /** Cartes spéciales données par le président, de la plus récente à la plus ancienne. */
@@ -110,7 +112,13 @@ export async function getCareers(): Promise<Career[]> {
   const keyOfProfile = (id: string) => id;
   // Un compte relié à un nom de l'historique récupère tout ce qui a été fait sous ce nom
   const linked = new Map(profiles.filter((p) => p.player_key).map((p) => [`n:${p.player_key}`, p.id]));
-  const keyOfName = (name: string) => linked.get(`n:${normName(name)}`) ?? `n:${normName(name)}`;
+  // Prénom et nom tels qu'écrits dans l'historique (pour la carte), par joueur
+  const histName = new Map<string, string>();
+  const keyOfName = (name: string) => {
+    const key = linked.get(`n:${normName(name)}`) ?? `n:${normName(name)}`;
+    if (!histName.has(key) && /\s/.test(name.trim())) histName.set(key, displayName(name));
+    return key;
+  };
   const byKey = new Map<string, { profile: Profile; hasAccount: boolean; playerIds: Set<string>; teamIds: Set<string> }>();
   const get = (key: string, profile: Profile, hasAccount: boolean) => {
     if (!byKey.has(key)) byKey.set(key, { profile, hasAccount, playerIds: new Set(), teamIds: new Set() });
@@ -231,6 +239,7 @@ export async function getCareers(): Promise<Career[]> {
         met,
         inducted: met === 3,
       },
+      cardName: avatars.get(key)?.name?.trim() || histName.get(key) || e.profile.pseudo,
       photo: avatars.get(key)?.url ?? null,
       stats: avatars.get(key)?.stats ?? null,
       specials: specialCards

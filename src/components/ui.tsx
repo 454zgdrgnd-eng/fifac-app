@@ -125,7 +125,7 @@ export function KindChip({ kind }: { kind: 'competition' | 'five' }) {
   const five = kind === 'five';
   const color = five ? C.five : C.gold;
   return (
-    <View style={[styles.kind, { borderColor: color, backgroundColor: five ? 'rgba(95,212,154,0.10)' : C.goldSoft }]}>
+    <View style={[styles.kind, { borderColor: color, backgroundColor: five ? C.fiveBg : C.goldSoft }]}>
       <Ionicons name={five ? 'football' : 'trophy'} size={12} color={color} />
       <Text style={[styles.kindText, { color }]}>{five ? 'FIVE' : 'COMPÉTITION'}</Text>
     </View>
@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: C.muted },
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
   card: { backgroundColor: C.card, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
-  cardGold: { borderColor: C.gold, backgroundColor: '#1E1910' },
+  cardGold: { borderColor: C.gold, backgroundColor: C.goldCard },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -S.sm },
   btn: {
     height: 50,

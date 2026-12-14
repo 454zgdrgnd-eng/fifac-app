@@ -25,7 +25,7 @@ export default function Tournois() {
         refresh();
         five.reload();
       }}>
-      <T variant="h1">Tournois</T>
+      <T variant="h1">Saison</T>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
       {five.data && (

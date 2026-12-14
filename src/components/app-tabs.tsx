@@ -19,7 +19,7 @@ export default function AppTabs() {
           <TabButton icon="home">Accueil</TabButton>
         </TabTrigger>
         <TabTrigger name="tournois" href="/tournois" asChild>
-          <TabButton icon="trophy">Tournois</TabButton>
+          <TabButton icon="calendar">Saison</TabButton>
         </TabTrigger>
         <TabTrigger name="journal" href="/journal" asChild>
           <TabButton icon="camera">Actu</TabButton>

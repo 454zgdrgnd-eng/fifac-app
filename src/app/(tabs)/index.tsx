@@ -134,7 +134,7 @@ export default function Home() {
 
       {!!champs.data?.[0] && (
         <>
-          <SectionTitle action="Tournois" onAction={() => router.push('/tournois')}>
+          <SectionTitle action="Palmarès" onAction={() => router.push('/tournois')}>
             Dernier champion du monde
           </SectionTitle>
           <ChampionCard c={champs.data[0]} />

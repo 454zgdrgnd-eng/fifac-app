@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: C.gold },
   segText: { color: C.text, fontSize: 14, fontWeight: '700' },
   group: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-  groupTitle: { color: C.muted, fontSize: 13, fontWeight: '600', marginLeft: S.md, textTransform: 'uppercase', letterSpacing: 0.6 },
+  groupTitle: { color: C.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.2 },
   groupFooter: { color: C.faint, fontSize: 12, marginHorizontal: S.md },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 56 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.md, minHeight: 52, paddingVertical: 8 },

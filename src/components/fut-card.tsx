@@ -239,11 +239,11 @@ export function FutCard({
               // Joueur détouré : posé directement sur la carte, fondu juste avant le bandeau du nom
               <SvgImage
                 href={{ uri: photo }}
-                x="66"
-                y="34"
-                width="228"
-                height="228"
-                preserveAspectRatio="xMidYMin slice"
+                x="84"
+                y="44"
+                width="200"
+                height="218"
+                preserveAspectRatio="xMidYMax meet"
                 mask={`url(#maskv-${uid})`}
               />
             ) : (

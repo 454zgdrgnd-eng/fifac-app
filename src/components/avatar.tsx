@@ -42,13 +42,13 @@ function Cutout({ url, size }: { url: string; size: number }) {
     );
   }, [url]);
   const r = ratio && ratio.url === url ? ratio.r : 1;
-  const w = Math.max(size * 1.25, size / r); // toujours au moins la hauteur du rond
+  const w = Math.max(size * 1.75, size / r); // zoomé sur le visage, et toujours au moins la hauteur du rond
   const h = w * r;
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
       <Image
         source={{ uri: url }}
-        style={{ position: 'absolute', top: size * 0.06, left: (size - w) / 2, width: w, height: h }}
+        style={{ position: 'absolute', top: size * 0.04, left: (size - w) / 2, width: w, height: h }}
         resizeMode="stretch"
       />
     </View>

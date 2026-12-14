@@ -1,24 +1,46 @@
 import * as ImagePicker from 'expo-image-picker';
 
 import { backend, FriendlyError } from './backend';
+import { setBusy } from './busy';
 import { normName } from './names';
 import { liftSubject, trimCutout } from './subject-lift';
 import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
-/** Choisit une photo dans la galerie (carrée) et l'envoie. Renvoie son adresse, ou null si annulé. */
+let picking = false;
+
+/**
+ * Choisit une photo dans la galerie (carrée) et l'envoie. Renvoie son adresse, ou null si annulé.
+ * Un voile « en cours » s'affiche dès l'appui : un deuxième appui est ignoré tant que ce n'est pas fini.
+ */
 export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<string | null> {
-  const me = await backend.userId();
-  if (!me) throw new FriendlyError('Connecte-toi pour ajouter une photo.');
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
-  if (r.canceled || !r.assets[0]) return null;
-  const a = r.assets[0];
-  if (a.fileSize && a.fileSize > 10 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (10 Mo maximum).');
-  // Photo de carte : le joueur est détouré (fond transparent), comme sur les cartes FUT.
-  const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;
-  if (lifted) return backend.upload('photos', `${me}/${kind}-${Date.now()}-trim.png`, lifted, 'image/png');
-  const mime = a.mimeType ?? 'image/jpeg';
-  const ext = mime.includes('png') ? 'png' : 'jpg';
-  return backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);
+  if (picking) return null;
+  picking = true;
+  setBusy('Ouverture de la galerie…');
+  try {
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: true,
+      aspect: [1, 1],
+      // Pas de conversion HEIC → JPEG avant de rendre la main : la galerie répond plus vite
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    });
+    if (r.canceled || !r.assets[0]) return null;
+    const me = await backend.userId();
+    if (!me) throw new FriendlyError('Connecte-toi pour ajouter une photo.');
+    const a = r.assets[0];
+    if (a.fileSize && a.fileSize > 10 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (10 Mo maximum).');
+    // Photo de carte : le joueur est détouré (fond transparent), comme sur les cartes FUT.
+    setBusy(kind === 'joueur' ? 'Détourage du joueur…' : 'Envoi de la photo…');
+    const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;
+    if (lifted) return await backend.upload('photos', `${me}/${kind}-${Date.now()}-trim.png`, lifted, 'image/png');
+    const mime = a.mimeType ?? 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : mime.includes('heic') ? 'heic' : 'jpg';
+    return await backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);
+  } finally {
+    picking = false;
+    setBusy(null);
+  }
 }
 
 /** Photos des cartes joueurs, posées par le président seul : par id de compte ou par nom (« n:nom-normalisé »). */

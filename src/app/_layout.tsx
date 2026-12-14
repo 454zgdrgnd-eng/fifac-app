@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
+import { BusyOverlay } from '@/components/busy-overlay';
 import { NotificationRouter } from '@/components/notification-router';
 import { Loading } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -78,7 +79,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/invitation" options={{ title: "Code d'invitation" }} />
           <Stack.Screen name="admin/test-arbitre" options={{ title: 'Tester le mode arbitre' }} />
           <Stack.Screen name="admin/carte/[key]" options={{ title: 'Carte du joueur' }} />
-          <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Donner des cartes'}} />
+          <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Donner des cartes' }} />
           <Stack.Screen name="admin/cartes-speciales/[type]" options={{ title: 'Donner une carte' }} />
           <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
           <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
@@ -106,6 +107,7 @@ export default function RootLayout() {
         {/* Visiteurs : le dernier événement et la connexion, c'est tout (écran de repli, à laisser en dernier) */}
         <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
       </Stack>
+      <BusyOverlay />
     </ThemeProvider>
   );
 }

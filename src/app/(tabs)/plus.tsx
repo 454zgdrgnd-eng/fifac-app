@@ -9,7 +9,9 @@ import { DemoBanner, ListGroup, ListRow, Logo, Screen, T } from '@/components/ui
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
 import { enablePush, pushStatus } from '@/lib/push';
-import { toast } from '@/hooks/use-admin';
+import { confirm, toast } from '@/hooks/use-admin';
+import { backend } from '@/lib/backend';
+import { sessionChanged } from '@/lib/session';
 import { PRIVACY_URL, TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
 
@@ -82,6 +84,24 @@ export default function Plus() {
               onPress={() => router.push('/admin')}
             />
           )}
+        </ListGroup>
+      )}
+      {!!me.data?.userId && (
+        <ListGroup>
+          <ListRow
+            icon="log-out-outline"
+            iconColor={C.live}
+            iconBg="rgba(229,72,77,0.14)"
+            title="Se déconnecter"
+            danger
+            onPress={() =>
+              confirm('Se déconnecter ?', 'Tu pourras te reconnecter à tout moment.', async () => {
+                await backend.signOut();
+                me.reload();
+                sessionChanged();
+              })
+            }
+          />
         </ListGroup>
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.lg }}>

@@ -271,15 +271,6 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
           <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
           <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2} />
           <Button
-            title="Se déconnecter"
-            variant="ghost"
-            icon="log-out-outline"
-            onPress={async () => {
-              await backend.signOut();
-              onSession();
-            }}
-          />
-          <Button
             title="Supprimer mon compte"
             variant="danger"
             icon="trash-outline"

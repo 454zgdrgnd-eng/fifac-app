@@ -84,7 +84,7 @@ export const PRIVACY: LegalSection[] = [
     title: 'Tes droits',
     paragraphs: [
       "Tu peux consulter et modifier tes informations dans « Mon profil », et supprimer ton compte à tout moment depuis l'appli : tes données personnelles sont alors effacées.",
-      'Pour toute demande (accès, rectification, effacement, opposition), contacte le président de la FIFAC. Tu peux aussi saisir la CNIL (cnil.fr).',
+      'Pour toute demande (accès, rectification, effacement, opposition), écris à la FIFAC : Lafifac1@gmail.com. Tu peux aussi saisir la CNIL (cnil.fr).',
     ],
   },
   {

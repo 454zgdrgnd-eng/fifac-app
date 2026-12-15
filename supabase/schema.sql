@@ -756,10 +756,10 @@ create policy "joueur ou admin supprime une photo" on storage.objects for delete
 
 -- Pseudos uniques sans tenir compte des majuscules, accents, espaces et ponctuation
 -- (« AliGoal », « ali goal » et « Ali-Goal » = le même pseudo).
-create extension if not exists unaccent;
+create extension if not exists unaccent with schema public;
 create or replace function public.pseudo_key(p text) returns text
 language sql immutable as $$ select regexp_replace(lower(public.unaccent('public.unaccent', p)), '[^a-z0-9]', '', 'g') $$;
-create unique index profiles_pseudo_key on public.profiles (public.pseudo_key(pseudo));
+create unique index profiles_pseudo_norm_idx on public.profiles (public.pseudo_key(pseudo));
 
 -- =====================================================================
 --  Appli réservée à la communauté : code d'invitation

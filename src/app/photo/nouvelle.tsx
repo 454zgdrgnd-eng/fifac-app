@@ -31,6 +31,8 @@ export default function NewPhoto() {
       allowsEditing: true,
       aspect: [1, 1],
       videoMaxDuration: 60,
+      // Vidéos réduites en 720p sur iPhone : plus légères à envoyer, à stocker et à regarder
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
     };
     const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets[0]) return;

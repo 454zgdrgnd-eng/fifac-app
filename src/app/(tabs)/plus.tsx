@@ -78,7 +78,7 @@ export default function Plus() {
           onPress={() => (PRIVACY_URL ? WebBrowser.openBrowserAsync(PRIVACY_URL) : router.push('/confidentialite'))}
         />
       </ListGroup>
-      {(me.data?.refTournaments.length || me.data?.isAdmin) && (
+      {(me.data?.refTournaments.length || me.data?.isStaff) && (
         <ListGroup>
           {(me.data?.refTournaments.length ?? 0) > 0 && (
             <ListRow
@@ -90,12 +90,12 @@ export default function Plus() {
               onPress={() => router.push('/arbitre')}
             />
           )}
-          {me.data?.isAdmin && (
+          {me.data?.isStaff && (
             <ListRow
               icon="shield-checkmark"
-              iconBg={C.gold}
+              iconBg={me.data.isAdmin ? C.gold : C.silver}
               iconColor={C.bg}
-              title="Espace président"
+              title={me.data.isAdmin ? 'Espace président' : 'Espace admin 🪖'}
               onPress={() => router.push('/admin')}
             />
           )}

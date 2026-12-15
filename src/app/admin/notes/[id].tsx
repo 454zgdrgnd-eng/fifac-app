@@ -11,7 +11,7 @@ import { fmtFiveDate, getFive, getRatings, saveRatings } from '@/lib/fives';
 
 /** Admin : noter chaque joueur présent au five (sur 10, par demi-point). */
 export default function NotesFive() {
-  const ok = useAdminGuard();
+  const ok = useAdminGuard('staff');
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data } = useLoad(async () => ({ b: await getFive(id), ratings: await getRatings(id) }), [id]);
   const [edits, setEdits] = useState<Record<string, number>>({});

@@ -1,6 +1,6 @@
 import { Backdrop } from './backdrop';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -33,12 +34,15 @@ export function Screen({
   onRefresh,
   topInset = false,
   contentStyle,
+  scrollRef,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   topInset?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Pour remonter en haut de la page (ex. formulaire de modification). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -46,6 +50,7 @@ export function Screen({
       {/* Fond animé (dessins qui tombent), fixe derrière le contenu qui défile */}
       <Backdrop />
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1, backgroundColor: 'transparent' }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[

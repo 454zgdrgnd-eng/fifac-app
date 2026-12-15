@@ -66,6 +66,7 @@ export interface DemoDb {
   weekly_teams: WeeklyTeam[];
   profiles: Profile[];
   profile_identities: Identity[];
+  profile_phones: { id: string; phone: string }[];
   profile_legacy: Legacy[];
   article_likes: ArticleLike[];
   article_comments: ArticleComment[];
@@ -618,6 +619,7 @@ export function createDemoDb(): DemoDb {
     motm_votes,
     profiles,
     profile_identities,
+    profile_phones: [],
     article_likes: ['prof-karim', 'prof-yassine', 'prof-moussa', 'prof-hadi', 'prof-rayane']
       .map((u, i) => ({ id: `l-${i}`, article_id: 'art-3', user_id: u }))
       .concat([

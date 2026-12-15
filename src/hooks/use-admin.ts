@@ -6,16 +6,19 @@ import { backend } from '@/lib/backend';
 
 export { parseLocalDateTime, previewDateTime, toLocalInput } from '@/lib/dates';
 
-/** Vérifie que l'utilisateur est admin ; sinon renvoie vers la page de connexion. */
-export function useAdminGuard() {
+/**
+ * Vérifie les droits ; sinon renvoie vers l'espace admin.
+ * « president » (par défaut) : pages réservées au Président. « staff » : aussi les admins 🪖 (fil, Temps forts, notes).
+ */
+export function useAdminGuard(level: 'president' | 'staff' = 'president') {
   const [ok, setOk] = useState<boolean | null>(null);
   useFocusEffect(
     useCallback(() => {
-      backend.isAdmin().then((v) => {
+      (level === 'staff' ? backend.isStaff() : backend.isAdmin()).then((v) => {
         setOk(v);
         if (!v) router.replace('/admin');
       });
-    }, []),
+    }, [level]),
   );
   return ok;
 }

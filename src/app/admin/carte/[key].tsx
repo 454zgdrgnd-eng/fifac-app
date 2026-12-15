@@ -11,6 +11,8 @@ import { backend } from '@/lib/backend';
 import { getCareers, nickOf, type Career } from '@/lib/career';
 import type { AdminRow, Legacy } from '@/lib/types';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
+import { loadAdminIds } from '@/lib/president';
+import { getPhones, isValidPhone, openWhatsApp, savePhone } from '@/lib/phone';
 
 const clamp = (v: string) => {
   const n = parseInt(v, 10);
@@ -22,13 +24,14 @@ export default function AdminCarte() {
   const ok = useAdminGuard();
   const { key } = useLocalSearchParams<{ key: string }>();
   const { data, reload } = useLoad(async () => {
-    const [careers, admins, legacy, me] = await Promise.all([
+    const [careers, admins, legacy, me, phones] = await Promise.all([
       getCareers(),
       backend.list<AdminRow>('admins').catch(() => [] as AdminRow[]),
       backend.list<Legacy>('profile_legacy').catch(() => [] as Legacy[]),
       backend.userId(),
+      getPhones(),
     ]);
-    return { careers, admins: admins.map((a) => a.id), legacy, me };
+    return { careers, admins: admins.map((a) => a.id), legacy, me, phones };
   });
   const c = data?.careers.find((x) => x.profile.id === key);
   if (!ok || !data || !c) return <Loading />;
@@ -40,6 +43,7 @@ export default function AdminCarte() {
       isAdmin={data.admins.includes(c.profile.id)}
       isMe={c.profile.id === data.me}
       past={data.legacy.find((l) => l.id === c.profile.id) ?? null}
+      phone={data.phones.find((p) => p.id === c.profile.id)?.phone ?? ''}
     />
   );
 }
@@ -51,13 +55,16 @@ function Editor({
   isAdmin,
   isMe,
   past,
+  phone: savedPhone,
 }: {
   c: Career;
   reload: () => void;
   isAdmin: boolean;
   isMe: boolean;
   past: Legacy | null;
+  phone: string;
 }) {
+  const [phone, setPhone] = useState(savedPhone);
   const [giveType, setGiveType] = useState<string | null>(c.cardTypes[0]?.id ?? null);
   const [givePeriod, setGivePeriod] = useState('');
   const [giveRating, setGiveRating] = useState(String(Math.min(99, c.rating + 2)));
@@ -212,6 +219,34 @@ function Editor({
               Pseudo : {nickOf(c)}
             </T>
           )}
+          {/* Téléphone : privé (lui et le Président), le Président peut le corriger */}
+          <Field label="Téléphone (privé)" value={phone} onChangeText={setPhone} placeholder="06 12 34 56 78" keyboardType="phone-pad" />
+          <Row style={{ gap: S.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Enregistrer le numéro"
+                variant="ghost"
+                disabled={!isValidPhone(phone) || phone.trim() === savedPhone}
+                onPress={async () => {
+                  try {
+                    await savePhone(c.profile.id, phone);
+                    toast('Numéro enregistré ✅');
+                    reload();
+                  } catch (e) {
+                    toast('Erreur', e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              />
+            </View>
+            {isValidPhone(savedPhone) && (
+              <Button
+                title="WhatsApp"
+                icon="logo-whatsapp"
+                variant="ghost"
+                onPress={() => openWhatsApp(savedPhone, '').catch(() => toast('WhatsApp', "Impossible d'ouvrir WhatsApp."))}
+              />
+            )}
+          </Row>
           <Row>
             <View style={{ flex: 1 }}>
               <Field label="Titres avant l'appli" value={titles} onChangeText={setTitles} keyboardType="number-pad" />
@@ -239,18 +274,21 @@ function Editor({
           />
           {!isMe && (
             <Button
-              title={isAdmin ? 'Retirer les droits président' : 'Donner les droits président'}
+              title={isAdmin ? 'Retirer les droits admin 🪖' : 'Faire admin 🪖'}
               icon="shield-outline"
               variant={isAdmin ? 'danger' : 'ghost'}
               onPress={() =>
                 confirm(
-                  isAdmin ? 'Retirer les droits ?' : 'Donner les droits ?',
-                  "Il pourra tout gérer dans l'Espace président.",
+                  isAdmin ? 'Retirer les droits admin ?' : 'Faire admin 🪖 ?',
+                  isAdmin
+                    ? 'Il ne pourra plus modérer le fil, publier les Temps forts ni noter le five.'
+                    : 'Il pourra modérer le fil (commentaires, photos, signalements), publier les Temps forts et noter les joueurs du five. Tout le reste reste au Président.',
                   async () => {
                     try {
                       if (isAdmin) await backend.remove('admins', c.profile.id);
                       else await backend.insert('admins', { id: c.profile.id });
                       reload();
+                      loadAdminIds(true).catch(() => {});
                     } catch (e) {
                       toast('Erreur', String(e));
                     }

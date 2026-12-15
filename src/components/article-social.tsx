@@ -61,7 +61,7 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
 
   const actions = (c: CommentView) => {
     const mine = c.user_id === me.data?.userId;
-    const canDelete = mine || !!me.data?.isAdmin;
+    const canDelete = mine || !!me.data?.isStaff;
     const del = async () => {
       await backend.remove('article_comments', c.id);
       social.reload();

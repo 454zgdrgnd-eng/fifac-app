@@ -44,7 +44,7 @@ export const EDITIONS: Edition[] = [
     edition: '2e édition',
     date: '2023-06-11',
     winner: 'FC Abattoir',
-    players: ['Momo Farhat', 'Jad Kataya', 'Hady Halaoui', 'Mehdi Neffati', 'Momo Hmede'],
+    players: ['Mohamed Farhat', 'Jad Kataya', 'Hady Halaoui', 'Mehdi Neffati', 'Momo Hmede'],
     awards: [
       ['soulier_or', 'Rayan Wehbi'],
       ['meilleur_gardien', 'Hady Halaoui'],
@@ -84,8 +84,8 @@ export const EDITIONS: Edition[] = [
     edition: '1re édition',
     date: '2025-05-01',
     winner: "Mash'Allahstars",
-    players: ['Ramazan', 'Rayan Wehbi', 'Momo Farhat', 'Imad Koaik', 'Jad Fahda', 'Rida Nassar'],
-    awards: [['mvp_finale', 'Momo Farhat']],
+    players: ['Ramazan', 'Rayan Wehbi', 'Mohamed Farhat', 'Imad Koaik', 'Jad Fahda', 'Rida Nassar'],
+    awards: [['mvp_finale', 'Mohamed Farhat']],
   },
   {
     id: 'cdm5',
@@ -93,7 +93,7 @@ export const EDITIONS: Edition[] = [
     edition: '5e édition',
     date: '2026-02-28',
     winner: "L'arbalète",
-    players: ['Rayan Wehbi', 'Imad Koaik', 'Momo Farhat', 'Jad Fahda', 'Hossein Koaik'],
+    players: ['Rayan Wehbi', 'Imad Koaik', 'Mohamed Farhat', 'Jad Fahda', 'Hossein Koaik'],
     awards: [
       ['soulier_or', 'Hossein Koaik'],
       ['meilleur_gardien', 'Brayan Mortada'],
@@ -115,7 +115,7 @@ export const EDITIONS: Edition[] = [
       'Bilal Reda',
       'Roda Mohsen',
       'Maxime Boutari',
-      'Momo Farhat',
+      'Mohamed Farhat',
       'Ali Fahda',
       'Rami Chiri',
       'Hady Jaber',
@@ -149,7 +149,7 @@ export const EDITIONS: Edition[] = [
 export const SEASON_AWARDS: Omit<SeasonAward, 'id'>[] = [
   { season: '2025', title: "Ballon d'Or", rank: 1, player_name: 'Ali Fahda' },
   { season: '2025', title: "Ballon d'Or", rank: 2, player_name: 'Rayan Wehbi' },
-  { season: '2025', title: "Ballon d'Or", rank: 3, player_name: 'Momo Farhat' },
+  { season: '2025', title: "Ballon d'Or", rank: 3, player_name: 'Mohamed Farhat' },
   { season: '2025', title: "Soulier d'or de la saison", rank: null, player_name: 'Rayan Wehbi' },
   { season: '2025', title: 'Meilleur gardien de la saison', rank: null, player_name: 'Sajed Wehbi' },
 ];
@@ -740,6 +740,7 @@ export function createRealDb(): DemoDb {
     weekly_teams: [],
     profiles: [],
     profile_identities: [],
+    profile_phones: [],
     profile_legacy: [],
     article_likes: [],
     article_comments: [],

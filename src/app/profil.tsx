@@ -19,6 +19,7 @@ import { sessionChanged } from '@/lib/session';
 import { getCareers } from '@/lib/career';
 import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
+import { isValidPhone, savePhone } from '@/lib/phone';
 
 export default function ProfilTab() {
   const me = useLoad(getMe);
@@ -131,6 +132,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [pseudo, setPseudo] = useState('');
+  const [phone, setPhone] = useState('');
   const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +140,12 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   const [rules, setRules] = useState(false);
   const needCode = !me.isMember;
   const valid =
-    first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2 && (!needCode || invite.trim().length > 0) && rules;
+    first.trim().length >= 2 &&
+    last.trim().length >= 2 &&
+    pseudo.trim().length >= 2 &&
+    isValidPhone(phone) &&
+    (!needCode || invite.trim().length > 0) &&
+    rules;
 
   const save = async () => {
     if (!me.userId) return;
@@ -149,6 +156,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
       const p = await checkPseudo(pseudo, me.userId);
       await backend.upsert('profiles', { id: me.userId, pseudo: p, position, rules_accepted_at: new Date().toISOString() });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
+      await savePhone(me.userId, phone);
       await linkHistory(me.userId, first.trim(), last.trim()).catch(() => null);
       enablePush().catch(() => {}); // propose les notifications au premier passage
       onDone();
@@ -190,6 +198,18 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
         <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
           Ton prénom et nom te relient à ton palmarès et peuvent apparaître sur ta carte et dans les classements.
         </T>
+        <Field
+          label="Téléphone"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="06 12 34 56 78"
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+        <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+          Privé : seuls toi et le Président le voyez. Il sert à l&apos;organisation (inscriptions, paiements).
+        </T>
         <Field label="Pseudo (visible par tous)" value={pseudo} onChangeText={setPseudo} maxLength={20} placeholder="Ex. ElMago" />
         <View style={{ gap: S.sm }}>
           <T variant="small" style={{ color: C.muted }}>
@@ -229,6 +249,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
   const careers = useLoad(getCareers);
   const [editing, setEditing] = useState(false);
   const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
+  const [phone, setPhone] = useState(me.phone ?? '');
   const [position, setPosition] = useState<Position | null>(me.profile?.position ?? null);
   const c = careers.data?.find((x) => x.profile.id === me.userId);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -249,6 +270,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
     try {
       const p = await checkPseudo(pseudo, me.userId!);
       await backend.update('profiles', me.userId!, { pseudo: p, position });
+      if (phone.trim() !== (me.phone ?? '')) await savePhone(me.userId!, phone);
       setEditing(false);
       onChange();
       careers.reload();
@@ -280,6 +302,11 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
               {me.identity.first_name} {me.identity.last_name}
             </T>
           )}
+          {!!me.phone && (
+            <T variant="small" style={{ color: C.muted }}>
+              📱 {me.phone} · privé
+            </T>
+          )}
           <T variant="small" style={{ color: C.faint }}>
             Photo de profil
           </T>
@@ -289,8 +316,16 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
       {editing && (
         <Card style={{ gap: S.md }}>
           <Field label="Pseudo" value={pseudo} onChangeText={setPseudo} maxLength={20} />
+          <Field
+            label="Téléphone (privé : toi et le Président)"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="06 12 34 56 78"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
           <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
-          <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2} />
+          <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2 || !isValidPhone(phone)} />
           <Button
             title="Supprimer mon compte"
             variant="danger"

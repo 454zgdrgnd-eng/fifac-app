@@ -50,9 +50,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
             <Text style={[styles.lockText, closed && { color: C.muted }]}>{closed ? 'FERMÉ' : 'COMPLET'}</Text>
           </View>
         ) : (
-          <T variant="small" style={{ color: C.muted }}>
-            {fmtPrice(five.price)}
-          </T>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{fmtPrice(five.price)}</Text>
         )}
       </Row>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>

@@ -110,7 +110,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
         <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
         <Field label="Arbitres (texte affiché)" value={referees} onChangeText={setReferees} />
-        <Field label="Prix de l'inscription (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="10 €" />
+        <Field label="Prix de l'inscription par joueur (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="10 €" />
         <Field
           label="Places max (vide = illimité ; au-delà : liste d'attente)"
           value={capacity}

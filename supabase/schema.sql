@@ -1690,3 +1690,94 @@ language sql stable security definer set search_path = public as $$
   select id from public.admins where public.is_member() or public.is_admin()
 $$;
 grant execute on function public.admin_ids() to authenticated;
+
+-- =====================================================================
+--  Rôles : le Président 👑 a tous les droits ; les admins 🪖 l'aident
+--  seulement sur le fil (modération, signalements), les Temps forts et les notes du five
+-- =====================================================================
+
+-- Admin 🪖 (ou Président) : tout compte de la table admins
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where id = auth.uid());
+$$;
+-- is_admin() = le Président (tant qu'aucun président n'est désigné : tout admin, pour démarrer)
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where id = auth.uid())
+     and (exists (select 1 from public.president where profile_id = auth.uid())
+          or not exists (select 1 from public.president where profile_id is not null));
+$$;
+create or replace function public.is_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.members where id = auth.uid()) or public.is_staff();
+$$;
+
+-- Le fil : supprimer photos, vidéos et commentaires, traiter les signalements
+drop policy if exists "auteur ou admin supprime" on public.photos;
+create policy "auteur ou admin supprime" on public.photos for delete using (user_id = auth.uid() or public.is_staff());
+drop policy if exists "auteur ou admin supprime" on public.photo_comments;
+create policy "auteur ou admin supprime" on public.photo_comments for delete using (user_id = auth.uid() or public.is_staff());
+drop policy if exists "admin lit les signalements" on public.photo_reports;
+create policy "admin lit les signalements" on public.photo_reports for select using (public.is_staff());
+drop policy if exists "admin traite les signalements" on public.photo_reports;
+create policy "admin traite les signalements" on public.photo_reports for delete using (public.is_staff());
+drop policy if exists "supprimer" on public.article_comments;
+create policy "supprimer" on public.article_comments for delete using (user_id = auth.uid() or public.is_staff());
+drop policy if exists "admin lit" on public.comment_reports;
+create policy "admin lit" on public.comment_reports for select using (public.is_staff());
+drop policy if exists "admin traite" on public.comment_reports;
+create policy "admin traite" on public.comment_reports for delete using (public.is_staff());
+drop policy if exists "joueur ou admin supprime une photo" on storage.objects;
+create policy "joueur ou admin supprime une photo" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_staff()));
+
+-- Temps forts : les admins publient et suppriment (le Journal reste au Président)
+create policy "admins temps forts" on public.articles for all
+  using (public.is_staff() and category = 'fsf') with check (public.is_staff() and category = 'fsf');
+drop policy if exists "admin envoie des vidéos" on storage.objects;
+create policy "admin envoie des vidéos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'videos' and public.is_staff());
+drop policy if exists "admin supprime des vidéos" on storage.objects;
+create policy "admin supprime des vidéos" on storage.objects for delete to authenticated
+  using (bucket_id = 'videos' and public.is_staff());
+
+-- Notes sur 10 du five
+drop policy if exists "admin note" on public.five_ratings;
+create policy "admin note" on public.five_ratings for all using (public.is_staff()) with check (public.is_staff());
+
+-- Les admins voient les prénoms et noms (pour noter, modérer), pas les téléphones
+drop policy if exists "voir son nom" on public.profile_identities;
+create policy "voir son nom" on public.profile_identities for select using (id = auth.uid() or public.is_staff());
+
+-- Qui est admin : seuls les membres le voient (🪖 à côté du nom)
+create or replace function public.admin_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.admins where public.is_member()
+$$;
+
+-- =====================================================================
+--  Téléphone : obligatoire, visible seulement par le membre et le Président
+-- =====================================================================
+create table if not exists public.profile_phones (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  phone text not null check (char_length(phone) between 8 and 25),
+  updated_at timestamptz not null default now()
+);
+alter table public.profile_phones enable row level security;
+drop policy if exists "voir son téléphone" on public.profile_phones;
+create policy "voir son téléphone" on public.profile_phones for select using (id = auth.uid() or public.is_admin());
+drop policy if exists "donner son téléphone" on public.profile_phones;
+create policy "donner son téléphone" on public.profile_phones for insert with check (id = auth.uid() or public.is_admin());
+drop policy if exists "changer son téléphone" on public.profile_phones;
+create policy "changer son téléphone" on public.profile_phones for update using (id = auth.uid() or public.is_admin());
+
+-- « Momo Farhat » s'appelle officiellement « Mohamed Farhat » (si des données existent déjà)
+do $$
+begin
+  update public.players set name = 'Mohamed Farhat' where name = 'Momo Farhat';
+  update public.season_awards set player_name = 'Mohamed Farhat' where player_name = 'Momo Farhat';
+  update public.special_cards set player_name = 'Mohamed Farhat' where player_name = 'Momo Farhat';
+  update public.registrations set full_name = 'Mohamed Farhat' where full_name = 'Momo Farhat';
+exception when undefined_table or undefined_column then null;
+end $$;

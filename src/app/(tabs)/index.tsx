@@ -1,3 +1,4 @@
+import { RegistrationBadge } from '@/components/registration-badge';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -29,7 +30,10 @@ export default function Home() {
 
   const compCard = next && (
     <Card key="c" gold onPress={() => router.push(`/tournoi/${next.id}`)} style={{ gap: S.md }}>
-      <KindChip kind="competition" />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <KindChip kind="competition" />
+        <RegistrationBadge t={next} />
+      </Row>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View style={{ flex: 1, gap: 2 }}>
           <T variant="h2" numberOfLines={2}>

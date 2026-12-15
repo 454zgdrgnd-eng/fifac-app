@@ -65,6 +65,8 @@ export default function RootLayout() {
     getMe()
       .then((m) => {
         if (m.profile && !m.profile.rules_accepted_at) router.push('/regles');
+        // Téléphone obligatoire (comptes créés avant) : demandé une fois
+        else if (m.profile && !m.phone) router.push('/telephone');
       })
       .catch(() => {});
   }, [member]);
@@ -153,6 +155,7 @@ export default function RootLayout() {
         <Stack.Screen name="profil" options={{ title: '' }} />
         <Stack.Screen name="confidentialite" options={{ title: 'Confidentialité' }} />
         <Stack.Screen name="regles" options={{ title: 'Règles de la communauté' }} />
+        <Stack.Screen name="telephone" options={{ title: 'Ton téléphone' }} />
         {/* Visiteurs : le dernier événement et la connexion, c'est tout (écran de repli, à laisser en dernier) */}
         <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
       </Stack>

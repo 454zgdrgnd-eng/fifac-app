@@ -20,6 +20,8 @@ export default function AdminTournois() {
   const [edition, setEdition] = useState('');
   const [date, setDate] = useState('');
   const [location, setLocation] = useState('');
+  const [price, setPrice] = useState('');
+  const [capacity, setCapacity] = useState('');
   const [busy, setBusy] = useState(false);
   if (!ok) return <Loading />;
 
@@ -31,6 +33,8 @@ export default function AdminTournois() {
         edition: edition.trim() || null,
         date: parseLocalDateTime(date),
         location: location.trim() || null,
+        price: price.trim() || null,
+        capacity: Number(capacity) > 0 ? Number(capacity) : null,
         status: 'a_venir',
         registrations_open: false,
       });
@@ -38,6 +42,8 @@ export default function AdminTournois() {
       setEdition('');
       setDate('');
       setLocation('');
+      setPrice('');
+      setCapacity('');
       setShowNew(false);
       reload();
     } catch (e) {
@@ -67,6 +73,23 @@ export default function AdminTournois() {
           <Field label="Édition" value={edition} onChangeText={setEdition} placeholder="7e édition" />
           <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
           <Field label="Lieu" value={location} onChangeText={setLocation} placeholder="Paris 18e" />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field label="Prix par joueur (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="20 €" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="Places max (vide = illimité)"
+                value={capacity}
+                onChangeText={(v) => setCapacity(v.replace(/\D/g, '').slice(0, 3))}
+                placeholder="36"
+                keyboardType="number-pad"
+              />
+            </View>
+          </Row>
+          <T variant="small" style={{ color: C.faint }}>
+            Tout se modifie ensuite dans la compétition → Réglages (prix, places, inscriptions, sélection FIFAC).
+          </T>
           <Button title="Créer le tournoi" onPress={create} loading={busy} disabled={name.trim().length < 2} />
         </Card>
       )}

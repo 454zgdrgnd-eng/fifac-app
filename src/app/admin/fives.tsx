@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, View, type ScrollViewInstance } from 'react-native';
 
 import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
-import { confirm, parseLocalDateTime, previewDateTime, toast, useAdminGuard } from '@/hooks/use-admin';
+import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { fmtPrice } from '@/lib/api';
 import { fiveStarted, fmtFiveDate, getFives } from '@/lib/fives';
-import type { FiveRating } from '@/lib/types';
+import type { Five, FiveRating } from '@/lib/types';
 
 /** Admin : créer un five (nombre de places au choix), l'ouvrir / le fermer, noter les joueurs après le five (FIFAC Manager). */
 export default function AdminFives() {
@@ -23,26 +24,50 @@ export default function AdminFives() {
   const [price, setPrice] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null); // five en cours de modification
+  const scroll = useRef<ScrollViewInstance>(null);
 
   if (!ok) return <Loading />;
   const iso = parseLocalDateTime(date);
   const cap = parseInt(capacity, 10);
 
+  const reset = () => {
+    setEditing(null);
+    setDate('');
+    setNotes('');
+    setPrice('');
+    setCapacity('10');
+    setLocation('Five Paris 18');
+  };
+  const edit = (f: Five) => {
+    setEditing(f.id);
+    setDate(toLocalInput(f.date));
+    setLocation(f.location ?? '');
+    setCapacity(String(f.capacity));
+    setPrice(f.price ?? '');
+    setNotes(f.notes ?? '');
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
+
   const create = async () => {
     setBusy(true);
     try {
-      await backend.insert('fives', {
+      const fields = {
         date: iso,
         location: location.trim() || null,
         capacity: cap,
         price: price.trim() || null,
         notes: notes.trim() || null,
-        status: 'ouvert',
-      });
-      setDate('');
-      setNotes('');
+      };
+      if (editing) {
+        await backend.update('fives', editing, fields);
+        toast('Five modifié ✅');
+      } else {
+        await backend.insert('fives', { ...fields, status: 'ouvert' });
+        toast('Five créé ⚽', 'Les joueurs peuvent réserver leur place.');
+      }
+      reset();
       reload();
-      toast('Five créé ⚽', 'Les joueurs peuvent réserver leur place.');
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
     } finally {
@@ -51,10 +76,10 @@ export default function AdminFives() {
   };
 
   return (
-    <Screen>
+    <Screen scrollRef={scroll}>
       <Card gold style={{ gap: S.md }}>
         <T variant="label" style={{ color: C.gold }}>
-          Nouveau five
+          {editing ? 'Modifier le five' : 'Nouveau five'}
         </T>
         <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
@@ -63,11 +88,18 @@ export default function AdminFives() {
             <Field label="Nombre de places" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Prix (optionnel)" value={price} onChangeText={setPrice} placeholder="8 €" />
+            <Field label="Prix par joueur (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="8 €" />
           </View>
         </Row>
         <Field label="Infos (optionnel)" value={notes} onChangeText={setNotes} placeholder="Chasubles fournies…" multiline />
-        <Button title="Créer le five" icon="add" onPress={create} loading={busy} disabled={!iso || !(cap >= 2 && cap <= 100)} />
+        <Button
+          title={editing ? 'Enregistrer les modifications' : 'Créer le five'}
+          icon={editing ? 'checkmark' : 'add'}
+          onPress={create}
+          loading={busy}
+          disabled={!iso || !(cap >= 2 && cap <= 100)}
+        />
+        {!!editing && <Button title="Annuler" variant="ghost" onPress={reset} />}
       </Card>
 
       {!!data?.length && <SectionTitle>Fives</SectionTitle>}
@@ -84,9 +116,14 @@ export default function AdminFives() {
                 {fmtFiveDate(f.date)}
               </T>
               <T variant="small" style={{ color: C.muted }}>
-                {[f.location, `${f.capacity} places`, f.price, f.status === 'ferme' ? 'fermé' : 'ouvert'].filter(Boolean).join(' · ')}
+                {[f.location, `${f.capacity} places`, fmtPrice(f.price) || 'gratuit', f.status === 'ferme' ? 'fermé' : 'ouvert']
+                  .filter(Boolean)
+                  .join(' · ')}
               </T>
             </View>
+            <Pressable hitSlop={10} style={{ marginRight: S.lg }} onPress={() => edit(f)} accessibilityLabel="Modifier le five">
+              <Ionicons name="create-outline" size={20} color={C.gold} />
+            </Pressable>
             <Pressable
               hitSlop={10}
               style={{ marginRight: S.lg }}

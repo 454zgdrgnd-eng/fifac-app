@@ -11,6 +11,7 @@ import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { findCareer, getCareers } from '@/lib/career';
 import { normName } from '@/lib/names';
+import { getPhones } from '@/lib/phone';
 import type { AdminRow, Identity, Member, Profile, TournamentReferee } from '@/lib/types';
 import { MemberName } from '@/components/member-name';
 
@@ -25,16 +26,18 @@ interface MemberRow {
   referee: boolean;
   linked: boolean; // relié à son palmarès d'avant l'appli
   recent: boolean; // arrivé ces 7 derniers jours
+  phone: string | null; // privé : visible seulement par le Président
 }
 
 async function getMembers(): Promise<MemberRow[]> {
-  const [profiles, members, ids, admins, refs, careers] = await Promise.all([
+  const [profiles, members, ids, admins, refs, careers, phones] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Member>('members').catch(() => [] as Member[]),
     backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
     backend.list<AdminRow>('admins').catch(() => [] as AdminRow[]),
     backend.list<TournamentReferee>('tournament_referees').catch(() => [] as TournamentReferee[]),
     getCareers(),
+    getPhones(),
   ]);
   const weekAgo = Date.now() - 7 * 86_400_000;
   return profiles
@@ -50,6 +53,7 @@ async function getMembers(): Promise<MemberRow[]> {
         admin: admins.some((a) => a.id === p.id),
         referee: refs.some((r) => r.profile_id === p.id),
         linked: !!p.player_key,
+        phone: phones.find((x) => x.id === p.id)?.phone ?? null,
       };
     })
     .sort((a, b) => (b.joinedAt ?? '').localeCompare(a.joinedAt ?? '') || a.name.localeCompare(b.name, 'fr'));
@@ -106,8 +110,9 @@ export default function AdminMembres() {
                 <Text style={styles.sub}>
                   {m.joinedAt ? `A rejoint le ${fmt(m.joinedAt)}` : m.admin ? 'Organisateur' : "N'a pas encore entré le code"}
                 </Text>
+                <Text style={styles.sub}>{m.phone ? `📱 ${m.phone}` : '📱 Pas encore de numéro'}</Text>
                 <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-                  {m.admin && <Badge text="Président / admin" gold />}
+                  {m.admin && <Badge text="Président / admin 🪖" gold />}
                   {m.referee && <Badge text="Arbitre" />}
                   {m.linked && <Badge text="Palmarès relié" />}
                 </Row>

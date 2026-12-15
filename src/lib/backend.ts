@@ -23,6 +23,7 @@ export type TableName =
   | 'weekly_teams'
   | 'profiles'
   | 'profile_identities'
+  | 'profile_phones'
   | 'profile_legacy'
   | 'article_likes'
   | 'article_comments'
@@ -85,7 +86,10 @@ export interface Backend {
   verifyCode(email: string, code: string): Promise<void>;
   userId(): Promise<string | null>;
   signOut(): Promise<void>;
+  /** Le Président (tous les droits). */
   isAdmin(): Promise<boolean>;
+  /** Admin 🪖 ou Président : modération du fil, Temps forts, notes du five. */
+  isStaff(): Promise<boolean>;
   /** Supprime définitivement le compte (exigé par Apple). */
   deleteAccount(): Promise<void>;
   /** Appelle une fonction de la base (notifications…). */
@@ -193,11 +197,13 @@ function supabaseBackend(): Backend {
       }
     },
     async isAdmin() {
-      const { data } = await sb.auth.getSession();
-      const uid = data.session?.user.id;
-      if (!uid) return false;
-      const { data: row } = await sb.from('admins').select('id').eq('id', uid).maybeSingle();
-      return !!row;
+      // Même règle que le serveur : le Président (ou, tant qu'il n'est pas désigné, tout admin)
+      const { data, error } = await sb.rpc('is_admin');
+      return !error && data === true;
+    },
+    async isStaff() {
+      const { data, error } = await sb.rpc('is_staff');
+      return !error && data === true;
     },
   };
 }
@@ -266,7 +272,7 @@ function demoBackend(): Backend {
         if (!db.members.some((m) => m.id === op.id)) db.members.push({ id: op.id, joined_at: op.at });
         break;
       case 'deleteAccount':
-        (['profiles', 'profile_identities', 'profile_legacy', 'members'] as TableName[]).forEach((t) => {
+        (['profiles', 'profile_identities', 'profile_phones', 'profile_legacy', 'members'] as TableName[]).forEach((t) => {
           const rows = tbl(t);
           const i = rows.findIndex((x) => x.id === op.id);
           if (i >= 0) rows.splice(i, 1);
@@ -389,6 +395,9 @@ function demoBackend(): Backend {
     },
     async isAdmin() {
       return !!(await loadUser()); // en démo, tout compte connecté a accès à l'espace président
+    },
+    async isStaff() {
+      return !!(await loadUser());
     },
     async deleteAccount() {
       await ready;

@@ -22,7 +22,9 @@ export default function Regles() {
     setBusy(true);
     try {
       await backend.update('profiles', me.data.userId, { rules_accepted_at: new Date().toISOString() });
-      if (router.canGoBack()) router.back();
+      // Ensuite le téléphone, s'il manque
+      if (!me.data.phone) router.replace('/telephone');
+      else if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));

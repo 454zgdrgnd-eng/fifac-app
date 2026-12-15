@@ -13,7 +13,7 @@ import { makePoster } from '@/lib/media';
 
 /** Président : publier un temps fort officiel dans Actu > Temps forts, avec la phrase affichée en grand au-dessus. */
 export default function AdminVideo() {
-  const ok = useAdminGuard();
+  const ok = useAdminGuard('staff');
   const [phrase, setPhrase] = useState('');
   const [video, setVideo] = useState<{ uri: string; mime: string; size?: number; ratio: number | null } | null>(null);
   const [busy, setBusy] = useState(false);

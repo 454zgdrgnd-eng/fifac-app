@@ -11,6 +11,7 @@ import { CompIcon } from './comp-icon';
 import { PdfView } from './pdf-view';
 import { LiveClock } from './live-clock';
 import { UneCover } from './une-pages';
+import { RegistrationBadge } from './registration-badge';
 
 export function MatchStatusPill({ match }: { match: Match }) {
   if (match.status === 'en_direct') return <Pill label="En direct" color={C.live} dot />;
@@ -75,7 +76,7 @@ export function TournamentCard({ t }: { t: Tournament }) {
     <Card onPress={() => router.push(`/tournoi/${t.id}`)} gold={t.status !== 'termine'}>
       <Row style={{ justifyContent: 'space-between' }}>
         <TournamentStatusPill t={t} />
-        {t.registrations_open && <Pill label="Inscriptions ouvertes" color={C.green} />}
+        <RegistrationBadge t={t} />
       </Row>
       <Row style={{ gap: S.md }}>
         <CompIcon name={t.name} size={48} />

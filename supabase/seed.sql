@@ -44,7 +44,7 @@ begin
   values ('Coupe du Monde FIFAC', '2e édition', '2023-06-11 00:00:00+01', null, null, null, 'termine', false, null) returning id into t;
   insert into public.teams (tournament_id, name, group_name, color) values (t, 'FC Abattoir', '🏆 Vainqueur', '#D6A65E') returning id into w;
   update public.tournaments set winner_team_id = w where id = t;
-  insert into public.players (team_id, name) values (w, 'Momo Farhat');
+  insert into public.players (team_id, name) values (w, 'Mohamed Farhat');
   insert into public.players (team_id, name) values (w, 'Jad Kataya');
   insert into public.players (team_id, name) values (w, 'Hady Halaoui');
   insert into public.players (team_id, name) values (w, 'Mehdi Neffati');
@@ -118,12 +118,12 @@ begin
   update public.tournaments set winner_team_id = w where id = t;
   insert into public.players (team_id, name) values (w, 'Ramazan');
   insert into public.players (team_id, name) values (w, 'Rayan Wehbi');
-  insert into public.players (team_id, name) values (w, 'Momo Farhat');
+  insert into public.players (team_id, name) values (w, 'Mohamed Farhat');
   insert into public.players (team_id, name) values (w, 'Imad Koaik');
   insert into public.players (team_id, name) values (w, 'Jad Fahda');
   insert into public.players (team_id, name) values (w, 'Rida Nassar');
   o := null;
-  select id into p from public.players where team_id = w and name = 'Momo Farhat' limit 1;
+  select id into p from public.players where team_id = w and name = 'Mohamed Farhat' limit 1;
   insert into public.awards (tournament_id, category, player_id) values (t, 'mvp_finale', p) on conflict do nothing;
   p := null;
   -- Coupe du Monde FIFAC 5e édition
@@ -133,7 +133,7 @@ begin
   update public.tournaments set winner_team_id = w where id = t;
   insert into public.players (team_id, name) values (w, 'Rayan Wehbi');
   insert into public.players (team_id, name) values (w, 'Imad Koaik');
-  insert into public.players (team_id, name) values (w, 'Momo Farhat');
+  insert into public.players (team_id, name) values (w, 'Mohamed Farhat');
   insert into public.players (team_id, name) values (w, 'Jad Fahda');
   insert into public.players (team_id, name) values (w, 'Hossein Koaik');
   o := null;
@@ -165,7 +165,7 @@ begin
   insert into public.players (team_id, name) values (w, 'Bilal Reda');
   insert into public.players (team_id, name) values (w, 'Roda Mohsen');
   insert into public.players (team_id, name) values (w, 'Maxime Boutari');
-  insert into public.players (team_id, name) values (w, 'Momo Farhat');
+  insert into public.players (team_id, name) values (w, 'Mohamed Farhat');
   insert into public.players (team_id, name) values (w, 'Ali Fahda');
   insert into public.players (team_id, name) values (w, 'Rami Chiri');
   insert into public.players (team_id, name) values (w, 'Hady Jaber');
@@ -321,7 +321,7 @@ end $$;
 insert into public.season_awards (season, title, rank, player_name) values
 ('2025', 'Ballon d''Or', 1, 'Ali Fahda'),
 ('2025', 'Ballon d''Or', 2, 'Rayan Wehbi'),
-('2025', 'Ballon d''Or', 3, 'Momo Farhat'),
+('2025', 'Ballon d''Or', 3, 'Mohamed Farhat'),
 ('2025', 'Soulier d''or de la saison', null, 'Rayan Wehbi'),
 ('2025', 'Meilleur gardien de la saison', null, 'Sajed Wehbi');
 

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { PlayerNameInput } from '@/components/profile-picker';
@@ -8,6 +8,7 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/co
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { getPhones, isValidPhone, openWhatsApp, relanceMessage, withArticle } from '@/lib/phone';
 import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
@@ -27,16 +28,20 @@ type Ev = {
 /** Une ligne d'inscrit, la même pour les fives et les compétitions. */
 type Line = { id: string; name: string; profileId?: string | null; paid: boolean; phone?: string; note?: string | null; waiting?: boolean };
 
+/** Vert WhatsApp. */
+const WHATSAPP = '#25D366';
+
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : 'date ?');
 
 /** Président : toutes les inscriptions, fives et compétitions, avec qui a payé. */
 export default function AdminInscriptions() {
   const ok = useAdminGuard();
   const base = useLoad(async () => {
-    const [regs, tournaments, fives] = await Promise.all([
+    const [regs, tournaments, fives, phones] = await Promise.all([
       backend.list<Registration>('registrations', { order: { column: 'created_at' } }),
       getTournaments(),
       backend.list<Five>('fives', { order: { column: 'date' } }).catch(() => [] as Five[]),
+      getPhones(),
     ]);
     const now = Date.now() - 2 * 86400_000;
     const evs: Ev[] = [
@@ -65,7 +70,7 @@ export default function AdminInscriptions() {
           capacity: t.capacity ?? null,
         })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
-    return { regs, evs };
+    return { regs, evs, phones };
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -74,6 +79,8 @@ export default function AdminInscriptions() {
   const [newPhone, setNewPhone] = useState('');
   const [newPaid, setNewPaid] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [relance, setRelance] = useState(false);
+  const [sent, setSent] = useState<Set<string>>(new Set());
   const ev = base.data?.evs.find((e) => e.key === picked) ?? base.data?.evs[0] ?? null;
   const five = useLoad(async () => (ev?.kind === 'five' ? getFive(ev.id) : null), [ev?.key]);
 
@@ -84,6 +91,16 @@ export default function AdminInscriptions() {
     five.reload();
   };
 
+  const phoneOf = (uid: string | null) => (uid ? base.data!.phones.find((p) => p.id === uid)?.phone : undefined);
+  // Relance WhatsApp : message déjà écrit, il reste à appuyer sur Envoyer
+  const price = fmtPrice(ev?.price);
+  const whatsapp = (l: Line) => {
+    if (!l.phone) return;
+    const msg = !l.paid && price && ev ? relanceMessage(l.name, ev.kind === 'five' ? 'five' : ev.label, ev.date, price) : '';
+    openWhatsApp(l.phone, msg)
+      .then(() => setSent((x) => new Set(x).add(l.id)))
+      .catch(() => toast('WhatsApp', "Impossible d'ouvrir WhatsApp sur ce téléphone."));
+  };
   const lines: Line[] =
     ev?.kind === 'five'
       ? [
@@ -92,9 +109,17 @@ export default function AdminInscriptions() {
             name: s.pseudo,
             profileId: s.user_id,
             paid: !!s.paid,
+            phone: phoneOf(s.user_id),
             note: s.guest_name ? 'Ajouté par le président' : null,
           })),
-          ...(five.data?.waitlist ?? []).map((s) => ({ id: s.id, name: s.pseudo, profileId: s.user_id, paid: !!s.paid, waiting: true })),
+          ...(five.data?.waitlist ?? []).map((s) => ({
+            id: s.id,
+            name: s.pseudo,
+            profileId: s.user_id,
+            paid: !!s.paid,
+            phone: phoneOf(s.user_id),
+            waiting: true,
+          })),
         ]
       : base.data.regs
           .filter((r) => r.tournament_id === ev?.id)
@@ -102,7 +127,7 @@ export default function AdminInscriptions() {
             id: r.id,
             name: r.full_name,
             paid: !!r.paid,
-            phone: r.phone,
+            phone: r.phone || phoneOf(r.user_id ?? null),
             note: r.manual ? 'Ajouté par le président' : r.message,
             // Places limitées : au-delà, liste d'attente (le premier passe automatiquement si quelqu'un est retiré)
             waiting: !!ev?.capacity && i >= ev.capacity,
@@ -110,6 +135,7 @@ export default function AdminInscriptions() {
   const paid = lines.filter((l) => l.paid && !l.waiting).length;
   const inList = lines.filter((l) => !l.waiting).length;
   const waiting = lines.length - inList;
+  const unpaidLines = lines.filter((l) => !l.paid && !l.waiting);
   const unit = priceAmount(ev?.price);
 
   const togglePaid = async (l: Line) => {
@@ -227,6 +253,49 @@ export default function AdminInscriptions() {
         <Button title="Ajouter une inscription à la main" icon="person-add-outline" variant="ghost" onPress={() => setAdding(true)} />
       )}
 
+      {/* Relancer les impayés un par un sur WhatsApp */}
+      {!!price && unpaidLines.length > 0 && (
+        <Card style={{ gap: S.sm }}>
+          <Pressable onPress={() => setRelance(!relance)}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Row style={{ gap: S.sm }}>
+                <Ionicons name="logo-whatsapp" size={22} color={WHATSAPP} />
+                <T style={{ fontWeight: '800' }}>Relancer les impayés ({unpaidLines.length})</T>
+              </Row>
+              <Ionicons name={relance ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
+            </Row>
+          </Pressable>
+          {relance && (
+            <>
+              <T variant="small" style={{ color: C.muted }}>
+                « Salam {unpaidLines[0].name.split(' ')[0]} 👋 C&apos;est la FIFAC. Ta place pour{' '}
+                {withArticle(ev?.kind === 'five' ? 'five' : (ev?.label ?? ''))} n&apos;est pas encore réglée ({price})… » + le lien de
+                paiement.
+              </T>
+              {unpaidLines.map((l) => (
+                <Row key={l.id} style={{ justifyContent: 'space-between' }}>
+                  <T style={{ flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                    {l.name}
+                  </T>
+                  {l.phone && isValidPhone(l.phone) ? (
+                    <Pressable onPress={() => whatsapp(l)} style={[styles.pill, { borderColor: sent.has(l.id) ? C.border : WHATSAPP }]}>
+                      <Ionicons name={sent.has(l.id) ? 'checkmark' : 'send'} size={14} color={sent.has(l.id) ? C.faint : WHATSAPP} />
+                      <Text style={[styles.pillText, { color: sent.has(l.id) ? C.faint : WHATSAPP }]}>
+                        {sent.has(l.id) ? 'Relancé' : 'Envoyer'}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <T variant="small" style={{ color: C.faint }}>
+                      pas de numéro
+                    </T>
+                  )}
+                </Row>
+              ))}
+            </>
+          )}
+        </Card>
+      )}
+
       {!lines.length ? (
         <T style={{ color: C.muted, textAlign: 'center' }}>Personne pour l&apos;instant.</T>
       ) : (
@@ -252,9 +321,9 @@ export default function AdminInscriptions() {
                     <Text style={[styles.pillText, { color: l.paid ? C.green : C.faint }]}>{l.paid ? 'Payé' : 'À payer'}</Text>
                   </Pressable>
                 )}
-                {!!l.phone && /\d{6}/.test(l.phone) && (
-                  <Pressable hitSlop={10} onPress={() => Linking.openURL(`tel:${l.phone!.replace(/\s/g, '')}`)}>
-                    <Ionicons name="call" size={19} color={C.gold} />
+                {!!l.phone && isValidPhone(l.phone) && (
+                  <Pressable hitSlop={10} onPress={() => whatsapp(l)} accessibilityLabel={`WhatsApp à ${l.name}`}>
+                    <Ionicons name="logo-whatsapp" size={21} color={sent.has(l.id) ? C.faint : WHATSAPP} />
                   </Pressable>
                 )}
                 <Pressable hitSlop={10} onPress={() => remove(l)} accessibilityLabel={`Retirer ${l.name}`}>

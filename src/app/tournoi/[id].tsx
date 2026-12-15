@@ -12,6 +12,7 @@ import { fmtDate, fmtPrice, getRegisteredNames, getTournamentBundle, isEightVsEi
 import { CompIcon } from '@/components/comp-icon';
 import { Face } from '@/components/face';
 import { getCallups } from '@/lib/callups';
+import { RegistrationBadge, registrationState, useSpots } from '@/components/registration-badge';
 
 type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses' | 'inscrits';
 
@@ -21,10 +22,12 @@ export default function TournoiScreen() {
   const regs = useLoad(() => getRegisteredNames(id), [id]);
   const callups = useLoad(() => getCallups(id), [id]);
   const [picked, setTab] = useState<Tab | null>(null);
+  const spots = useSpots();
 
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Tournoi introuvable" />;
   const t = b.tournament;
+  const reg = registrationState(t, spots);
   // 8 contre 8 en draft : deux équipes, un match. Pas de poules ni de classement.
   const draft = isEightVsEight(t.name) && b.teams.length === 2;
   // Seulement les onglets qui ont des données (pas de « matchs non saisis » ni de classement vide)
@@ -65,15 +68,11 @@ export default function TournoiScreen() {
           </T>
         )}
         {t.description && <T variant="small">{t.description}</T>}
-        {!t.registrations_open && t.status === 'a_venir' && !t.selection && !t.test && (
-          <T variant="small" style={{ color: C.muted, fontWeight: '800', letterSpacing: 0.5 }}>
-            🔒 INSCRIPTIONS CLOSES
-          </T>
-        )}
+        <RegistrationBadge t={t} />
         {t.registrations_open && !t.selection && (
           <Button
-            title={t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}
-            icon="create-outline"
+            title={reg?.kind === 'full' ? "M'inscrire en liste d'attente" : t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}
+            icon={reg?.kind === 'full' ? 'lock-closed' : 'create-outline'}
             onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
           />
         )}

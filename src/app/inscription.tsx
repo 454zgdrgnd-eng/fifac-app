@@ -8,7 +8,7 @@ import { PaidTag, PayButton } from '@/components/pay-button';
 import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtPrice, getMyRegistrations, getRegistrationSpots, getTournaments, submitRegistration, type Spots } from '@/lib/api';
+import { fmtPrice, getMe, getMyRegistrations, getRegistrationSpots, getTournaments, submitRegistration, type Spots } from '@/lib/api';
 import { getFive, getFives, type FiveBundle } from '@/lib/fives';
 import type { Registration, Tournament } from '@/lib/types';
 import { AddToCalendar } from '@/components/add-to-calendar';
@@ -22,11 +22,12 @@ export default function Inscription() {
   const fives = useLoad(getUpcomingFives);
   const mine = useLoad(getMyRegistrations);
   const spots = useLoad(getRegistrationSpots);
+  const me = useLoad(getMe);
   const open = data?.filter((t) => t.registrations_open && !t.test && !t.selection) ?? [];
   // Compétitions à venir dont les inscriptions sont fermées : affichées avec un cadenas
   const closed = data?.filter((t) => !t.registrations_open && !t.test && !t.selection && t.status === 'a_venir') ?? [];
   const [chosen, setTab] = useState<Tab | null>(params.five ? 'fives' : params.t ? 'tournois' : null);
-  if ((loading && !data) || !fives.data) return <Loading />;
+  if ((loading && !data) || !fives.data || !me.data) return <Loading />;
   // Par défaut : les tournois s'il y en a d'ouverts, sinon les fives
   const tab: Tab = chosen ?? (open.length ? 'tournois' : 'fives');
 
@@ -47,6 +48,8 @@ export default function Inscription() {
             closed={closed}
             spots={spots.data ?? new Map()}
             initial={params.t ?? null}
+            defaultName={me.data.identity ? `${me.data.identity.first_name} ${me.data.identity.last_name}` : ''}
+            defaultPhone={me.data.phone ?? ''}
             mine={mine.data ?? []}
             onDone={() => {
               mine.reload();
@@ -89,9 +92,13 @@ function TournamentForm({
   closed,
   spots,
   initial,
+  defaultName,
+  defaultPhone,
   mine,
   onDone,
 }: {
+  defaultName: string;
+  defaultPhone: string;
   open: Tournament[];
   closed: Tournament[];
   spots: Map<string, Spots>;
@@ -100,8 +107,8 @@ function TournamentForm({
   onDone: () => void;
 }) {
   const [picked, setTid] = useState<string | null>(initial);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(defaultName);
+  const [phone, setPhone] = useState(defaultPhone);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);

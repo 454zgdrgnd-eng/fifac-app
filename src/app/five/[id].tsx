@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { FiveCard } from '@/components/five-card';
-import { Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getFive, getRatings, leaveFive, setPaid, type SignupView } from '@/lib/fives';
+import { fiveStarted, getFive, getRatings, leaveFive, setPaid, type SignupView } from '@/lib/fives';
 import { MemberName } from '@/components/member-name';
 
 export default function FiveScreen() {
@@ -78,6 +78,15 @@ export default function FiveScreen() {
         {admin ? `Joueurs · ${paidCount}/${b.confirmed.length} payés` : rated ? 'Joueurs et notes' : 'Joueurs inscrits'}
       </SectionTitle>
       <Card>{b.confirmed.length ? b.confirmed.map(line) : <T style={{ color: C.muted }}>Personne pour l&apos;instant.</T>}</Card>
+      {/* Président et admins 🪖 : les notes sur 10 une fois le five commencé */}
+      {!!me.data?.isStaff && b.confirmed.length > 0 && fiveStarted(b.five.date) && (
+        <Button
+          title="Noter les joueurs (sur 10)"
+          icon="star-outline"
+          variant="ghost"
+          onPress={() => router.push(`/admin/notes/${b.five.id}`)}
+        />
+      )}
 
       {b.waitlist.length > 0 && (
         <>

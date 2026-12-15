@@ -18,6 +18,7 @@ export default function AdminHome() {
   const me = useLoad(getMe);
   if (me.loading && !me.data) return <Loading />;
   if (me.data?.isAdmin) return <Dashboard />;
+  if (me.data?.isStaff) return <StaffDashboard />;
   return (
     <Screen>
       <View style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
@@ -30,6 +31,57 @@ export default function AdminHome() {
         </T>
       </View>
       {!me.data?.userId && <Button title="Aller au profil" onPress={() => router.replace('/profil')} />}
+    </Screen>
+  );
+}
+
+/** Admins 🪖 : le fil (modération, signalements), les Temps forts et les notes du five. Le reste est au Président. */
+function StaffDashboard() {
+  const d = useLoad(async () => {
+    const [comments, photos, fives] = await Promise.all([
+      getReports().catch(() => []),
+      getPhotoReports().catch(() => []),
+      backend.list<Five>('fives', { order: { column: 'date', ascending: false } }).catch(() => [] as Five[]),
+    ]);
+    const now = Date.now();
+    return {
+      reports: comments.length + photos.length,
+      // Les fives déjà joués des 3 dernières semaines : à noter
+      played: fives.filter((f) => new Date(f.date).getTime() <= now && new Date(f.date).getTime() > now - 21 * 86400_000).slice(0, 4),
+    };
+  });
+  const go = (path: Href) => () => router.push(path);
+  return (
+    <Screen refreshing={d.refreshing} onRefresh={d.refresh}>
+      <View style={{ alignItems: 'center', gap: 4, paddingVertical: S.md }}>
+        <T variant="h2">Espace admin 🪖</T>
+        <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+          Tu aides le Président sur l&apos;Actu et les notes du five.
+        </T>
+      </View>
+      <ListGroup title="Actu">
+        <ListRow
+          icon="flag"
+          iconBg="rgba(255,90,82,0.16)"
+          iconColor={C.live}
+          title="Signalements à traiter"
+          value={d.data?.reports ? String(d.data.reports) : null}
+          onPress={go('/admin/moderation')}
+        />
+        <ListRow icon="videocam" title="Publier un temps fort" onPress={go('/admin/video')} />
+      </ListGroup>
+      <ListGroup title="Noter les joueurs du five (sur 10)">
+        {d.data?.played.length ? (
+          d.data.played.map((f) => (
+            <ListRow key={f.id} icon="star" title={`Five du ${shortDate(f.date)}`} onPress={go(`/admin/notes/${f.id}`)} />
+          ))
+        ) : (
+          <ListRow icon="star-outline" title="Aucun five joué ces 3 dernières semaines" />
+        )}
+      </ListGroup>
+      <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
+        Pour supprimer un commentaire ou une publication du fil : appuie sur « ⋯ » à côté.
+      </T>
     </Screen>
   );
 }

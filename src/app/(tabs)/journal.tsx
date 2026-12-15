@@ -44,7 +44,7 @@ export default function Journal() {
   const menu = (p: PhotoView) => {
     const mine = p.user_id === me.data?.userId;
     const opts: MenuOption[] = [];
-    if (mine || me.data?.isAdmin)
+    if (mine || me.data?.isStaff)
       opts.push({
         label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo',
         destructive: true,
@@ -79,8 +79,8 @@ export default function Journal() {
       }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h1">Actu</T>
-        {section === 'fsf' && me.data?.isAdmin && (
-          // Temps forts : seul le président publie
+        {section === 'fsf' && me.data?.isStaff && (
+          // Temps forts : le Président et les admins publient
           <Pressable
             onPress={() => {
               tap();
@@ -159,7 +159,7 @@ export default function Journal() {
         ? null
         : section === 'journal'
           ? list.map((a, i) => <ArticleCard key={a.id} a={a} big={i === 0} counts={c(a.id)} />)
-          : list.map((a) => <VideoPost key={a.id} a={a} admin={!!me.data?.isAdmin} onDeleted={refresh} />)}
+          : list.map((a) => <VideoPost key={a.id} a={a} admin={!!me.data?.isStaff} onDeleted={refresh} />)}
     </Screen>
   );
 }

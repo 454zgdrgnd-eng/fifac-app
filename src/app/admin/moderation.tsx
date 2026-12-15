@@ -13,7 +13,7 @@ import { dismissReports, getReports } from '@/lib/social';
 
 /** Commentaires et photos signalés : supprimer ou garder. */
 export default function Moderation() {
-  const ok = useAdminGuard();
+  const ok = useAdminGuard('staff');
   const comments = useLoad(getReports);
   const photos = useLoad(getPhotoReports);
   if (!ok || !comments.data || !photos.data) return <Loading />;
@@ -47,7 +47,11 @@ export default function Moderation() {
               {count(reports)}
             </T>
           </Row>
-          {p.media_type === 'video' ? <VideoPlayer uri={p.image_url} ratio={p.video_ratio} poster={p.poster_url} maxHeight={360} /> : <PhotoImage url={p.image_url} />}
+          {p.media_type === 'video' ? (
+            <VideoPlayer uri={p.image_url} ratio={p.video_ratio} poster={p.poster_url} maxHeight={360} />
+          ) : (
+            <PhotoImage url={p.image_url} />
+          )}
           {!!p.caption && <T>« {p.caption} »</T>}
           <Row style={{ gap: S.sm }}>
             <View style={{ flex: 1 }}>

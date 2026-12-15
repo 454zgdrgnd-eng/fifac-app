@@ -39,7 +39,7 @@ export default function PhotoScreen() {
   const mine = p.user_id === me.data?.userId;
   const menu = () => {
     const opts: MenuOption[] = [];
-    if (mine || me.data?.isAdmin)
+    if (mine || me.data?.isStaff)
       opts.push({
         label: p.media_type === 'video' ? 'Supprimer la vidéo' : 'Supprimer la photo',
         destructive: true,
@@ -64,7 +64,7 @@ export default function PhotoScreen() {
   const commentMenu = (c: PhotoCommentView) => {
     const own = c.user_id === me.data?.userId;
     const opts: MenuOption[] = [];
-    if (own || me.data?.isAdmin)
+    if (own || me.data?.isStaff)
       opts.push({ label: 'Supprimer', destructive: true, run: () => deletePhotoComment(c.id).then(reload).catch(err) });
     if (!own) opts.push({ label: `Masquer les commentaires de ${c.pseudo}`, run: () => hideUser(c.user_id).then(reload) });
     showMenu(c.pseudo, opts);

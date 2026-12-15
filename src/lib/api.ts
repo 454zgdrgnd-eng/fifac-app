@@ -134,7 +134,12 @@ export interface Me {
   userId: string | null;
   profile: Profile | null;
   identity: Identity | null;
+  /** Le Président : tous les droits. */
   isAdmin: boolean;
+  /** Admin 🪖 ou Président : fil, Temps forts, notes du five. */
+  isStaff: boolean;
+  /** Son téléphone (privé : lui et le Président). */
+  phone: string | null;
   /** Code d'invitation validé (ou admin) : accès à toute l'appli. */
   isMember: boolean;
   /** Compétitions où ce compte est arbitre. */
@@ -172,11 +177,23 @@ let linkTried = false;
 
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
-  if (!userId) return { userId: null, profile: null, identity: null, isAdmin: false, isMember: false, refTournaments: [] };
-  const [profile, identity, isAdmin, refs, member] = await Promise.all([
+  if (!userId)
+    return {
+      userId: null,
+      profile: null,
+      identity: null,
+      isAdmin: false,
+      isStaff: false,
+      phone: null,
+      isMember: false,
+      refTournaments: [],
+    };
+  const [profile, identity, isAdmin, isStaff, phone, refs, member] = await Promise.all([
     backend.get<Profile>('profiles', userId),
     backend.get<Identity>('profile_identities', userId),
     backend.isAdmin(),
+    backend.isStaff(),
+    backend.get<{ id: string; phone: string }>('profile_phones', userId).catch(() => null),
     backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
     backend.get<{ id: string }>('members', userId).catch(() => null),
   ]);
@@ -190,8 +207,10 @@ export async function getMe(): Promise<Me> {
     userId,
     profile,
     identity,
+    isStaff: isStaff || isAdmin,
+    phone: phone?.phone ?? null,
     isAdmin, // En démo tout compte est admin : on demande quand même le code aux nouveaux comptes, pour tester
-    isMember: !!member || (isAdmin && !DEMO_MODE),
+    isMember: !!member || ((isAdmin || isStaff) && !DEMO_MODE),
     refTournaments: refs.map((r) => r.tournament_id),
   };
 }

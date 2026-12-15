@@ -9,6 +9,7 @@ import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { success } from '@/lib/haptics';
 import { canCompressVideo } from '@/lib/subject-lift';
+import { makePoster } from '@/lib/media';
 
 /** Président : publier un temps fort officiel dans Actu > Temps forts, avec la phrase affichée en grand au-dessus. */
 export default function AdminVideo() {
@@ -38,13 +39,17 @@ export default function AdminVideo() {
     setBusy(true);
     try {
       const ext = video.mime.includes('quicktime') ? 'mov' : 'mp4';
-      const video_url = await backend.upload('videos', `fsf/${Date.now()}.${ext}`, video.uri, video.mime);
+      const stamp = Date.now();
+      const poster = await makePoster(video.uri);
+      const video_url = await backend.upload('videos', `fsf/${stamp}.${ext}`, video.uri, video.mime);
+      const poster_url = poster ? await backend.upload('videos', `fsf/${stamp}-poster.jpg`, poster, 'image/jpeg').catch(() => null) : null;
       await backend.insert('articles', {
         category: 'fsf',
         title: phrase.trim(),
         subtitle: null,
         body: '',
         video_url,
+        poster_url,
         video_ratio: video.ratio,
         link_url: null,
         pages: null,

@@ -9,6 +9,7 @@ import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
 import { PaidTag, PayButton } from './pay-button';
 import { daysUntil } from '@/lib/api';
 import { Button, Card, KindChip, Row, T } from './ui';
+import { AddToCalendar } from './add-to-calendar';
 
 /** Carte « prochain five » : places restantes + bouton Je viens. */
 export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: () => void; compact?: boolean }) {
@@ -85,6 +86,11 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
       {/* Pas encore payé : on repropose de payer tout de suite */}
       {mine && !myRank && !!five.price && !mine.paid && !compact && (
         <PayButton label="Payer maintenant" price={five.price} reference="five" />
+      )}
+
+      {/* Inscrit : le five dans le calendrier du téléphone, avec rappels */}
+      {mine && !myRank && !compact && (
+        <AddToCalendar title="Five FIFAC ⚽" date={five.date} durationMin={90} location={five.location} notes={five.notes} />
       )}
 
       {!closed && (

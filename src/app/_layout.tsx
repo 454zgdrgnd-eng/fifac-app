@@ -1,17 +1,37 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { BusyOverlay } from '@/components/busy-overlay';
 import { NotificationRouter } from '@/components/notification-router';
-import { Loading } from '@/components/ui';
+import { Button, Loading, T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useMember } from '@/lib/session';
 import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { trimOldCutouts } from '@/lib/player-photo';
+import { installErrorReporting, reportError, setCurrentScreen } from '@/lib/error-report';
+
+// Les bugs chez les membres remontent au président (Espace président > Rapports d'erreurs)
+installErrorReporting();
+
+/** Écran affiché si une page plante : le bug est signalé et on peut réessayer. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportError(error, true);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
+      <T variant="h2" style={{ textAlign: 'center' }}>
+        Oups, un bug 😬
+      </T>
+      <T style={{ color: C.muted, textAlign: 'center' }}>Le problème a été signalé à la FIFAC pour être corrigé.</T>
+      <Button title="Réessayer" icon="refresh" onPress={retry} />
+    </View>
+  );
+}
 
 const theme = {
   ...DarkTheme,
@@ -27,6 +47,11 @@ const theme = {
 
 export default function RootLayout() {
   const { loading, member } = useMember();
+  // Écran actuel, noté dans les rapports de bugs
+  const pathname = usePathname();
+  useEffect(() => {
+    setCurrentScreen(pathname);
+  }, [pathname]);
   // Connexion / création de profil → accueil ; déconnexion → page visiteur
   const was = useRef<boolean | null>(null);
   // Appli en portrait ; seul l'écran géant passe en paysage
@@ -103,6 +128,7 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/paris/[group]" options={{ title: 'Paris' }} />
           <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
           <Stack.Screen name="admin/membres" options={{ title: "Membres de l'appli" }} />
+          <Stack.Screen name="admin/erreurs" options={{ title: "Rapports d'erreurs" }} />
           <Stack.Screen name="admin/arbitres" options={{ title: 'Arbitres' }} />
           <Stack.Screen name="ecran/[id]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />

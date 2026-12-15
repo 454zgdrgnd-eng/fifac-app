@@ -11,6 +11,7 @@ import { useLoad } from '@/hooks/use-load';
 import { getMyRegistrations, getTournaments, submitRegistration } from '@/lib/api';
 import { getFive, getFives, type FiveBundle } from '@/lib/fives';
 import type { Registration, Tournament } from '@/lib/types';
+import { AddToCalendar } from '@/components/add-to-calendar';
 
 type Tab = 'tournois' | 'fives';
 
@@ -179,6 +180,12 @@ function TournamentForm({
           {!!selected?.price && !myReg?.paid && (
             <View style={{ alignSelf: 'stretch', gap: S.sm }}>
               <PayButton label="Payer maintenant" price={selected.price} reference={`${myReg?.full_name ?? ''} – ${selected.name}`} />
+            </View>
+          )}
+          {/* Le tournoi dans le calendrier du téléphone, avec rappels */}
+          {!!selected && (
+            <View style={{ alignSelf: 'stretch' }}>
+              <AddToCalendar title={`${selected.name} · FIFAC`} date={selected.date} durationMin={180} location={selected.location} />
             </View>
           )}
           <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>

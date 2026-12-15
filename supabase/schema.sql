@@ -1153,3 +1153,30 @@ create trigger trg_referee_match before update on public.matches for each row ex
 -- Profils : personne ne se donne lui-même la date d'acceptation d'un autre ou ne touche au compte d'un autre
 -- (déjà : « modifier son profil » limité à son propre compte). Les droits de président sont dans « admins »,
 -- que seul un président peut remplir.
+
+-- =====================================================================
+--  Vidéos : image d'aperçu (la vidéo n'est chargée qu'au toucher)
+-- =====================================================================
+alter table public.photos add column if not exists poster_url text;
+alter table public.articles add column if not exists poster_url text;
+
+-- =====================================================================
+--  Rapports de bugs envoyés par l'appli (lus par le président)
+-- =====================================================================
+create table if not exists public.app_errors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
+  message text not null check (char_length(message) <= 500),
+  stack text check (stack is null or char_length(stack) <= 4000),
+  screen text check (screen is null or char_length(screen) <= 200),
+  platform text check (platform is null or char_length(platform) <= 60),
+  app_version text check (app_version is null or char_length(app_version) <= 20),
+  fatal boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.app_errors enable row level security;
+-- Un membre connecté envoie ses propres rapports ; seul le président les lit et les efface
+create policy "envoyer un rapport" on public.app_errors for insert to authenticated
+  with check (user_id = auth.uid());
+create policy "président lit les rapports" on public.app_errors for select using (public.is_admin());
+create policy "président efface les rapports" on public.app_errors for delete using (public.is_admin());

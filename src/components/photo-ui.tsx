@@ -86,7 +86,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         </Pressable>
       </Row>
       {p.media_type === 'video' ? (
-        <VideoPlayer uri={p.image_url} ratio={p.video_ratio} />
+        <VideoPlayer uri={p.image_url} ratio={p.video_ratio} poster={p.poster_url} />
       ) : (
         <PhotoImage url={p.image_url} onDoublePress={p.likedByMe ? undefined : onLike} />
       )}

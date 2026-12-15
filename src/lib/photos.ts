@@ -2,6 +2,7 @@ import { backend, FriendlyError } from './backend';
 import { findCareer, getCareersCached } from './career';
 import { containsBannedWord, hiddenUsers } from './social';
 import type { Five, Photo, PhotoComment, PhotoLike, PhotoReport, Profile, Tournament } from './types';
+import { makePoster } from './media';
 
 export interface PhotoView extends Photo {
   pseudo: string;
@@ -24,8 +25,7 @@ async function namer() {
   return (pseudo: string, userId: string) => findCareer(careers, { name: pseudo, profile_id: userId })?.cardName ?? pseudo;
 }
 
-const fiveLabel = (iso: string) =>
-  `Five du ${new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+const fiveLabel = (iso: string) => `Five du ${new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
 
 export async function getFeed(): Promise<PhotoView[]> {
   const [photos, likes, comments, profiles, tournaments, fives, me, hidden] = await Promise.all([
@@ -83,7 +83,9 @@ export async function getPhotoContexts() {
   const past = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 86_400_000;
   return [
     ...fives.filter((f) => past(f.date)).map((f) => ({ kind: 'five' as const, id: f.id, label: fiveLabel(f.date), date: f.date })),
-    ...tournaments.filter((t) => past(t.date) && !t.test).map((t) => ({ kind: 'tournament' as const, id: t.id, label: [t.name, t.edition].filter(Boolean).join(' · '), date: t.date! })),
+    ...tournaments
+      .filter((t) => past(t.date) && !t.test)
+      .map((t) => ({ kind: 'tournament' as const, id: t.id, label: [t.name, t.edition].filter(Boolean).join(' · '), date: t.date! })),
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 6);
@@ -104,10 +106,15 @@ export async function publishPhoto(media: PickedMedia, caption: string, ctx: { k
   if (containsBannedWord(text)) throw new FriendlyError('Ta légende contient un mot interdit.');
   const { uri, mime, video } = media;
   const ext = video ? (mime.includes('quicktime') ? 'mov' : 'mp4') : mime.includes('png') ? 'png' : mime.includes('heic') ? 'heic' : 'jpg';
-  const url = await backend.upload('photos', `${me}/${Date.now()}.${ext}`, uri, mime);
+  const stamp = Date.now();
+  // Aperçu de la vidéo, pris sur le fichier d'origine avant l'envoi
+  const poster = video ? await makePoster(uri) : null;
+  const url = await backend.upload('photos', `${me}/${stamp}.${ext}`, uri, mime);
+  const poster_url = poster ? await backend.upload('photos', `${me}/${stamp}-poster.jpg`, poster, 'image/jpeg').catch(() => null) : null;
   await backend.insert('photos', {
     user_id: me,
     image_url: url,
+    poster_url,
     media_type: video ? 'video' : 'image',
     video_ratio: video ? media.ratio : null,
     caption: text || null,

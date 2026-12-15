@@ -61,6 +61,15 @@
         {
           "initialOrientation": "PORTRAIT_UP"
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "writeOnlyAccess": true,
+          "writeOnlyCalendarPermission": "La FIFAC ajoute à ton calendrier les tournois et les fives auxquels tu t'inscris, avec un rappel.",
+          "calendarPermission": "La FIFAC ajoute à ton calendrier les tournois et les fives auxquels tu t'inscris, avec un rappel.",
+          "remindersPermission": "La FIFAC n'utilise pas tes rappels."
+        }
       ]
     ],
     "experiments": {

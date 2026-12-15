@@ -53,7 +53,8 @@ export type TableName =
   | 'card_types'
   | 'special_cards'
   | 'bets'
-  | 'bet_entries';
+  | 'bet_entries'
+  | 'app_errors';
 
 type Row = Record<string, unknown>;
 

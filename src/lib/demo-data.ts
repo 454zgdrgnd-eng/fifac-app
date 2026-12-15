@@ -3,6 +3,7 @@
  * Les noms des joueurs sont inventés.
  */
 import type {
+  AppError,
   Bet,
   BetEntry,
   AdminRow,
@@ -93,6 +94,7 @@ export interface DemoDb {
   special_cards: SpecialCard[];
   bets: Bet[];
   bet_entries: BetEntry[];
+  app_errors: AppError[];
 }
 
 /** Types de cartes spéciales de départ (le président peut en créer d'autres). */
@@ -104,20 +106,81 @@ export const DEFAULT_CARD_TYPES: CardType[] = [
 ];
 
 const FIRST = [
-  'Yassine', 'Karim', 'Mehdi', 'Sami', 'Hadi', 'Ali', 'Omar', 'Bilel', 'Nassim', 'Jad',
-  'Rami', 'Hassan', 'Ilyes', 'Walid', 'Malik', 'Adam', 'Zakaria', 'Hamza', 'Ryad', 'Anis',
-  'Tarek', 'Ziad', 'Fares', 'Imran', 'Youssef', 'Samir', 'Nabil', 'Amine', 'Kais', 'Moussa',
-  'Lina', 'Issa', 'Rayane', 'Hicham', 'Sofiane', 'Mounir', 'Jamal', 'Khalil', 'Selim', 'Wassim',
-  'Bassel', 'Farid',
+  'Yassine',
+  'Karim',
+  'Mehdi',
+  'Sami',
+  'Hadi',
+  'Ali',
+  'Omar',
+  'Bilel',
+  'Nassim',
+  'Jad',
+  'Rami',
+  'Hassan',
+  'Ilyes',
+  'Walid',
+  'Malik',
+  'Adam',
+  'Zakaria',
+  'Hamza',
+  'Ryad',
+  'Anis',
+  'Tarek',
+  'Ziad',
+  'Fares',
+  'Imran',
+  'Youssef',
+  'Samir',
+  'Nabil',
+  'Amine',
+  'Kais',
+  'Moussa',
+  'Lina',
+  'Issa',
+  'Rayane',
+  'Hicham',
+  'Sofiane',
+  'Mounir',
+  'Jamal',
+  'Khalil',
+  'Selim',
+  'Wassim',
+  'Bassel',
+  'Farid',
 ];
 const LAST = ['H.', 'B.', 'K.', 'M.', 'S.', 'D.', 'R.', 'A.', 'T.', 'Z.', 'F.', 'N.'];
 const POS: Position[] = ['Gardien', 'Défenseur', 'Défenseur', 'Milieu', 'Milieu', 'Attaquant', 'Attaquant'];
 
 /** Fil photos de démo (illustrations, pas de vraies photos). */
 const DEMO_PHOTOS: Photo[] = [
-  { id: 'ph-1', user_id: 'prof-karim', image_url: 'demo:photo1', caption: 'Five de jeudi soir sous les projecteurs 🔥', tournament_id: null, five_id: 'f-b', created_at: '2026-12-10T22:40:00+01:00' },
-  { id: 'ph-2', user_id: 'prof-yassine', image_url: 'demo:photo2', caption: 'Échauffement avant la demi-finale', tournament_id: 't-cdm6', five_id: null, created_at: '2026-12-06T15:10:00+01:00' },
-  { id: 'ph-3', user_id: 'prof-moussa', image_url: 'demo:photo3', caption: 'Le terrain avant le coup d’envoi', tournament_id: null, five_id: 'f-a', created_at: '2026-12-03T21:05:00+01:00' },
+  {
+    id: 'ph-1',
+    user_id: 'prof-karim',
+    image_url: 'demo:photo1',
+    caption: 'Five de jeudi soir sous les projecteurs 🔥',
+    tournament_id: null,
+    five_id: 'f-b',
+    created_at: '2026-12-10T22:40:00+01:00',
+  },
+  {
+    id: 'ph-2',
+    user_id: 'prof-yassine',
+    image_url: 'demo:photo2',
+    caption: 'Échauffement avant la demi-finale',
+    tournament_id: 't-cdm6',
+    five_id: null,
+    created_at: '2026-12-06T15:10:00+01:00',
+  },
+  {
+    id: 'ph-3',
+    user_id: 'prof-moussa',
+    image_url: 'demo:photo3',
+    caption: 'Le terrain avant le coup d’envoi',
+    tournament_id: null,
+    five_id: 'f-a',
+    created_at: '2026-12-03T21:05:00+01:00',
+  },
 ];
 
 export function createDemoDb(): DemoDb {
@@ -199,7 +262,12 @@ export function createDemoDb(): DemoDb {
   ];
   const profiles: Profile[] = demoProfiles.map(([id, pseudo, position]) => ({ id, pseudo, position }));
   const profile_identities: Identity[] = demoProfiles.map(([id, , , first_name, last_name]) => ({ id, first_name, last_name }));
-  const linkByName: Record<string, string> = { 'Ali N.': 'prof-ali', 'Karim A.': 'prof-karim', 'Yassine H.': 'prof-yassine', 'Moussa N.': 'prof-moussa' };
+  const linkByName: Record<string, string> = {
+    'Ali N.': 'prof-ali',
+    'Karim A.': 'prof-karim',
+    'Yassine H.': 'prof-yassine',
+    'Moussa N.': 'prof-moussa',
+  };
   players.forEach((p, i) => {
     if (linkByName[p.name]) {
       p.profile_id = linkByName[p.name];
@@ -331,8 +399,7 @@ export function createDemoDb(): DemoDb {
       id: 'art-3',
       title: 'Le président reste !',
       subtitle: 'Coup de théâtre à la FIFAC : après avoir déclaré le poste vacant, le président rempile.',
-      body:
-        "On le disait sur le départ, le fauteuil était déclaré vacant, les candidats commençaient à se positionner… Raté. Le président de la FIFAC reste en poste et promet une année historique.\n\nAu programme : la première Copa Karim pendant le Ramadan, la sélection de la communauté pour l'Euro 2027, et le lancement de l'application officielle que vous tenez entre les mains.\n\n« Le projet ne fait que commencer », aurait-il glissé en quittant la salle.",
+      body: "On le disait sur le départ, le fauteuil était déclaré vacant, les candidats commençaient à se positionner… Raté. Le président de la FIFAC reste en poste et promet une année historique.\n\nAu programme : la première Copa Karim pendant le Ramadan, la sélection de la communauté pour l'Euro 2027, et le lancement de l'application officielle que vous tenez entre les mains.\n\n« Le projet ne fait que commencer », aurait-il glissé en quittant la salle.",
       category: 'une',
       published_at: '2026-12-11T15:00:00+01:00',
     },
@@ -340,8 +407,7 @@ export function createDemoDb(): DemoDb {
       id: 'art-2',
       title: 'Copa Karim : rendez-vous le 20 février',
       subtitle: 'Un nouveau tournoi annuel, pendant le Ramadan, pour rassembler tout le monde.',
-      body:
-        "La FIFAC annonce la création de la Copa Karim, un tournoi organisé chaque année pendant le Ramadan, avec un thème spécial.\n\nLa première édition aura lieu le samedi 20 février 2027. Les inscriptions sont ouvertes directement dans l'appli, onglet Plus → Inscriptions.",
+      body: "La FIFAC annonce la création de la Copa Karim, un tournoi organisé chaque année pendant le Ramadan, avec un thème spécial.\n\nLa première édition aura lieu le samedi 20 février 2027. Les inscriptions sont ouvertes directement dans l'appli, onglet Plus → Inscriptions.",
       category: 'communique',
       published_at: '2026-12-07T18:00:00+01:00',
     },
@@ -349,8 +415,7 @@ export function createDemoDb(): DemoDb {
       id: 'art-1',
       title: 'Monétisation Twitch : une grande première',
       subtitle: 'La chaîne de la FIFAC débloque la monétisation.',
-      body:
-        "C'est officiel depuis le 6 décembre : la chaîne Twitch de la FIFAC est monétisée. Une première dans l'histoire de la fédération.\n\nMerci à tous ceux qui suivent les lives. Rendez-vous au prochain direct.",
+      body: "C'est officiel depuis le 6 décembre : la chaîne Twitch de la FIFAC est monétisée. Une première dans l'histoire de la fédération.\n\nMerci à tous ceux qui suivent les lives. Rendez-vous au prochain direct.",
       category: 'communique',
       published_at: '2026-12-06T20:00:00+01:00',
     },
@@ -383,8 +448,26 @@ export function createDemoDb(): DemoDb {
     ['prof-rayane', 'RayRay Academy'],
   ];
   const manager_leagues: ManagerLeague[] = [
-    { id: 'lg-1', name: 'Ligue des Légendes', code: 'LEG7K2', created_by: 'prof-ali', status: 'en_cours', budget: 500, max_managers: 10, started_at: '2026-12-01T12:00:00+01:00' },
-    { id: 'lg-2', name: 'Ligue du Quartier', code: 'QRT4P9', created_by: 'prof-karim', status: 'mercato', budget: 500, max_managers: 8, started_at: null },
+    {
+      id: 'lg-1',
+      name: 'Ligue des Légendes',
+      code: 'LEG7K2',
+      created_by: 'prof-ali',
+      status: 'en_cours',
+      budget: 500,
+      max_managers: 10,
+      started_at: '2026-12-01T12:00:00+01:00',
+    },
+    {
+      id: 'lg-2',
+      name: 'Ligue du Quartier',
+      code: 'QRT4P9',
+      created_by: 'prof-karim',
+      status: 'mercato',
+      budget: 500,
+      max_managers: 8,
+      started_at: null,
+    },
   ];
   const manager_members: ManagerMember[] = [
     ...managers.map(([u, team], i) => ({ id: `mm-${i}`, league_id: 'lg-1', user_id: u, team_name: team })),
@@ -399,12 +482,24 @@ export function createDemoDb(): DemoDb {
     const gk = keepers[mi % keepers.length];
     const field = outfield.filter((_, i) => i % managers.length === mi).slice(0, 6);
     [gk, ...field].forEach((p, j) =>
-      manager_squads.push({ id: `sq-${mi}-${j}`, league_id: 'lg-1', user_id: u, player_id: p.id, price: j === 0 ? 20 + mi * 3 : 15 + ((mi * 7 + j * 11) % 60) }),
+      manager_squads.push({
+        id: `sq-${mi}-${j}`,
+        league_id: 'lg-1',
+        user_id: u,
+        player_id: p.id,
+        price: j === 0 ? 20 + mi * 3 : 15 + ((mi * 7 + j * 11) % 60),
+      }),
     );
     pastFives.forEach((f) => {
       const rated = (id: string) => five_ratings.some((r) => r.five_id === f.id && r.user_id === id);
       const pick = [...field.filter((p) => rated(p.id)), ...field.filter((p) => !rated(p.id))].slice(0, 4);
-      manager_lineups.push({ id: `lu-${mi}-${f.id}`, league_id: 'lg-1', user_id: u, five_id: f.id, players: [gk.id, ...pick.map((p) => p.id)] });
+      manager_lineups.push({
+        id: `lu-${mi}-${f.id}`,
+        league_id: 'lg-1',
+        user_id: u,
+        five_id: f.id,
+        players: [gk.id, ...pick.map((p) => p.id)],
+      });
     });
   });
   const manager_bids: ManagerBid[] = [
@@ -450,9 +545,28 @@ export function createDemoDb(): DemoDb {
     special_cards: [],
     bets: [],
     bet_entries: [],
+    app_errors: [],
     monthly_awards: [
-      { id: 'mo-1', month: '2026-11', category: 'joueur', name: 'Rayane B.', profile_id: 'prof-rayane', note: '3 fois dans l’équipe de la semaine, 7 buts', quote: 'Le mois prochain, je fais encore mieux.', photo_url: null },
-      { id: 'mo-2', month: '2026-11', category: 'gardien', name: 'Hadi K.', profile_id: 'prof-hadi', note: '2 clean sheets', quote: 'Personne ne passe.', photo_url: null },
+      {
+        id: 'mo-1',
+        month: '2026-11',
+        category: 'joueur',
+        name: 'Rayane B.',
+        profile_id: 'prof-rayane',
+        note: '3 fois dans l’équipe de la semaine, 7 buts',
+        quote: 'Le mois prochain, je fais encore mieux.',
+        photo_url: null,
+      },
+      {
+        id: 'mo-2',
+        month: '2026-11',
+        category: 'gardien',
+        name: 'Hadi K.',
+        profile_id: 'prof-hadi',
+        note: '2 clean sheets',
+        quote: 'Personne ne passe.',
+        photo_url: null,
+      },
     ],
     five_ratings,
     predictions,
@@ -469,8 +583,26 @@ export function createDemoDb(): DemoDb {
     awards,
     articles,
     registrations: [
-      { id: 'reg-1', tournament_id: 't-copa1', full_name: 'Karim Amrani', phone: '06 11 22 33 44', position: 'Attaquant', message: null, created_at: '2026-12-08T10:00:00+01:00', paid: true },
-      { id: 'reg-2', tournament_id: 't-copa1', full_name: 'Hadi Kassem', phone: '06 55 66 77 88', position: 'Gardien', message: 'Dispo toute la soirée', created_at: '2026-12-09T18:30:00+01:00', paid: false },
+      {
+        id: 'reg-1',
+        tournament_id: 't-copa1',
+        full_name: 'Karim Amrani',
+        phone: '06 11 22 33 44',
+        position: 'Attaquant',
+        message: null,
+        created_at: '2026-12-08T10:00:00+01:00',
+        paid: true,
+      },
+      {
+        id: 'reg-2',
+        tournament_id: 't-copa1',
+        full_name: 'Hadi Kassem',
+        phone: '06 55 66 77 88',
+        position: 'Gardien',
+        message: 'Dispo toute la soirée',
+        created_at: '2026-12-09T18:30:00+01:00',
+        paid: false,
+      },
     ],
     motm_votes,
     profiles,
@@ -485,9 +617,21 @@ export function createDemoDb(): DemoDb {
       ]),
     article_comments: [
       { id: 'c-1', article_id: 'art-3', user_id: 'prof-karim', body: 'Le boss ne lâche rien 🔥', created_at: '2026-12-11T15:12:00+01:00' },
-      { id: 'c-2', article_id: 'art-3', user_id: 'prof-yassine', body: 'On savait qu’il allait rester 😂', created_at: '2026-12-11T15:20:00+01:00' },
+      {
+        id: 'c-2',
+        article_id: 'art-3',
+        user_id: 'prof-yassine',
+        body: 'On savait qu’il allait rester 😂',
+        created_at: '2026-12-11T15:20:00+01:00',
+      },
       { id: 'c-4', article_id: 'fsf-2', user_id: 'prof-rayane', body: 'Le choix du 3e tour 😭😭', created_at: '2026-12-10T23:45:00+01:00' },
-      { id: 'c-3', article_id: 'art-2', user_id: 'prof-hadi', body: 'Inscrit direct pour la Copa Karim !', created_at: '2026-12-07T19:02:00+01:00' },
+      {
+        id: 'c-3',
+        article_id: 'art-2',
+        user_id: 'prof-hadi',
+        body: 'Inscrit direct pour la Copa Karim !',
+        created_at: '2026-12-07T19:02:00+01:00',
+      },
     ],
     comment_reports: [],
     tournament_referees: [

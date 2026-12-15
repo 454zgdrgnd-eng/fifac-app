@@ -9,8 +9,9 @@ import { Button, Card, Empty, Loading, Row, Screen, SectionTitle, T, TeamDot, ty
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { castOrganizerVote, getMatchBundle, getMe, isFinal, tallyVotes } from '@/lib/api';
+import { castOrganizerVote, getMatchBundle, getMe, isFinal, tallyVotes, type MatchBundle } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import { applyOps, cacheBundle, cachedBundle, enqueue, newId, onSync, syncState, takeError } from '@/lib/referee-sync';
 import { clockRunning, durationOf, DURATIONS, elapsedMs, fmtClock, minuteOf, remainingMs } from '@/lib/clock';
 import { tap } from '@/lib/haptics';
 import type { MatchPrivate, Player } from '@/lib/types';
@@ -18,7 +19,33 @@ import type { MatchPrivate, Player } from '@/lib/types';
 export default function AdminMatch() {
   const me = useLoad(getMe);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: b, reload } = useLoad(() => getMatchBundle(id), [id], 5_000);
+  // Feuille du serveur (rechargée toutes les 5 s) + dernière feuille gardée sur le téléphone (ouverture sans réseau)
+  const { data: fresh, reload } = useLoad(
+    async () => {
+      const fetchedAt = Date.now();
+      const bundle = await getMatchBundle(id);
+      if (bundle) cacheBundle(bundle);
+      return bundle ? { bundle, fetchedAt } : null;
+    },
+    [id],
+    5_000,
+  );
+  const [cached, setCached] = useState<MatchBundle | null>(null);
+  useEffect(() => {
+    cachedBundle(id).then(setCached);
+  }, [id]);
+  // Actions en attente d'envoi (réseau coupé) : l'écran se met à jour quand la file change
+  const [sync, setSync] = useState(syncState);
+  useEffect(
+    () =>
+      onSync(() => {
+        setSync(syncState());
+        const err = takeError();
+        if (err) toast('Action refusée par le serveur', err);
+      }),
+    [],
+  );
+  const b = fresh ? applyOps(fresh.bundle, fresh.fetchedAt) : cached ? applyOps(cached, 0) : null;
   const now = useNow(250);
   const [mode, setMode] = useState<Mode>('but');
   const [cscFor, setCscFor] = useState<string | null>(null);
@@ -35,11 +62,12 @@ export default function AdminMatch() {
     Vibration.vibrate([0, 500, 200, 500, 200, 500]);
   }, [over, b]);
 
-  if (!me.data || !b) return <Loading />;
+  // Sans réseau, le profil ne se charge pas : la feuille gardée sur le téléphone suffit (déjà ouverte par cet arbitre)
+  if ((!me.data && !me.error) || !b) return <Loading />;
   const { match: m, home, away, players, goals, votes } = b;
-  const isAdmin = me.data.isAdmin;
+  const isAdmin = me.data?.isAdmin ?? false;
   // Accès : admins, ou arbitre désigné pour cette compétition
-  if (!isAdmin && !me.data.refTournaments.includes(m.tournament_id)) {
+  if (me.data && !isAdmin && !me.data.refTournaments.includes(m.tournament_id)) {
     return (
       <Empty
         icon="lock-closed-outline"
@@ -58,6 +86,9 @@ export default function AdminMatch() {
     }
   };
 
+  // Actions de la feuille : appliquées tout de suite, envoyées au serveur dès que le réseau le permet
+  const act = (values: Record<string, unknown>) => enqueue({ matchId: m.id, k: 'update', table: 'matches', rowId: m.id, values });
+
   const running = clockRunning(m);
   const rem = remainingMs(m, now);
   const minute = m.status === 'a_venir' ? null : minuteOf(m, now);
@@ -68,13 +99,12 @@ export default function AdminMatch() {
   const scoreKey = (teamId: string) => (teamId === m.home_team_id ? 'home_score' : 'away_score');
 
   /* Chrono */
-  const kickoff = () =>
-    run(() => backend.update('matches', m.id, { status: 'en_direct', clock_started_at: new Date().toISOString(), clock_elapsed_ms: 0 }));
-  const pause = () => run(() => backend.update('matches', m.id, { clock_started_at: null, clock_elapsed_ms: elapsedMs(m) }));
-  const resume = () => run(() => backend.update('matches', m.id, { clock_started_at: new Date().toISOString() }));
+  const kickoff = () => act({ status: 'en_direct', clock_started_at: new Date().toISOString(), clock_elapsed_ms: 0 });
+  const pause = () => act({ clock_started_at: null, clock_elapsed_ms: elapsedMs(m) });
+  const resume = () => act({ clock_started_at: new Date().toISOString() });
   const finish = () =>
     confirm('Fin du match ?', `${home?.name ?? ''} ${m.home_score} – ${m.away_score} ${away?.name ?? ''}`, () =>
-      run(() => backend.update('matches', m.id, { status: 'termine', clock_started_at: null, clock_elapsed_ms: elapsedMs(m) })),
+      act({ status: 'termine', clock_started_at: null, clock_elapsed_ms: elapsedMs(m) }),
     );
 
   /* Actions sur un joueur */
@@ -85,41 +115,49 @@ export default function AdminMatch() {
       const benefit = p.team_id === m.home_team_id ? m.away_team_id : m.home_team_id;
       const key = scoreKey(benefit);
       setCscFor(null);
-      return run(() =>
-        backend.update('matches', m.id, {
-          own_goals: [...ownGoals, { player_id: p.id, team_id: benefit, minute }],
-          [key]: m[key] + 1,
-          status: m.status === 'a_venir' ? 'en_direct' : m.status,
-        }),
-      );
+      return act({
+        own_goals: [...ownGoals, { player_id: p.id, team_id: benefit, minute }],
+        [key]: m[key] + 1,
+        status: m.status === 'a_venir' ? 'en_direct' : m.status,
+      });
     }
     if (mode === 'but') {
       const key = scoreKey(p.team_id);
-      return run(async () => {
-        await backend.insert('goals', { match_id: m.id, player_id: p.id, team_id: p.team_id, minute });
-        await backend.update('matches', m.id, { [key]: m[key] + 1, status: m.status === 'a_venir' ? 'en_direct' : m.status });
-      });
+      return enqueue(
+        {
+          matchId: m.id,
+          k: 'insert',
+          table: 'goals',
+          values: { id: newId(), match_id: m.id, player_id: p.id, team_id: p.team_id, minute },
+        },
+        {
+          matchId: m.id,
+          k: 'update',
+          table: 'matches',
+          rowId: m.id,
+          values: { [key]: m[key] + 1, status: m.status === 'a_venir' ? 'en_direct' : m.status },
+        },
+      );
     }
-    return run(() =>
-      backend.update('matches', m.id, { cards: [...cards, { player_id: p.id, color: mode === 'jaune' ? 'J' : 'R', minute }] }),
-    );
+    return act({ cards: [...cards, { player_id: p.id, color: mode === 'jaune' ? 'J' : 'R', minute }] });
   };
 
-  const removeGoal = (goalId: string, teamId: string) =>
-    run(async () => {
-      await backend.remove('goals', goalId);
-      const key = scoreKey(teamId);
-      await backend.update('matches', m.id, { [key]: Math.max(0, m[key] - 1) });
-    });
+  const removeGoal = (goalId: string, teamId: string) => {
+    const key = scoreKey(teamId);
+    enqueue(
+      { matchId: m.id, k: 'remove', table: 'goals', rowId: goalId },
+      { matchId: m.id, k: 'update', table: 'matches', rowId: m.id, values: { [key]: Math.max(0, m[key] - 1) } },
+    );
+  };
   const removeOwnGoal = (i: number) => {
     const g = ownGoals[i];
     const key = scoreKey(g.team_id);
-    return run(() => backend.update('matches', m.id, { own_goals: ownGoals.filter((_, k) => k !== i), [key]: Math.max(0, m[key] - 1) }));
+    return act({ own_goals: ownGoals.filter((_, k) => k !== i), [key]: Math.max(0, m[key] - 1) });
   };
-  const removeCard = (i: number) => run(() => backend.update('matches', m.id, { cards: cards.filter((_, k) => k !== i) }));
+  const removeCard = (i: number) => act({ cards: cards.filter((_, k) => k !== i) });
   const setScore = (side: 'home' | 'away', delta: number) => {
     const key = side === 'home' ? 'home_score' : 'away_score';
-    return run(() => backend.update('matches', m.id, { [key]: Math.max(0, m[key] + delta) }));
+    return act({ [key]: Math.max(0, m[key] + delta) });
   };
 
   // Feuille de match : buts, CSC et cartons dans l'ordre
@@ -160,14 +198,24 @@ export default function AdminMatch() {
   const tab = { home: pens ? Number(pens[1]) : 0, away: pens ? Number(pens[2]) : 0 };
   const setTab = (side: 'home' | 'away', d: number) => {
     const next = { ...tab, [side]: Math.max(0, tab[side] + d) };
-    return run(() =>
-      backend.update('matches', m.id, { penalties: next.home || next.away ? `${next.home}–${next.away} aux tirs au but` : null }),
-    );
+    return act({ penalties: next.home || next.away ? `${next.home}–${next.away} aux tirs au but` : null });
   };
 
   return (
     <Screen>
       <Stack.Screen options={{ title: m.stage }} />
+
+      {/* Réseau coupé : les actions sont gardées et partiront toutes seules */}
+      {sync.pending > 0 && (
+        <View style={[styles.syncBar, sync.offline && styles.syncBarOff]}>
+          <Ionicons name={sync.offline ? 'cloud-offline' : 'cloud-upload'} size={16} color={sync.offline ? '#FFB347' : C.muted} />
+          <Text style={styles.syncText}>
+            {sync.offline
+              ? `Pas de réseau · ${sync.pending} action${sync.pending > 1 ? 's' : ''} gardée${sync.pending > 1 ? 's' : ''}, envoi automatique dès le retour du réseau`
+              : `Envoi de ${sync.pending} action${sync.pending > 1 ? 's' : ''}…`}
+          </Text>
+        </View>
+      )}
 
       {/* Tableau d'affichage : score et chrono */}
       <View style={styles.board}>
@@ -204,10 +252,7 @@ export default function AdminMatch() {
               {DURATIONS.map((d) => {
                 const on = durationOf(m) === d;
                 return (
-                  <Pressable
-                    key={d}
-                    onPress={() => run(() => backend.update('matches', m.id, { duration_min: d }))}
-                    style={[styles.dur, on && styles.durOn]}>
+                  <Pressable key={d} onPress={() => act({ duration_min: d })} style={[styles.dur, on && styles.durOn]}>
                     <Text style={[styles.durText, on && { color: '#1B1405' }]}>{d}′</Text>
                   </Pressable>
                 );
@@ -229,13 +274,7 @@ export default function AdminMatch() {
               <BoardButton label="Reprendre" icon="play" go onPress={resume} />
             ))}
           {m.status === 'en_direct' && <BoardButton label="Fin du match" icon="flag" onPress={finish} />}
-          {m.status === 'termine' && (
-            <BoardButton
-              label="Rouvrir le match"
-              icon="refresh"
-              onPress={() => run(() => backend.update('matches', m.id, { status: 'en_direct' }))}
-            />
-          )}
+          {m.status === 'termine' && <BoardButton label="Rouvrir le match" icon="refresh" onPress={() => act({ status: 'en_direct' })} />}
         </Row>
       </View>
 
@@ -537,6 +576,17 @@ const PAPER = '#F3EFE6';
 const GOLD = '#D8B25A';
 
 const styles = StyleSheet.create({
+  syncBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.sm,
+    padding: S.sm,
+    borderRadius: R.md,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    marginBottom: S.sm,
+  },
+  syncBarOff: { backgroundColor: 'rgba(255,179,71,0.12)', borderWidth: 1, borderColor: 'rgba(255,179,71,0.35)' },
+  syncText: { color: C.text, fontSize: 12, flex: 1 },
   board: { backgroundColor: NIGHT, borderRadius: R.md, padding: S.lg, borderBottomWidth: 4, borderBottomColor: '#D0202E', gap: 6 },
   stage: { color: '#A39E93', fontWeight: '800', fontSize: 12, letterSpacing: 1.4 },
   livePill: {

@@ -58,6 +58,8 @@ export const PRIVACY: LegalSection[] = [
       "Ce que tu publies : photos, vidéos, commentaires, « j'aime », votes et pronos.",
       "Tes inscriptions aux tournois et aux fives : nom, téléphone (pour que l'organisation te joigne), message éventuel et statut du paiement. Le paiement lui-même se fait chez Revolut : nous ne voyons jamais tes coordonnées bancaires.",
       "Si tu les acceptes, un identifiant de notifications pour t'envoyer les alertes de l'appli.",
+      "En cas de bug, un rapport technique (message d'erreur, écran, type de téléphone, version de l'appli), relié à ton compte, pour corriger le problème. Il ne contient ni tes photos ni tes messages.",
+      "Si tu l'autorises, l'appli ajoute à ton calendrier les tournois et fives auxquels tu t'inscris. Elle ne lit pas ton calendrier.",
     ],
   },
   {
@@ -69,7 +71,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Qui peut les voir',
     paragraphs: [
-      'Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone et le statut de tes paiements ne sont visibles que par toi et par les organisateurs de la FIFAC.',
+      'Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone et le statut de tes paiements ne sont visibles que par toi et par les organisateurs de la FIFAC. Les rapports de bugs ne sont lus que par le président.',
       "Tes pronos restent cachés jusqu'au début du match ou à la fermeture du pari.",
     ],
   },

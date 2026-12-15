@@ -1,13 +1,7 @@
 export type TournamentStatus = 'a_venir' | 'en_cours' | 'termine';
 export type MatchStatus = 'a_venir' | 'en_direct' | 'termine';
 export type Position = 'Gardien' | 'Défenseur' | 'Milieu' | 'Attaquant';
-export type AwardCategory =
-  | 'soulier_or'
-  | 'mvp_finale'
-  | 'meilleur_gardien'
-  | 'meilleur_defenseur'
-  | 'meilleur_passeur'
-  | 'meilleur_coach';
+export type AwardCategory = 'soulier_or' | 'mvp_finale' | 'meilleur_gardien' | 'meilleur_defenseur' | 'meilleur_passeur' | 'meilleur_coach';
 export type ArticleCategory = 'une' | 'communique' | 'satire' | 'fsf';
 
 export interface Tournament {
@@ -89,6 +83,7 @@ export interface Article {
   published_at: string;
   video_url?: string | null; // vidéo envoyée (Foot Sans Filtre)
   video_ratio?: number | null; // largeur / hauteur de la vidéo (0,56 pour une vidéo verticale de téléphone)
+  poster_url?: string | null; // image d'aperçu de la vidéo
   link_url?: string | null; // ou lien (clip Twitch, YouTube…)
   pages?: string[] | null; // pages de la une, en images (sinon intégrées à l'appli)
   pdf_url?: string | null; // la une en PDF (importée par le président)
@@ -445,12 +440,26 @@ export interface MatchPrivate {
 }
 
 /** Fil photos */
+/** Rapport d'erreur de l'appli (lu par le président pour corriger les bugs). */
+export interface AppError {
+  id: string;
+  user_id: string | null;
+  message: string;
+  stack: string | null;
+  screen: string | null;
+  platform: string | null;
+  app_version: string | null;
+  fatal: boolean;
+  created_at: string;
+}
+
 export interface Photo {
   id: string;
   user_id: string;
   image_url: string; // photo, ou vidéo si media_type = 'video'
   media_type?: 'image' | 'video' | null;
   video_ratio?: number | null; // largeur / hauteur de la vidéo
+  poster_url?: string | null; // image d'aperçu de la vidéo
   caption: string | null;
   tournament_id: string | null;
   five_id: string | null;

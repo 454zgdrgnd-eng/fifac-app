@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
+import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { Platform } from 'react-native';
 
 import { setBusy } from './busy';
@@ -72,5 +73,25 @@ export async function prepareUpload(bucket: string, path: string, uri: string, c
     return { path: withExt(path, 'jpg'), uri: saved.uri, contentType: 'image/jpeg' };
   } catch {
     return original;
+  }
+}
+
+/**
+ * Image d'aperçu d'une vidéo (prise à 1 seconde), petite et compressée. Affichée dans le fil à la place de la vidéo
+ * tant qu'on n'appuie pas sur ▶. Null si ce n'est pas possible (sur le web, par exemple).
+ */
+export async function makePoster(videoUri: string): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  try {
+    const shot = await getThumbnailAsync(videoUri, { time: 1000, quality: 0.8 }).catch(() =>
+      getThumbnailAsync(videoUri, { time: 0, quality: 0.8 }),
+    );
+    const loaded = await ImageManipulator.manipulate(shot.uri).renderAsync();
+    const ctx = ImageManipulator.manipulate(shot.uri);
+    if (Math.max(loaded.width, loaded.height) > 960) ctx.resize(loaded.width >= loaded.height ? { width: 960 } : { height: 960 });
+    const saved = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
+    return saved.uri;
+  } catch {
+    return null;
   }
 }

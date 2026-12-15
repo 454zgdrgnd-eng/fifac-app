@@ -158,7 +158,7 @@ function VideoPost({ a, admin, onDeleted }: { a: Article; admin: boolean; onDele
       <Text style={styles.official}>OFFICIEL FIFAC</Text>
       <Text style={styles.phrase}>{a.title}</Text>
       {a.video_url ? (
-        <VideoPlayer uri={a.video_url} ratio={a.video_ratio} />
+        <VideoPlayer uri={a.video_url} ratio={a.video_ratio} poster={a.poster_url} />
       ) : a.link_url ? (
         <Button title="Voir le clip" icon="play-circle" onPress={() => WebBrowser.openBrowserAsync(a.link_url!)} />
       ) : null}

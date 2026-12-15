@@ -70,7 +70,7 @@ export default function NewPhoto() {
     <Screen>
       {asset?.video ? (
         <View style={{ gap: S.sm }}>
-          <VideoPlayer uri={asset.uri} ratio={asset.ratio} maxHeight={420} />
+          <VideoPlayer uri={asset.uri} ratio={asset.ratio} maxHeight={420} lazy={false} />
           <Button title="Changer de vidéo" icon="swap-horizontal" variant="ghost" onPress={() => pick(false)} />
         </View>
       ) : asset ? (

@@ -9,6 +9,7 @@ import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { CATEGORY_LABELS, type ArticleCategory } from '@/lib/types';
 import { canCompressVideo } from '@/lib/subject-lift';
+import { makePoster } from '@/lib/media';
 
 export default function AdminArticle() {
   const ok = useAdminGuard();
@@ -52,9 +53,13 @@ export default function AdminArticle() {
     setBusy(true);
     try {
       let video_url: string | null = null;
+      let poster_url: string | null = null;
       if (fsf && video) {
         const ext = video.mime.includes('quicktime') ? 'mov' : 'mp4';
-        video_url = await backend.upload('videos', `fsf/${Date.now()}.${ext}`, video.uri, video.mime);
+        const stamp = Date.now();
+        const poster = await makePoster(video.uri);
+        video_url = await backend.upload('videos', `fsf/${stamp}.${ext}`, video.uri, video.mime);
+        poster_url = poster ? await backend.upload('videos', `fsf/${stamp}-poster.jpg`, poster, 'image/jpeg').catch(() => null) : null;
       }
       // Pages de la une (images), envoyées dans l'ordre choisi
       const pageUrls: string[] = [];
@@ -65,6 +70,7 @@ export default function AdminArticle() {
       await backend.insert('articles', {
         pages: pageUrls.length ? pageUrls : null,
         video_url,
+        poster_url,
         link_url: fsf && link.trim() ? link.trim() : null,
         category,
         title: title.trim(),

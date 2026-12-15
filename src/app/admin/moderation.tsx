@@ -47,7 +47,7 @@ export default function Moderation() {
               {count(reports)}
             </T>
           </Row>
-          {p.media_type === 'video' ? <VideoPlayer uri={p.image_url} ratio={p.video_ratio} maxHeight={360} /> : <PhotoImage url={p.image_url} />}
+          {p.media_type === 'video' ? <VideoPlayer uri={p.image_url} ratio={p.video_ratio} poster={p.poster_url} maxHeight={360} /> : <PhotoImage url={p.image_url} />}
           {!!p.caption && <T>« {p.caption} »</T>}
           <Row style={{ gap: S.sm }}>
             <View style={{ flex: 1 }}>

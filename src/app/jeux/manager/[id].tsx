@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -12,9 +12,12 @@ import { fmtFiveDate } from '@/lib/fives';
 import {
   budgetLeft,
   closeMercato,
+  deleteLeague,
   freeSign,
   getLeague,
+  leaveLeague,
   releasePlayer,
+  roundsFor,
   saveLineup,
   setBid,
   SLOTS,
@@ -107,8 +110,8 @@ function Mercato({ b, run }: { b: LeagueBundle; run: Run }) {
           </T>
         </Row>
         <T variant="small" style={{ color: C.muted }}>
-          {nBids} joueur{nBids > 1 ? 's' : ''} visé{nBids > 1 ? 's' : ''}. Vise plus que {MANAGER.squadMin} : si un autre manager offre plus, tu perds le joueur.
-          Effectif max : {MANAGER.squadMax}. Prends au moins un gardien !
+          {nBids} joueur{nBids > 1 ? 's' : ''} visé{nBids > 1 ? 's' : ''}. Vise plus que {MANAGER.squadMin} : si un autre manager offre
+          plus, tu perds le joueur. Effectif max : {MANAGER.squadMax}. Prends au moins un gardien !
         </T>
         <Button title="Enregistrer mes offres" icon="cash-outline" onPress={saveAll} disabled={!Object.keys(edits).length || over} />
       </Card>
@@ -145,7 +148,9 @@ function Managers({ b, run }: { b: LeagueBundle; run: Run }) {
           title="Partager le code"
           icon="share-outline"
           variant="ghost"
-          onPress={() => Share.share({ message: `Rejoins ma ligue FIFAC Manager « ${b.league.name} » avec le code ${b.league.code} 🔥` }).catch(() => {})}
+          onPress={() =>
+            Share.share({ message: `Rejoins ma ligue FIFAC Manager « ${b.league.name} » avec le code ${b.league.code} 🔥` }).catch(() => {})
+          }
         />
       </Card>
       <Card style={{ gap: S.sm }}>
@@ -167,7 +172,9 @@ function Managers({ b, run }: { b: LeagueBundle; run: Run }) {
           icon="flag"
           disabled={b.members.length < MANAGER.minManagers}
           onPress={() =>
-            confirm('Clôturer le mercato ?', 'Les offres seront dévoilées et chaque joueur ira au plus offrant.', () => run(() => closeMercato(b)))
+            confirm('Clôturer le mercato ?', 'Les offres seront dévoilées et chaque joueur ira au plus offrant.', () =>
+              run(() => closeMercato(b)),
+            )
           }
         />
       )}
@@ -176,53 +183,144 @@ function Managers({ b, run }: { b: LeagueBundle; run: Run }) {
           Il faut au moins {MANAGER.minManagers} managers pour lancer la ligue ({b.members.length} pour l&apos;instant).
         </T>
       )}
+      {b.members.length >= 2 && (
+        <T variant="small" style={{ color: C.muted }}>
+          Avec {b.members.length} managers : {roundsFor(b.members.length)} journées (tout le monde s&apos;affronte à l&apos;aller puis au
+          retour, une journée par five noté).
+        </T>
+      )}
+      {/* Pendant le mercato seulement : une ligue lancée ne peut plus être supprimée ni quittée */}
+      {b.isCreator ? (
+        <Button
+          title="Supprimer la ligue"
+          icon="trash-outline"
+          variant="danger"
+          onPress={() =>
+            confirm('Supprimer la ligue ?', 'Les équipes et les offres de tous les managers seront effacées.', async () => {
+              await run(() => deleteLeague(b));
+              router.back();
+            })
+          }
+        />
+      ) : (
+        !!b.mine && (
+          <Button
+            title="Quitter la ligue"
+            icon="exit-outline"
+            variant="ghost"
+            onPress={() =>
+              confirm('Quitter la ligue ?', 'Tes offres seront retirées.', async () => {
+                await run(() => leaveLeague(b));
+                router.back();
+              })
+            }
+          />
+        )
+      )}
     </>
+  );
+}
+
+/** Avancement de la saison : journée en cours, phase, fin estimée ; champion une fois terminée. */
+function SeasonBanner({ b }: { b: LeagueBundle }) {
+  if (b.champion) {
+    return (
+      <Card gold style={{ alignItems: 'center', gap: S.xs }}>
+        <Ionicons name="trophy" size={40} color={C.gold} />
+        <T variant="label" style={{ color: C.gold }}>
+          Saison terminée · Champion
+        </T>
+        <T variant="h2" style={{ textAlign: 'center' }}>
+          {b.champion.member.team_name}
+        </T>
+        <T style={{ color: C.muted }}>
+          {b.champion.member.pseudo} · {b.champion.points} pts
+        </T>
+      </Card>
+    );
+  }
+  if (!b.totalRounds) return null;
+  const done = b.journees.length;
+  const half = b.totalRounds / 2;
+  const left = b.totalRounds - done;
+  // À partir du dernier five joué (ou du lancement), une journée par semaine
+  const from = b.journees.length ? b.journees[b.journees.length - 1].five.date : b.league.started_at;
+  const end = from
+    ? new Date(new Date(from).getTime() + left * 7 * 86_400_000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+    : null;
+  return (
+    <Card style={{ gap: 4 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T style={{ fontWeight: '800' }}>
+          Journée {Math.min(done + 1, b.totalRounds)} / {b.totalRounds}
+        </T>
+        <Pill label={done < half ? 'Phase aller' : 'Phase retour'} color={C.gold} />
+      </Row>
+      <View style={styles.progress}>
+        <View style={[styles.progressFill, { width: `${(done / b.totalRounds) * 100}%` }]} />
+      </View>
+      {!!end && (
+        <T variant="small" style={{ color: C.muted }}>
+          Fin estimée vers le {end} (avec un five noté par semaine)
+        </T>
+      )}
+    </Card>
   );
 }
 
 /* ---------------- Saison ---------------- */
 
 function Standings({ b }: { b: LeagueBundle }) {
-  if (!b.journees.length) return <Empty icon="trophy-outline" title="Première journée à venir" text="Le classement démarre après le prochain five noté." />;
+  if (!b.journees.length)
+    return (
+      <>
+        <SeasonBanner b={b} />
+        <Empty icon="trophy-outline" title="Première journée à venir" text="Le classement démarre après le prochain five noté." />
+      </>
+    );
   return (
-    <Card style={{ paddingHorizontal: S.md }}>
-      <Row style={styles.headRow}>
-        <Text style={[styles.h, { flex: 1 }]}>Équipe</Text>
-        {['J', 'G', 'N', 'P', 'Diff', 'Pts'].map((h) => (
-          <Text key={h} style={[styles.h, styles.cell]}>
-            {h}
-          </Text>
-        ))}
-      </Row>
-      {b.standings.map((r, i) => (
-        <Row key={r.member.id} style={{ paddingVertical: 6 }}>
-          <Row style={{ flex: 1 }}>
-            <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
-            <View style={{ flex: 1 }}>
-              <T numberOfLines={1} style={{ fontWeight: r.member.user_id === b.me ? '900' : '600' }}>
-                {r.member.team_name}
-              </T>
-              <T variant="small" style={{ color: C.faint }} numberOfLines={1}>
-                {r.member.pseudo}
-              </T>
-            </View>
-          </Row>
-          {[r.played, r.won, r.drawn, r.lost, r.gf - r.ga].map((v, j) => (
-            <Text key={j} style={[styles.v, styles.cell]}>
-              {j === 4 && v > 0 ? `+${v}` : v}
+    <>
+      <SeasonBanner b={b} />
+      <Card style={{ paddingHorizontal: S.md }}>
+        <Row style={styles.headRow}>
+          <Text style={[styles.h, { flex: 1 }]}>Équipe</Text>
+          {['J', 'G', 'N', 'P', 'Diff', 'Pts'].map((h) => (
+            <Text key={h} style={[styles.h, styles.cell]}>
+              {h}
             </Text>
           ))}
-          <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900' }]}>{r.points}</Text>
         </Row>
-      ))}
-    </Card>
+        {b.standings.map((r, i) => (
+          <Row key={r.member.id} style={{ paddingVertical: 6 }}>
+            <Row style={{ flex: 1 }}>
+              <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+              <View style={{ flex: 1 }}>
+                <T numberOfLines={1} style={{ fontWeight: r.member.user_id === b.me ? '900' : '600' }}>
+                  {r.member.team_name}
+                </T>
+                <T variant="small" style={{ color: C.faint }} numberOfLines={1}>
+                  {r.member.pseudo}
+                </T>
+              </View>
+            </Row>
+            {[r.played, r.won, r.drawn, r.lost, r.gf - r.ga].map((v, j) => (
+              <Text key={j} style={[styles.v, styles.cell]}>
+                {j === 4 && v > 0 ? `+${v}` : v}
+              </Text>
+            ))}
+            <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900' }]}>{r.points}</Text>
+          </Row>
+        ))}
+      </Card>
+    </>
   );
 }
 
 function Journees({ b }: { b: LeagueBundle }) {
   const [j, setJ] = useState<number | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  if (!b.journees.length) return <Empty icon="calendar-outline" title="Pas encore de journée" text="Une journée = un five noté par les organisateurs." />;
+  if (!b.journees.length)
+    return <Empty icon="calendar-outline" title="Pas encore de journée" text="Une journée = un five noté par les organisateurs." />;
   const cur = b.journees[j ?? b.journees.length - 1];
   const team = (u: string | null) => b.members.find((m) => m.user_id === u)?.team_name ?? 'Exempt';
   const pseudo = (pid: string) => b.pool.find((p) => p.id === pid)?.pseudo ?? '—';
@@ -238,7 +336,9 @@ function Journees({ b }: { b: LeagueBundle }) {
         }}
         options={b.journees.map((x) => ({ value: String(x.index), label: `J${x.index + 1}` }))}
       />
-      <T style={{ color: C.muted, textTransform: 'capitalize' }}>{fmtFiveDate(cur.five.date)}</T>
+      <T style={{ color: C.muted }}>
+        Phase {cur.leg} · <Text style={{ textTransform: 'capitalize' }}>{fmtFiveDate(cur.five.date)}</Text>
+      </T>
       {cur.fixtures.map((f, i) => (
         <Card key={i} onPress={() => setOpen(open === i ? null : i)} style={{ gap: S.sm }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -387,7 +487,9 @@ function MyTeam({ b, run }: { b: LeagueBundle; run: Run }) {
               </T>
               <Pressable
                 hitSlop={8}
-                onPress={() => confirm(`Libérer ${p.pseudo} ?`, 'Il redevient libre. Tu ne récupères pas ta mise.', () => run(() => releasePlayer(s.id)))}>
+                onPress={() =>
+                  confirm(`Libérer ${p.pseudo} ?`, 'Il redevient libre. Tu ne récupères pas ta mise.', () => run(() => releasePlayer(s.id)))
+                }>
                 <Ionicons name="close-circle-outline" size={20} color={C.live} />
               </Pressable>
             </Row>
@@ -395,7 +497,12 @@ function MyTeam({ b, run }: { b: LeagueBundle; run: Run }) {
         })}
       </Card>
       {squad.length < MANAGER.squadMax && (
-        <Button title={recruit ? 'Fermer' : `Recruter un joueur libre (${MANAGER.freeSigningPrice} pièce)`} icon="person-add-outline" variant="ghost" onPress={() => setRecruit(!recruit)} />
+        <Button
+          title={recruit ? 'Fermer' : `Recruter un joueur libre (${MANAGER.freeSigningPrice} pièce)`}
+          icon="person-add-outline"
+          variant="ghost"
+          onPress={() => setRecruit(!recruit)}
+        />
       )}
       {recruit && (
         <Card style={{ gap: S.sm }}>
@@ -428,6 +535,8 @@ function PlayerLabel({ p, coming }: { p: PoolPlayer; coming?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  progress: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginVertical: 4 },
+  progressFill: { height: '100%', backgroundColor: C.gold, borderRadius: 3 },
   search: {
     backgroundColor: C.card,
     borderWidth: 1,

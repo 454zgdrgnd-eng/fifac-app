@@ -44,6 +44,7 @@ export interface Fixture {
 
 export interface Journee {
   index: number;
+  leg: 'aller' | 'retour';
   five: Five;
   fixtures: Fixture[];
   lineups: Record<string, string[]>; // user_id -> 5 joueurs alignés
@@ -73,13 +74,15 @@ export interface LeagueBundle {
   ratings: FiveRating[];
   journees: Journee[];
   standings: StandingRow[];
+  totalRounds: number; // journées de la saison (aller + retour)
+  finished: boolean; // toutes les journées jouées : classement figé
+  champion: StandingRow | null;
   nextFive: Five | null; // five pour lequel on compose
   nextSignups: string[]; // inscrits au prochain five
   myLineup: string[] | null;
 }
 
-const randomCode = () =>
-  Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
+const randomCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
 
 export async function getMyLeagues() {
   const me = await backend.userId();
@@ -132,6 +135,20 @@ export async function joinLeague(code: string, teamName: string) {
 }
 
 /* ---------- Calculs ---------- */
+
+/** Nombre de journées d'une ligue : tout le monde affronte tout le monde, à l'aller puis au retour. */
+export const roundsFor = (managers: number) => {
+  const n = managers % 2 ? managers + 1 : managers; // nombre impair : un exempt par journée
+  return n < 2 ? 0 : 2 * (n - 1);
+};
+
+/** Affiches d'une journée : phase aller, puis phase retour avec domicile et extérieur inversés. */
+function fixturesFor(ids: string[], round: number): { leg: 'aller' | 'retour'; pairs: [string, string | null][] } {
+  const half = roundsFor(ids.length) / 2;
+  const leg = round < half ? 'aller' : 'retour';
+  const base = pairings(ids, half ? round % half : 0);
+  return { leg, pairs: leg === 'aller' ? base : base.map(([h, a]) => (a ? [a, h] : [h, a])) };
+}
 
 /** Appariements « toutes rondes » : chaque journée, chacun affronte un adversaire différent. */
 function pairings(ids: string[], round: number): [string, string | null][] {
@@ -190,7 +207,10 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   // Journées = fives notés depuis le début de la ligue
   const ratedFiveIds = new Set(ratings.map((r) => r.five_id));
   const started = league.started_at ? new Date(league.started_at).getTime() : Infinity;
-  const played = fives.filter((f) => ratedFiveIds.has(f.id) && new Date(f.date).getTime() >= started);
+  const totalRounds = roundsFor(members.length);
+  // La saison s'arrête après la dernière journée retour : les fives suivants ne comptent plus
+  const played = fives.filter((f) => ratedFiveIds.has(f.id) && new Date(f.date).getTime() >= started).slice(0, totalRounds);
+  const finished = league.status !== 'mercato' && totalRounds > 0 && played.length >= totalRounds;
   const ids = mv.map((m) => m.user_id);
 
   const squadOf = (u: string) => squads.filter((s) => s.user_id === u).map((s) => s.player_id);
@@ -215,12 +235,13 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
     const lu: Record<string, string[]> = {};
     ids.forEach((u) => (lu[u] = lineupFor(u, five.date)));
     const total = (u: string) => lu[u].reduce((a, pid) => a + (pid ? rate(pid) : 0), 0);
-    const fixtures = pairings(ids, index).map(([h, a]) => {
+    const { leg, pairs } = fixturesFor(ids, index);
+    const fixtures = pairs.map(([h, a]) => {
       const ht = total(h);
       const at = a ? total(a) : 0;
       return { home: h, away: a, homeTotal: ht, awayTotal: at, homeGoals: goalsFromTotal(ht), awayGoals: a ? goalsFromTotal(at) : 0 };
     });
-    return { index, five, fixtures, lineups: lu };
+    return { index, leg, five, fixtures, lineups: lu };
   });
 
   // Classement
@@ -256,16 +277,20 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
       }
     }),
   );
-  const standings = [...table.values()].sort(
-    (x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.total - x.total,
-  );
+  const standings = [...table.values()].sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.total - x.total);
 
-  // Prochain five (pas encore noté, pas encore passé de plus de 3 h)
-  const nextFive = fives.find((f) => !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ?? null;
+  // Prochain five (pas encore noté, pas encore passé de plus de 3 h) ; plus rien à composer une fois la saison finie
+  const nextFive = finished
+    ? null
+    : (fives.find((f) => !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ?? null);
+  // Fin de saison : le créateur passe la ligue en « Terminée » (une seule fois)
+  if (finished && league.status !== 'termine' && league.created_by === me) {
+    backend.update('manager_leagues', league.id, { status: 'termine' }).catch(() => {});
+  }
   const nextSignups = nextFive
     ? (await backend.list<FiveSignup>('five_signups', { eq: { five_id: nextFive.id } })).flatMap((s) => (s.user_id ? [s.user_id] : []))
     : [];
-  const myLineup = me && nextFive ? lineups.find((l) => l.user_id === me && l.five_id === nextFive.id)?.players ?? null : null;
+  const myLineup = me && nextFive ? (lineups.find((l) => l.user_id === me && l.five_id === nextFive.id)?.players ?? null) : null;
 
   return {
     league,
@@ -279,6 +304,9 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
     ratings,
     journees,
     standings,
+    totalRounds,
+    finished,
+    champion: finished ? (standings[0] ?? null) : null,
     nextFive,
     nextSignups,
     myLineup,
@@ -349,4 +377,22 @@ export async function saveLineup(b: LeagueBundle, players: string[]) {
   });
   if (existing[0]) await backend.update('manager_lineups', existing[0].id, { players });
   else await backend.insert('manager_lineups', { league_id: b.league.id, user_id: b.me, five_id: b.nextFive.id, players });
+}
+
+/* ---------- Supprimer / quitter (pendant le mercato seulement) ---------- */
+
+/** Le créateur supprime sa ligue tant qu'elle n'est pas lancée (pas assez de monde, erreur…). */
+export async function deleteLeague(b: LeagueBundle) {
+  if (!b.isCreator) throw new FriendlyError('Seul le créateur peut supprimer la ligue.');
+  if (b.league.status !== 'mercato') throw new FriendlyError('Une ligue lancée ne peut plus être supprimée.');
+  await backend.remove('manager_leagues', b.league.id);
+}
+
+/** Un manager quitte la ligue pendant le mercato (ses offres partent avec lui). */
+export async function leaveLeague(b: LeagueBundle) {
+  if (!b.mine) return;
+  if (b.isCreator) throw new FriendlyError('Le créateur ne peut pas quitter sa ligue : il peut la supprimer.');
+  if (b.league.status !== 'mercato') throw new FriendlyError('Une ligue lancée ne peut plus être quittée.');
+  for (const bid of b.myBids) await backend.remove('manager_bids', bid.id);
+  await backend.remove('manager_members', b.mine.id);
 }

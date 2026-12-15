@@ -97,9 +97,9 @@ export default function Classements() {
             </T>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
+              <Text style={[styles.h, styles.cell]}>Buts</Text>
               <Text style={[styles.h, styles.cell]}>MJ</Text>
               <Text style={[styles.h, styles.cell]}>Ratio</Text>
-              <Text style={[styles.h, styles.cell]}>Buts</Text>
             </Row>
             {data.soulierDor.slice(0, 20).map((p, i) => (
               <Pressable key={p.key} onPress={() => open(p)}>
@@ -111,9 +111,9 @@ export default function Classements() {
                       {p.name}
                     </T>
                   </View>
+                  <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900', fontSize: 18 }]}>{p.goals}</Text>
                   <Text style={[styles.v, styles.cell]}>{p.matches}</Text>
                   <Text style={[styles.v, styles.cell]}>{p.matches ? (p.goals / p.matches).toFixed(1) : '–'}</Text>
-                  <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900', fontSize: 18 }]}>{p.goals}</Text>
                 </Row>
               </Pressable>
             ))}
@@ -134,9 +134,12 @@ export default function Classements() {
                 <T style={{ color: C.muted }}>Aucun but cette saison pour l&apos;instant.</T>
               ))}
             {!!data.soulierDor.length && (
-              <T variant="small" style={{ color: C.faint }}>
-                MJ : matchs joués · Ratio : buts par match
-              </T>
+              <Legend
+                items={[
+                  ['MJ', 'matchs joués'],
+                  ['Ratio', 'buts par match'],
+                ]}
+              />
             )}
           </Card>
         </>
@@ -194,9 +197,14 @@ export default function Classements() {
                     </Row>
                   </Pressable>
                 ))}
-              <T variant="small" style={{ color: C.faint }}>
-                MJ : matchs joués · CS : clean sheets · BE : buts encaissés · Moy. : encaissés par match
-              </T>
+              <Legend
+                items={[
+                  ['MJ', 'matchs joués'],
+                  ['CS', 'clean sheets (matchs sans encaisser)'],
+                  ['BE', 'buts encaissés'],
+                  ['Moy.', 'buts encaissés par match'],
+                ]}
+              />
             </Card>
           )}
         </>
@@ -233,11 +241,36 @@ function keeperLine(p: SeasonPlayer) {
 
 function StatsLegend({ keeper }: { keeper?: boolean }) {
   return (
-    <T variant="small" style={{ color: C.faint }}>
-      {keeper
-        ? 'CS : clean sheets · MOTM : homme du match · TOTW : équipe de la semaine · GOTM : gardien du mois'
-        : 'MOTM : homme du match · TOTW : équipe de la semaine · POTM : joueur du mois · CS : clean sheets (gardiens)'}
-    </T>
+    <Legend
+      items={
+        keeper
+          ? [
+              ['CS', 'clean sheets (matchs sans encaisser)'],
+              ['MOTM', 'homme du match'],
+              ['TOTW', 'équipe de la semaine'],
+              ['GOTM', 'gardien du mois'],
+            ]
+          : [
+              ['MOTM', 'homme du match'],
+              ['TOTW', 'équipe de la semaine'],
+              ['POTM', 'joueur du mois'],
+              ['CS', 'clean sheets (gardiens)'],
+            ]
+      }
+    />
+  );
+}
+
+/** Légende des abréviations : une par ligne. */
+function Legend({ items }: { items: [string, string][] }) {
+  return (
+    <View style={{ gap: 2, marginTop: S.xs }}>
+      {items.map(([abbr, meaning]) => (
+        <T key={abbr} variant="small" style={{ color: C.faint }}>
+          <Text style={{ fontWeight: '800', color: C.muted }}>{abbr}</Text> : {meaning}
+        </T>
+      ))}
+    </View>
   );
 }
 

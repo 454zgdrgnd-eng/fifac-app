@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { Platform } from 'react-native';
 
-import { setBusy } from './busy';
+import { getBusy, setBusy } from './busy';
 import { compressVideo } from './subject-lift';
 
 /** Taille maximale d'un fichier envoyé (limite du serveur), avec un peu de marge. */
@@ -40,15 +40,17 @@ export async function prepareUpload(bucket: string, path: string, uri: string, c
 
   if (contentType.startsWith('video/')) {
     const official = bucket === 'videos';
+    // Message « en cours » : celui de l'écran qui publie est remis après la compression
+    const prev = getBusy();
     setBusy('Compression de la vidéo…');
     const out = await compressVideo(uri, { maxSize: 1280, bitrate: official ? 2_500_000 : 1_800_000, maxBytes: MAX_BYTES });
     const result = out && out !== uri ? { path: withExt(path, 'mp4'), uri: out, contentType: 'video/mp4' } : original;
     if ((await sizeOf(result.uri)) > MAX_BYTES) {
-      setBusy(null);
+      setBusy(prev);
       throw new Error('Vidéo trop lourde, même compressée. Coupe le passage avant de la publier.');
     }
-    setBusy('Envoi de la vidéo…');
-    return { ...result, busy: true };
+    setBusy(prev ?? 'Envoi de la vidéo…');
+    return { ...result, busy: prev === null };
   }
 
   if (!contentType.startsWith('image/') || bucket === 'journal') return original;

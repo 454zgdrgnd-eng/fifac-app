@@ -1,30 +1,40 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Field, Loading, Screen, T } from '@/components/ui';
+import { Button, Field, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
-import { useLoad } from '@/hooks/use-load';
 import { VideoPlayer } from '@/components/video-player';
-import { getPhotoContexts, publishPhoto, type PickedMedia } from '@/lib/photos';
+import { setBusy as setOverlay } from '@/lib/busy';
+import { publishPhoto, type PickedMedia } from '@/lib/photos';
 import { canCompressVideo } from '@/lib/subject-lift';
 
-type Ctx = { kind: 'five' | 'tournament'; id: string } | null;
-
 export default function NewPhoto() {
-  const contexts = useLoad(getPhotoContexts);
   const [asset, setAsset] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState('');
-  const [ctx, setCtx] = useState<Ctx>(null);
   const [busy, setBusy] = useState(false);
+  // Un seul sélecteur à la fois (pas de double appui pendant que la galerie s'ouvre)
+  const picking = useRef(false);
 
   const pick = async (camera: boolean) => {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      await pickMedia(camera);
+    } finally {
+      picking.current = false;
+      setOverlay(null);
+    }
+  };
+
+  const pickMedia = async (camera: boolean) => {
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return toast('Appareil photo', "Autorise l'appareil photo dans les réglages pour prendre une photo ou une vidéo.");
     }
+    setOverlay(camera ? "Ouverture de l'appareil photo…" : 'Ouverture de la galerie…');
     // Photo recadrée en carré ; vidéo : on peut couper le passage (1 min maximum)
     const opts: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images', 'videos'],
@@ -34,9 +44,12 @@ export default function NewPhoto() {
       videoMaxDuration: 60,
       // Vidéos réduites en 720p sur iPhone : plus légères à envoyer, à stocker et à regarder
       videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+      // Pas de conversion avant de rendre la main : la galerie répond plus vite
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
     };
     const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets[0]) return;
+    setOverlay('Chargement…');
     const a = r.assets[0];
     const video = a.type === 'video';
     // Vidéo compressée avant l'envoi (iPhone) : on accepte des fichiers plus lourds au départ
@@ -53,15 +66,18 @@ export default function NewPhoto() {
   };
 
   const publish = async () => {
-    if (!asset) return;
+    if (!asset || busy) return;
     setBusy(true);
+    // Même voile « en cours » que pour la photo de profil, jusqu'à la fin de l'envoi
+    setOverlay(asset.video ? 'Envoi de la vidéo…' : 'Envoi de la photo…');
     try {
-      await publishPhoto(asset, caption, ctx);
+      await publishPhoto(asset, caption, null);
       toast('Publiée', asset.video ? 'Ta vidéo est dans le fil.' : 'Ta photo est dans le fil.');
       router.back();
     } catch (e) {
       toast('Publication impossible', e instanceof Error ? e.message : String(e));
     } finally {
+      setOverlay(null);
       setBusy(false);
     }
   };
@@ -85,24 +101,6 @@ export default function NewPhoto() {
         </View>
       )}
       <Field label="Légende" value={caption} onChangeText={setCaption} placeholder="Raconte le moment…" multiline maxLength={300} />
-      <T variant="label">C&apos;était pendant…</T>
-      {!contexts.data ? (
-        <Loading />
-      ) : (
-        <Card style={{ gap: S.sm }}>
-          {[{ kind: null, id: '', label: 'Rien de précis' }, ...contexts.data].map((c) => {
-            const on = (c.kind === null && !ctx) || (ctx?.id === c.id && ctx.kind === c.kind);
-            return (
-              <Pressable
-                key={`${c.kind}-${c.id}`}
-                onPress={() => setCtx(c.kind ? { kind: c.kind, id: c.id } : null)}
-                style={[styles.opt, on && styles.optOn]}>
-                <Text style={[styles.optText, on && { color: C.gold, fontWeight: '800' }]}>{c.label}</Text>
-              </Pressable>
-            );
-          })}
-        </Card>
-      )}
       <T variant="small" style={{ color: C.muted }}>
         Publie seulement des photos et vidéos où tout le monde est d&apos;accord pour apparaître. Les publications signalées sont vérifiées
         par la FIFAC.
@@ -126,7 +124,4 @@ const styles = StyleSheet.create({
     padding: S.xl,
     gap: S.md,
   },
-  opt: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md, backgroundColor: C.cardAlt },
-  optOn: { borderColor: C.gold, backgroundColor: C.goldSoft },
-  optText: { color: C.text },
 });

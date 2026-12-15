@@ -1180,3 +1180,10 @@ create policy "envoyer un rapport" on public.app_errors for insert to authentica
   with check (user_id = auth.uid());
 create policy "président lit les rapports" on public.app_errors for select using (public.is_admin());
 create policy "président efface les rapports" on public.app_errors for delete using (public.is_admin());
+
+-- =====================================================================
+--  Ligues Manager : suppression seulement pendant le mercato (sauf président)
+-- =====================================================================
+drop policy if exists "le créateur supprime" on public.manager_leagues;
+create policy "le créateur supprime" on public.manager_leagues for delete
+  using ((created_by = auth.uid() and status = 'mercato') or public.is_admin());

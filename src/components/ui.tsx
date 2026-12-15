@@ -366,6 +366,7 @@ export function ListRow({
   iconBg = C.goldSoft,
   iconColor = C.gold,
   title,
+  subtitle,
   value,
   onPress,
   left,
@@ -376,6 +377,8 @@ export function ListRow({
   iconBg?: string;
   iconColor?: string;
   title: string;
+  /** Deuxième ligne, plus petite, sous le titre. */
+  subtitle?: string | null;
   value?: string | null;
   onPress?: () => void;
   left?: ReactNode;
@@ -396,9 +399,20 @@ export function ListRow({
             <Ionicons name={icon} size={17} color={iconColor} />
           </View>
         ))}
-      <Text style={[styles.listTitle, danger && { color: C.live }]} numberOfLines={1}>
-        {title}
-      </Text>
+      {subtitle ? (
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.listTitle, { flex: 0 }, danger && { color: C.live }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 13 }} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        </View>
+      ) : (
+        <Text style={[styles.listTitle, danger && { color: C.live }]} numberOfLines={1}>
+          {title}
+        </Text>
+      )}
       {!!value && (
         <Text style={styles.listValue} numberOfLines={1}>
           {value}

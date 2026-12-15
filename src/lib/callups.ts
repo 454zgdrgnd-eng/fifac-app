@@ -1,5 +1,5 @@
 import { backend, FriendlyError } from './backend';
-import { notifyAll } from './push';
+import { notifyAll, notifyUsers } from './push';
 import type { Callup, CallupPlayer, Tournament } from './types';
 
 /**
@@ -66,10 +66,7 @@ export async function saveCallup(d: CallupDraft, tournamentName: string, existin
   for (const [i, p] of players.entries()) {
     await backend.insert('callup_players', { callup_id: id, name: p.name, profile_id: p.profile_id, role: p.role, position: i });
   }
-  if (!d.id) {
-    const title = d.final ? `🏆 Liste finale · ${tournamentName}` : `📣 Convocation n°${number} · ${tournamentName}`;
-    await notifyAll(title, 'Découvre les joueurs convoqués dans l’appli FIFAC.', `/convocations/${d.tournament_id}`).catch(() => {});
-  }
+  if (!d.id) await announce(d, number, tournamentName, players).catch(() => {});
 }
 
 export const deleteCallup = async (c: CallupView) => {
@@ -82,3 +79,54 @@ const newId = () =>
     const r = (Math.random() * 16) | 0;
     return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
+
+/* ---------- Notifications ---------- */
+
+/** « Euro 2027 — Sélection FIFAC » → « Euro 2027 » ; « l'Euro 2027 » / « la Copa Karim ». */
+const shortName = (name: string) => name.split(/\s+[—–-]\s+/)[0].trim();
+const withArticle = (name: string, prep: 'pour' | 'à') => {
+  const vowel = /^[aeiouyéèh]/i.test(name);
+  return prep === 'à' ? (vowel ? `à l'${name}` : `à la ${name}`) : vowel ? `pour l'${name}` : `pour la ${name}`;
+};
+
+/**
+ * Nouvelle convocation : l'annonce pour tous, puis un message personnel à chaque convoqué
+ * (« LE PRÉSIDENT T'A CONVOQUÉ ») et à chaque réserviste (« T'ES DANS LE GROUPE »).
+ */
+async function announce(d: CallupDraft, number: number, tournamentName: string, players: CallupDraft['players']) {
+  const name = shortName(tournamentName);
+  const url = `/convocations/${d.tournament_id}`;
+  if (d.final) {
+    await notifyAll(
+      "🏆 C'EST OFFICIEL. LA LISTE FINALE.",
+      `Ils vont défendre l'honneur de la FIFAC ${withArticle(name, 'à')}. Découvre les élus 🔥`,
+      url,
+    );
+  } else {
+    await notifyAll(
+      '🚨 LA LISTE EST TOMBÉE',
+      `Convocation n°${number} ${withArticle(name, 'pour')}. Ton nom y est ? Vérifie maintenant 👀`,
+      url,
+    );
+  }
+  const two = players.some((p) => p.role === 'equipe_b');
+  const when = d.event_date
+    ? ` Rassemblement le ${new Date(d.event_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${new Date(
+        d.event_date,
+      )
+        .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        .replace(':00', 'h')
+        .replace(':', 'h')}.`
+    : '';
+  const ids = (role: CallupPlayer['role']) => players.filter((p) => p.role === role && p.profile_id).map((p) => p.profile_id!);
+  for (const role of ['liste', 'equipe_b'] as const) {
+    const team = two ? `Équipe ${role === 'liste' ? 'A' : 'B'} ${withArticle(name, 'pour')}.` : `Convoqué ${withArticle(name, 'pour')}.`;
+    await notifyUsers(ids(role), "🎖️ LE PRÉSIDENT T'A CONVOQUÉ", `${team}${when} Ne nous déçois pas 😤`, url);
+  }
+  await notifyUsers(
+    ids('reserviste'),
+    "🕐 T'ES DANS LE GROUPE",
+    `Réserviste ${withArticle(name, 'pour')}. Reste prêt : un appel et tu entres 🔥`,
+    url,
+  );
+}

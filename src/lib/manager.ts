@@ -283,9 +283,13 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   const nextFive = finished
     ? null
     : (fives.find((f) => !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ?? null);
-  // Fin de saison : le créateur passe la ligue en « Terminée » (une seule fois)
+  // Fin de saison : le créateur passe la ligue en « Terminée » (une seule fois) et tous les managers apprennent le champion
   if (finished && league.status !== 'termine' && league.created_by === me) {
-    backend.update('manager_leagues', league.id, { status: 'termine' }).catch(() => {});
+    const champion = standings[0]?.member.team_name ?? '';
+    backend
+      .rpc('finish_league', { league: league.id, champion })
+      .then(() => backend.update('manager_leagues', league.id, { status: 'termine' }))
+      .catch(() => {});
   }
   const nextSignups = nextFive
     ? (await backend.list<FiveSignup>('five_signups', { eq: { five_id: nextFive.id } })).flatMap((s) => (s.user_id ? [s.user_id] : []))

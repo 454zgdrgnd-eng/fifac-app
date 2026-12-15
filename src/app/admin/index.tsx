@@ -112,9 +112,9 @@ function Dashboard() {
           iconColor={C.live}
           title="Annoncer le live"
           onPress={() =>
-            confirm('Envoyer la notification ?', 'Tout le monde recevra : « La FIFAC est en live ».', async () => {
+            confirm('Envoyer la notification ?', 'Tout le monde recevra : « 🔴 ON EST EN LIVE ! »', async () => {
               try {
-                await notifyAll('🔴 La FIFAC est en live', 'Rejoins le live maintenant sur Twitch', TWITCH_URL);
+                await notifyAll('🔴 ON EST EN LIVE !', 'La FIFAC débarque sur Twitch. Ramène-toi, ça commence 🎙️', TWITCH_URL);
                 toast('Envoyé 📣');
               } catch (e) {
                 toast('Erreur', String(e));

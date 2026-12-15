@@ -54,5 +54,8 @@ export async function pushStatus(): Promise<PushResult> {
 }
 
 /** Envoi manuel à tout le monde (admins) — ex. « Le live commence ». */
-export const notifyAll = (title: string, body: string, url?: string) =>
-  backend.rpc('notify_all', { title, body, url: url ?? null });
+export const notifyAll = (title: string, body: string, url?: string) => backend.rpc('notify_all', { title, body, url: url ?? null });
+
+/** Envoi à des membres précis (président) — ex. « Le président t'a convoqué ». */
+export const notifyUsers = (users: string[], title: string, body: string, url?: string) =>
+  users.length ? backend.rpc('notify_users', { users, title, body, url: url ?? null }) : Promise.resolve();

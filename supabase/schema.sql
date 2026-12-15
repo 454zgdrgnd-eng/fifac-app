@@ -1228,3 +1228,377 @@ create policy "les membres voient les convocations" on public.callups for select
 create policy "le président convoque" on public.callups for all using (public.is_admin()) with check (public.is_admin());
 create policy "les membres voient les convoqués" on public.callup_players for select using (public.is_member());
 create policy "le président choisit les convoqués" on public.callup_players for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  NOTIFICATIONS v2 : textes hype, notifications personnelles,
+--  plus rien pendant les matchs (seulement le vainqueur à la fin), Coupe Test jamais annoncée
+-- =====================================================================
+
+-- Envoi à des membres précis (convoqués, joueur du mois, auteur d'une photo…)
+create or replace function public.send_push_to(users uuid[], title text, body text, data jsonb default '{}') returns void
+language plpgsql security definer set search_path = public as $$
+declare batch jsonb;
+begin
+  if users is null or coalesce(array_length(users, 1), 0) = 0 then return; end if;
+  for batch in
+    select jsonb_agg(jsonb_build_object('to', token, 'title', title, 'body', body, 'sound', 'default', 'data', data))
+    from (select token, (row_number() over () - 1) / 100 as g from public.push_tokens where user_id = any(users)) t group by g
+  loop
+    perform net.http_post(
+      url := 'https://exp.host/--/api/v2/push/send',
+      body := batch,
+      headers := '{"Content-Type":"application/json"}'::jsonb
+    );
+  end loop;
+end $$;
+revoke all on function public.send_push_to(uuid[], text, text, jsonb) from public, anon, authenticated;
+
+-- Le président envoie à des membres précis (ex. : « Le président t'a convoqué »)
+create or replace function public.notify_users(users uuid[], title text, body text, url text default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'réservé aux admins'; end if;
+  perform public.send_push_to(users, title, body, jsonb_build_object('url', url));
+end $$;
+grant execute on function public.notify_users(uuid[], text, text, text) to authenticated;
+
+-- Jour et heure à la française (« SAMEDI 18H », « 20 FÉVRIER »), à l'heure de Paris
+create or replace function public.fr_day_hour(d timestamptz) returns text
+language sql immutable set search_path = public as $$
+  select (array['LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI','DIMANCHE'])[extract(isodow from d at time zone 'Europe/Paris')::int]
+    || ' ' || extract(hour from d at time zone 'Europe/Paris')::int || 'H'
+    || case when extract(minute from d at time zone 'Europe/Paris')::int > 0
+            then lpad(extract(minute from d at time zone 'Europe/Paris')::int::text, 2, '0') else '' end;
+$$;
+create or replace function public.fr_hour(d timestamptz) returns text
+language sql immutable set search_path = public as $$
+  select extract(hour from d at time zone 'Europe/Paris')::int || 'h'
+    || case when extract(minute from d at time zone 'Europe/Paris')::int > 0
+            then lpad(extract(minute from d at time zone 'Europe/Paris')::int::text, 2, '0') else '' end;
+$$;
+create or replace function public.fr_month(m text) returns text -- 'AAAA-MM' → 'DÉCEMBRE'
+language sql immutable set search_path = public as $$
+  select (array['JANVIER','FÉVRIER','MARS','AVRIL','MAI','JUIN','JUILLET','AOÛT','SEPTEMBRE','OCTOBRE','NOVEMBRE','DÉCEMBRE'])[split_part(m, '-', 2)::int];
+$$;
+-- Prénom d'un membre (sinon son pseudo)
+create or replace function public.first_name_of(u uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select nullif(trim(first_name), '') from public.profile_identities where id = u),
+                  (select pseudo from public.profiles where id = u), 'Quelqu''un');
+$$;
+
+-- 1. Plus de notification pendant les matchs
+drop trigger if exists match_live on public.matches;
+
+-- 2. Le vainqueur, à la fin de la compétition : « ET LES CHAMPIONS DU MONDE SONT… »
+create or replace function public.trg_champion() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  winner uuid := new.winner_team_id;
+  team text;
+  f public.matches;
+  hp int; ap int;
+begin
+  if coalesce(new.test, false) then return new; end if;
+  -- À la fin de la compétition, ou quand le vainqueur est indiqué après coup
+  if new.status <> 'termine' then return new; end if;
+  if old.status = 'termine' and not (old.winner_team_id is null and new.winner_team_id is not null) then return new; end if;
+  if winner is null then
+    select * into f from public.matches m
+      where m.tournament_id = new.id and m.status = 'termine' and m.stage ~* '^(grande\s+)?finale\M'
+      order by m.kickoff desc nulls last limit 1;
+    if f.id is not null then
+      if f.home_score <> f.away_score then
+        winner := case when f.home_score > f.away_score then f.home_team_id else f.away_team_id end;
+      elsif f.penalties ~ '\d+\s*[–-]\s*\d+' then
+        hp := substring(f.penalties from '(\d+)\s*[–-]')::int;
+        ap := substring(f.penalties from '[–-]\s*(\d+)')::int;
+        winner := case when hp > ap then f.home_team_id else f.away_team_id end;
+      end if;
+    end if;
+  end if;
+  select name into team from public.teams where id = winner;
+  if team is null then return new; end if;
+  if new.name ~* 'coupe du monde' then
+    perform public.send_push('🏆 ET LES CHAMPIONS DU MONDE SONT…',
+      upper(team) || ' ! 👑 Ils remportent la ' || coalesce(lower(new.edition) || ' de la ', '') || new.name || '. Revivez le sacre dans l''appli.',
+      jsonb_build_object('url', '/tournoi/' || new.id));
+  else
+    perform public.send_push('🏆 ET LE VAINQUEUR ' || case when new.name ~* '^(8|huit)' then 'DU ' when new.name ~* '^[aeiouyéèh]' then 'DE L''' else 'DE LA ' end || upper(new.name) || ' EST…',
+      upper(team) || ' ! 🔥 Le trophée est pour eux. Revivez la finale dans l''appli.',
+      jsonb_build_object('url', '/tournoi/' || new.id));
+  end if;
+  return new;
+end $$;
+drop trigger if exists tournament_champion on public.tournaments;
+create trigger tournament_champion after update on public.tournaments for each row execute function public.trg_champion();
+
+-- 3. Inscriptions ouvertes
+create or replace function public.trg_registrations() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.test, false) then return new; end if;
+  if new.registrations_open and (tg_op = 'INSERT' or not coalesce(old.registrations_open, false)) then
+    perform public.send_push('🚨 INSCRIPTIONS OUVERTES : ' || upper(new.name),
+      'Places limitées. Inscris-toi avant qu''il soit trop tard 🔥',
+      jsonb_build_object('url', '/inscription'));
+  end if;
+  return new;
+end $$;
+
+-- 4. Nouveau five
+create or replace function public.trg_five() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.send_push('⚽ NOUVEAU FIVE · ' || public.fr_day_hour(new.date),
+    coalesce(new.location, 'Five') || '. Les premiers inscrits jouent, les autres regardent ⏱️',
+    jsonb_build_object('url', '/five/' || new.id));
+  return new;
+end $$;
+
+-- 5. TOTW : l'annonce pour tous + un message aux 6 joueurs (titulaires et remplaçant)
+create or replace function public.trg_weekly() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare starters uuid[]; sub uuid;
+begin
+  perform public.send_push('⭐ TOTW : VOICI L''ÉQUIPE DE LA SEMAINE',
+    'Les 6 meilleurs du five sont connus, remplaçant compris. T''en fais partie ? 👀',
+    jsonb_build_object('url', '/equipe-semaine'));
+  select array_agg((p ->> 'profile_id')::uuid) into starters
+    from jsonb_array_elements(new.players) with ordinality as x(p, i)
+    where i <= 5 and coalesce(p ->> 'profile_id', '') <> '';
+  select (new.players -> 5 ->> 'profile_id')::uuid into sub
+    where coalesce(new.players -> 5 ->> 'profile_id', '') <> '';
+  perform public.send_push_to(starters, '⭐ T''ES DANS LA TOTW !',
+    'Masterclass. T''es dans l''équipe de la semaine, ta carte spéciale est dispo 😎', jsonb_build_object('url', '/equipe-semaine'));
+  if sub is not null then
+    perform public.send_push_to(array[sub], '⭐ T''ES DANS LA TOTW !',
+      'Remplaçant de l''équipe de la semaine. Ta carte spéciale est dispo, la prochaine fois c''est titulaire 😤',
+      jsonb_build_object('url', '/equipe-semaine'));
+  end if;
+  return new;
+end $$;
+
+-- 6. Joueur et gardien du mois
+create or replace function public.trg_monthly() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare mois text := public.fr_month(new.month);
+begin
+  if new.category = 'joueur' then
+    perform public.send_push('👑 LE ROI DE ' || mois || ' EST…',
+      upper(new.name) || ' ! Joueur du mois FIFAC. Sa carte spéciale vient de tomber 🔥', jsonb_build_object('url', '/equipe-semaine'));
+    if new.profile_id is not null then
+      perform public.send_push_to(array[new.profile_id], '👑 T''ES LE JOUEUR DU MOIS !',
+        initcap(lower(mois)) || ' t''appartient. Ta carte spéciale t''attend, savoure 🏆', jsonb_build_object('url', '/equipe-semaine'));
+    end if;
+  else
+    perform public.send_push('🧤 LE MUR DE ' || mois || ' EST…',
+      upper(new.name) || ' ! Gardien du mois FIFAC. Personne n''est passé 🧱', jsonb_build_object('url', '/equipe-semaine'));
+    if new.profile_id is not null then
+      perform public.send_push_to(array[new.profile_id], '🧤 T''ES LE GARDIEN DU MOIS !',
+        'Un vrai mur en ' || lower(mois) || '. Ta carte spéciale t''attend 🧱', jsonb_build_object('url', '/equipe-semaine'));
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- 7. Place libérée dans un five : le premier de la liste d'attente passe dans le five
+create or replace function public.trg_five_spot() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare cap int; f public.fives; promoted uuid;
+begin
+  select * into f from public.fives where id = old.five_id;
+  if f.id is null or f.date < now() then return old; end if;
+  cap := f.capacity;
+  -- Le joueur qui part était dans le five (pas en liste d'attente) ?
+  if (select count(*) from public.five_signups s where s.five_id = old.five_id and s.created_at < old.created_at) >= cap then
+    return old;
+  end if;
+  select s.user_id into promoted from public.five_signups s where s.five_id = old.five_id
+    order by s.created_at offset cap - 1 limit 1;
+  if promoted is not null then
+    perform public.send_push_to(array[promoted], '🎉 UNE PLACE S''EST LIBÉRÉE !',
+      'Tu sors de la liste d''attente : t''es dans le five de ' || lower(public.fr_day_hour(f.date)) || '. Ramène tes crampons ⚽',
+      jsonb_build_object('url', '/five/' || f.id));
+  end if;
+  return old;
+end $$;
+drop trigger if exists five_spot_freed on public.five_signups;
+create trigger five_spot_freed after delete on public.five_signups for each row execute function public.trg_five_spot();
+
+-- 8. Paiement validé (tournoi ou five)
+create or replace function public.trg_reg_paid() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare tname text;
+begin
+  if new.paid and not coalesce(old.paid, false) and new.user_id is not null then
+    select name into tname from public.tournaments where id = new.tournament_id;
+    perform public.send_push_to(array[new.user_id], '✅ PAIEMENT REÇU, T''ES DEDANS',
+      'Ton inscription à la ' || coalesce(tname, 'compétition') || ' est validée. Plus qu''à briller 🔥',
+      jsonb_build_object('url', '/inscription'));
+  end if;
+  return new;
+end $$;
+drop trigger if exists registration_paid on public.registrations;
+create trigger registration_paid after update on public.registrations for each row execute function public.trg_reg_paid();
+
+create or replace function public.trg_five_paid() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare s public.five_signups; f public.fives;
+begin
+  if new.paid and (tg_op = 'INSERT' or not coalesce(old.paid, false)) then
+    select * into s from public.five_signups where id = new.id;
+    select * into f from public.fives where id = s.five_id;
+    if s.user_id is not null then
+      perform public.send_push_to(array[s.user_id], '✅ PAIEMENT REÇU, T''ES DEDANS',
+        'Ta place au five de ' || lower(public.fr_day_hour(f.date)) || ' est validée. Plus qu''à briller 🔥',
+        jsonb_build_object('url', '/five/' || f.id));
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists five_paid on public.five_payments;
+create trigger five_paid after insert or update on public.five_payments for each row execute function public.trg_five_paid();
+
+-- 9. Journal et Temps forts
+create or replace function public.trg_article() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.category = 'fsf' then
+    perform public.send_push('🎬 CE MOMENT-LÀ… T''AS VU ?', new.title, jsonb_build_object('url', '/article/' || new.id));
+  else
+    perform public.send_push('📰 EXTRA ! EXTRA ! LE JOURNAL FIFAC EST SORTI', new.title, jsonb_build_object('url', '/article/' || new.id));
+  end if;
+  return new;
+end $$;
+drop trigger if exists article_published on public.articles;
+create trigger article_published after insert on public.articles for each row execute function public.trg_article();
+
+-- 10. Commentaires et identifications (@)
+create or replace function public.mentioned_in(body text, author uuid) returns uuid[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct p.id), '{}')
+  from public.profiles p left join public.profile_identities i on i.id = p.id
+  where p.id <> author
+    and (position('@' || lower(p.pseudo) in lower(body)) > 0
+         or (i.id is not null and position('@' || lower(trim(i.first_name || ' ' || i.last_name)) in lower(body)) > 0));
+$$;
+
+create or replace function public.trg_photo_comment() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare owner uuid; who text := public.first_name_of(new.user_id); tagged uuid[] := public.mentioned_in(new.body, new.user_id);
+begin
+  select user_id into owner from public.photos where id = new.photo_id;
+  if owner is not null and owner <> new.user_id and not owner = any(tagged) then
+    perform public.send_push_to(array[owner], '💬 ' || who || ' a réagi à ta photo', '« ' || left(new.body, 120) || ' »',
+      jsonb_build_object('url', '/photo/' || new.photo_id));
+  end if;
+  perform public.send_push_to(tagged, '📢 ' || who || ' parle de toi', '« ' || left(new.body, 120) || ' »',
+    jsonb_build_object('url', '/photo/' || new.photo_id));
+  return new;
+end $$;
+drop trigger if exists photo_commented on public.photo_comments;
+create trigger photo_commented after insert on public.photo_comments for each row execute function public.trg_photo_comment();
+
+create or replace function public.trg_article_comment() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.send_push_to(public.mentioned_in(new.body, new.user_id), '📢 ' || public.first_name_of(new.user_id) || ' parle de toi',
+    '« ' || left(new.body, 120) || ' »', jsonb_build_object('url', '/article/' || new.article_id));
+  return new;
+end $$;
+drop trigger if exists article_commented on public.article_comments;
+create trigger article_commented after insert on public.article_comments for each row execute function public.trg_article_comment();
+
+-- 11. Pronos : nouveau pari pour tous, puis « BIEN VU ! » à ceux qui ont trouvé
+create or replace function public.trg_bet_new() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare top int := new.points;
+begin
+  select greatest(new.points, coalesce(max(v::int), 0)) into top from jsonb_each_text(coalesce(new.odds, '{}'::jsonb)) as o(k, v);
+  perform public.send_push('🎯 NOUVEAU PRONO : ' || upper(new.title),
+    'Jusqu''à ' || (top * new.pick_count) || ' points en jeu. Fais ton choix avant qu''il soit trop tard ⏳',
+    jsonb_build_object('url', '/jeux/pari/' || new.id));
+  return new;
+end $$;
+drop trigger if exists bet_created on public.bets;
+create trigger bet_created after insert on public.bets for each row execute function public.trg_bet_new();
+
+create or replace function public.trg_bet_settled() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare e record; pts int;
+begin
+  if new.status <> 'regle' or old.status = 'regle' or new.answer is null then return new; end if;
+  for e in select * from public.bet_entries where bet_id = new.id loop
+    select coalesce(sum(coalesce((e.pick_points)[i], new.points)), 0) into pts
+      from generate_subscripts(e.picks, 1) as i
+      where public.pseudo_key((e.picks)[i]) in (select public.pseudo_key(a) from unnest(new.answer) a);
+    if pts > 0 then
+      perform public.send_push_to(array[e.user_id], '🎯 BIEN VU ! +' || pts || ' POINT' || case when pts > 1 then 'S' else '' end,
+        'Ton prono était le bon. Tu grimpes au classement 📈', jsonb_build_object('url', '/jeux/pronos'));
+    end if;
+  end loop;
+  return new;
+end $$;
+drop trigger if exists bet_settled on public.bets;
+create trigger bet_settled after update on public.bets for each row execute function public.trg_bet_settled();
+
+-- 12. Arbitre désigné
+create or replace function public.trg_referee() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare t public.tournaments;
+begin
+  select * into t from public.tournaments where id = new.tournament_id;
+  if coalesce(t.test, false) then return new; end if;
+  perform public.send_push_to(array[new.profile_id], '🦺 LE SIFFLET EST À TOI',
+    'Tu es arbitre de la ' || t.name || '. La feuille de match t''attend dans l''appli.', jsonb_build_object('url', '/arbitre'));
+  return new;
+end $$;
+drop trigger if exists referee_named on public.tournament_referees;
+create trigger referee_named after insert on public.tournament_referees for each row execute function public.trg_referee();
+
+-- 13. Fin d'une ligue Manager : le créateur la clôt, tous les managers apprennent le champion
+create or replace function public.finish_league(league uuid, champion text) returns void
+language plpgsql security definer set search_path = public as $$
+declare l public.manager_leagues;
+begin
+  select * into l from public.manager_leagues where id = league;
+  if l.id is null or l.created_by <> auth.uid() or l.status = 'termine' then return; end if;
+  update public.manager_leagues set status = 'termine' where id = league;
+  perform public.send_push_to(array(select user_id from public.manager_members where league_id = league),
+    '🏆 ET LE CHAMPION DE LA LIGUE EST…', upper(champion) || ' ! La saison « ' || l.name || ' » est terminée 🏆',
+    jsonb_build_object('url', '/jeux/manager/' || league));
+end $$;
+grant execute on function public.finish_league(uuid, text) to authenticated;
+
+-- 14. Rappel la veille (fives et tournois), envoyé chaque soir à 19h par une tâche programmée
+create or replace function public.remind_tomorrow() returns void
+language plpgsql security definer set search_path = public as $$
+declare f record; t record; tomorrow date := (now() at time zone 'Europe/Paris')::date + 1;
+begin
+  for f in select * from public.fives where (date at time zone 'Europe/Paris')::date = tomorrow loop
+    perform public.send_push_to(
+      array(select s.user_id from public.five_signups s where s.five_id = f.id order by s.created_at limit f.capacity),
+      '⏰ DEMAIN, ON JOUE',
+      coalesce(f.location, 'Five') || ' à ' || public.fr_hour(f.date) || '. Dors bien, mange bien, viens gagner 😤',
+      jsonb_build_object('url', '/five/' || f.id));
+  end loop;
+  for t in select * from public.tournaments where not coalesce(test, false) and date is not null
+           and (date at time zone 'Europe/Paris')::date = tomorrow loop
+    perform public.send_push_to(
+      array(select r.user_id from public.registrations r where r.tournament_id = t.id and r.user_id is not null),
+      '⏰ DEMAIN, ON JOUE',
+      t.name || coalesce(' · ' || t.location, '') || '. Dors bien, mange bien, viens gagner 😤',
+      jsonb_build_object('url', '/tournoi/' || t.id));
+  end loop;
+end $$;
+revoke all on function public.remind_tomorrow() from public, anon, authenticated;
+
+-- Tâche programmée (pg_cron, à activer dans Supabase : Database → Extensions → pg_cron) : tous les jours à 18h UTC (19h ou 20h à Paris)
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('fifac-rappels', '0 18 * * *', 'select public.remind_tomorrow()');
+exception when others then
+  raise notice 'pg_cron indisponible : active-le dans Supabase puis relance ce bloc pour les rappels de la veille';
+end $$;

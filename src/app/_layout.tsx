@@ -107,6 +107,7 @@ export default function RootLayout() {
         <Stack.Protected guard={member} redirectTo="/bienvenue">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="tournoi/[id]" options={{ title: 'Tournoi' }} />
+          <Stack.Screen name="convocations/[id]" options={{ title: 'Convocations' }} />
           <Stack.Screen name="match/[id]" options={{ title: 'Match' }} />
           <Stack.Screen name="article/[id]" options={{ title: '' }} />
           <Stack.Screen name="photo/[id]" options={{ title: 'Photo' }} />
@@ -138,6 +139,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
           <Stack.Screen name="admin/membres" options={{ title: "Membres de l'appli" }} />
           <Stack.Screen name="admin/erreurs" options={{ title: "Rapports d'erreurs" }} />
+          <Stack.Screen name="admin/convocations" options={{ title: 'Convocations' }} />
           <Stack.Screen name="admin/arbitres" options={{ title: 'Arbitres' }} />
           <Stack.Screen name="ecran/[id]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="inscription" options={{ title: 'Inscription', presentation: 'modal' }} />

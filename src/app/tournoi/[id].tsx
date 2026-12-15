@@ -11,6 +11,7 @@ import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
 import { CompIcon } from '@/components/comp-icon';
 import { Face } from '@/components/face';
+import { getCallups } from '@/lib/callups';
 
 type Tab = 'matchs' | 'classement' | 'equipes' | 'recompenses' | 'inscrits';
 
@@ -18,6 +19,7 @@ export default function TournoiScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, error, loading, refreshing, refresh } = useLoad(() => getTournamentBundle(id), [id], 30_000);
   const regs = useLoad(() => getRegisteredNames(id), [id]);
+  const callups = useLoad(() => getCallups(id), [id]);
   const [picked, setTab] = useState<Tab | null>(null);
 
   if (loading && !b) return <Loading />;
@@ -71,6 +73,25 @@ export default function TournoiScreen() {
           />
         )}
       </Card>
+
+      {/* Sélection (Euro 2027…) : convocations publiées par la FIFAC */}
+      {!!callups.data?.callups.length && (
+        <Card onPress={() => router.push(`/convocations/${t.id}`)} style={{ gap: 4 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T variant="label" style={{ color: C.gold }}>
+              📣 Convocations ({callups.data.callups.length})
+            </T>
+            <Text style={{ color: C.gold, fontWeight: '800' }}>Voir ›</Text>
+          </Row>
+          <T style={{ fontWeight: '800' }}>
+            {callups.data.callups[0].final ? 'Liste finale' : `Dernière : convocation n°${callups.data.callups[0].number}`}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            {callups.data.callups[0].list.length} convoqués · publiée le{' '}
+            {new Date(callups.data.callups[0].published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
+          </T>
+        </Card>
+      )}
 
       {draft ? (
         <DraftView b={b} />

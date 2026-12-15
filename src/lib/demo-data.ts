@@ -4,6 +4,8 @@
  */
 import type {
   AppError,
+  Callup,
+  CallupPlayer,
   President,
   Bet,
   BetEntry,
@@ -97,6 +99,8 @@ export interface DemoDb {
   bet_entries: BetEntry[];
   app_errors: AppError[];
   president: President[];
+  callups: Callup[];
+  callup_players: CallupPlayer[];
 }
 
 /** Types de cartes spéciales de départ (le président peut en créer d'autres). */
@@ -549,6 +553,8 @@ export function createDemoDb(): DemoDb {
     bet_entries: [],
     app_errors: [],
     president: [],
+    callups: [],
+    callup_players: [],
     monthly_awards: [
       {
         id: 'mo-1',

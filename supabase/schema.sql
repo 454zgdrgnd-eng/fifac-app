@@ -1199,3 +1199,32 @@ insert into public.president (id) values (1) on conflict do nothing;
 alter table public.president enable row level security;
 create policy "les membres voient le président" on public.president for select using (public.is_member());
 create policy "un admin nomme le président" on public.president for all using (public.is_admin()) with check (public.is_admin());
+
+-- =====================================================================
+--  Convocations d'une sélection (Euro 2027…) : n°1, n°2… jusqu'à la liste finale
+-- =====================================================================
+create table if not exists public.callups (
+  id uuid primary key default gen_random_uuid(),
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  number int not null check (number > 0),
+  final boolean not null default false,
+  event_date timestamptz,
+  location text check (location is null or char_length(location) <= 120),
+  message text check (message is null or char_length(message) <= 1000),
+  published_at timestamptz not null default now(),
+  unique (tournament_id, number)
+);
+create table if not exists public.callup_players (
+  id uuid primary key default gen_random_uuid(),
+  callup_id uuid not null references public.callups(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 80),
+  profile_id uuid references public.profiles(id) on delete set null,
+  role text not null default 'liste' check (role in ('liste','reserviste')),
+  position int not null default 0
+);
+alter table public.callups enable row level security;
+alter table public.callup_players enable row level security;
+create policy "les membres voient les convocations" on public.callups for select using (public.is_member());
+create policy "le président convoque" on public.callups for all using (public.is_admin()) with check (public.is_admin());
+create policy "les membres voient les convoqués" on public.callup_players for select using (public.is_member());
+create policy "le président choisit les convoqués" on public.callup_players for all using (public.is_admin()) with check (public.is_admin());

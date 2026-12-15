@@ -772,5 +772,7 @@ export function createRealDb(): DemoDb {
     bet_entries: [],
     app_errors: [],
     president: [],
+    callups: [],
+    callup_players: [],
   };
 }

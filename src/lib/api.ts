@@ -422,7 +422,7 @@ export interface PalmaresGroup {
  * (une compétition qui n'a encore jamais eu lieu, comme la Copa Karim, a donc déjà sa place).
  */
 export async function getPalmares(): Promise<PalmaresGroup[]> {
-  const all = (await backend.list<Tournament>('tournaments')).filter((t) => !t.test && !/s[ée]lection/i.test(t.name));
+  const all = (await backend.list<Tournament>('tournaments')).filter((t) => !t.test);
   const past = all.filter((t) => t.status === 'termine');
   if (!all.length) return [];
   const ids = past.map((t) => t.id);

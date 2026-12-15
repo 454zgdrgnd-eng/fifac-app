@@ -440,6 +440,27 @@ export interface MatchPrivate {
 }
 
 /** Fil photos */
+/** Convocation d'une sélection (Euro 2027…) : n°1, n°2… jusqu'à la liste finale. */
+export interface Callup {
+  id: string;
+  tournament_id: string;
+  number: number;
+  final: boolean;
+  event_date: string | null; // rassemblement / match
+  location: string | null;
+  message: string | null;
+  published_at: string;
+}
+
+export interface CallupPlayer {
+  id: string;
+  callup_id: string;
+  name: string; // prénom et nom
+  profile_id: string | null; // compte lié (sinon joueur du palmarès)
+  role: 'liste' | 'reserviste';
+  position: number; // ordre d'affichage
+}
+
 /** Président de la FIFAC : son pseudo est en or partout dans l'appli. */
 export interface President {
   id: string;

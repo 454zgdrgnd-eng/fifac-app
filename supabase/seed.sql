@@ -405,3 +405,6 @@ where t.name = 'Copa Karim';
 -- La sélection pour l'Euro 2027 est faite par le président : pas d'inscription
 update public.tournaments set registrations_open = false where name like 'Euro 2027%';
 update public.tournaments set price = '20 €' where name = 'Copa Karim';
+
+-- L'Euro 2027 est une sélection FIFAC (convocations, pas d'inscriptions)
+update public.tournaments set selection = true where name ~* '(^|\s)euro(\s|$)|s[ée]lection';

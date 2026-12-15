@@ -212,6 +212,7 @@ export function createDemoDb(): DemoDb {
     status: 'a_venir',
     registrations_open: true,
     price: '10 €',
+    capacity: 36,
   };
   const euro: Tournament = {
     id: 't-euro27',
@@ -223,6 +224,7 @@ export function createDemoDb(): DemoDb {
     description: 'Repérages en cours pour former les équipes A et B qui représenteront la communauté.',
     status: 'a_venir',
     registrations_open: true,
+    selection: true,
   };
 
   const teamDefs: [string, string, string][] = [

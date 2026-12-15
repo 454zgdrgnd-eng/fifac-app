@@ -49,3 +49,38 @@ export async function claimPresidencyIfEmpty() {
   await backend.upsert('president', { id: '1', profile_id: me });
   await loadPresident(true);
 }
+
+/* ---------- Admins : nom en argent avec un casque 🪖 ---------- */
+
+let adminIds: Set<string> | undefined;
+let adminLoading: Promise<Set<string>> | null = null;
+const adminListeners = new Set<(ids: Set<string>) => void>();
+
+export function loadAdminIds(force = false): Promise<Set<string>> {
+  if (!force && adminIds) return Promise.resolve(adminIds);
+  if (!force && adminLoading) return adminLoading;
+  adminLoading = backend
+    .rpcRows<string | { admin_ids: string }>('admin_ids')
+    .then((rows) => new Set(rows.map((r) => (typeof r === 'string' ? r : r.admin_ids))))
+    .catch(() => new Set<string>())
+    .then((ids) => {
+      adminIds = ids;
+      adminLoading = null;
+      adminListeners.forEach((l) => l(ids));
+      return ids;
+    });
+  return adminLoading;
+}
+
+/** Les identifiants des admins (vide tant qu'ils ne sont pas chargés). */
+export function useAdminIds() {
+  const [ids, setIds] = useState<Set<string>>(adminIds ?? new Set());
+  useEffect(() => {
+    adminListeners.add(setIds);
+    loadAdminIds().then(setIds);
+    return () => {
+      adminListeners.delete(setIds);
+    };
+  }, []);
+  return ids;
+}

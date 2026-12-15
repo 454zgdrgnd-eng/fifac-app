@@ -68,6 +68,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
   const [location, setLocation] = useState(t.location ?? '');
   const [referees, setReferees] = useState(t.referees ?? '');
   const [price, setPrice] = useState(t.price ?? '');
+  const [capacity, setCapacity] = useState(t.capacity ? String(t.capacity) : '');
   const [description, setDescription] = useState(t.description ?? '');
 
   return (
@@ -89,6 +90,18 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
           variant={t.registrations_open ? 'ghost' : 'gold'}
           onPress={() => run(() => backend.update('tournaments', t.id, { registrations_open: !t.registrations_open }))}
         />
+        {/* Sélection FIFAC : compétition contre d'autres communautés, avec des convocations (Euro 2027…) */}
+        <Pressable
+          onPress={() => run(() => backend.update('tournaments', t.id, { selection: !t.selection }))}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+          <Ionicons name={t.selection ? 'checkbox' : 'square-outline'} size={24} color={t.selection ? C.gold : C.muted} />
+          <View style={{ flex: 1 }}>
+            <T style={{ fontWeight: '700' }}>Sélection FIFAC (convocations)</T>
+            <T variant="small" style={{ color: C.muted }}>
+              Contre d&apos;autres communautés : tu convoques les joueurs au lieu d&apos;ouvrir les inscriptions.
+            </T>
+          </View>
+        </Pressable>
       </Card>
       <RefereesCard tournamentId={t.id} />
       <Card style={{ gap: S.md }}>
@@ -98,6 +111,13 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
         <Field label="Lieu" value={location} onChangeText={setLocation} />
         <Field label="Arbitres (texte affiché)" value={referees} onChangeText={setReferees} />
         <Field label="Prix de l'inscription (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="10 €" />
+        <Field
+          label="Places max (vide = illimité ; au-delà : liste d'attente)"
+          value={capacity}
+          onChangeText={(v) => setCapacity(v.replace(/\D/g, '').slice(0, 3))}
+          placeholder="36"
+          keyboardType="number-pad"
+        />
         <Field label="Description" value={description} onChangeText={setDescription} multiline />
         <Button
           title="Enregistrer"
@@ -110,6 +130,7 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
                 location: location.trim() || null,
                 referees: referees.trim() || null,
                 price: price.trim() || null,
+                capacity: Number(capacity) > 0 ? Number(capacity) : null,
                 description: description.trim() || null,
               });
               toast('Enregistré ✅');

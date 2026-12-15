@@ -373,6 +373,32 @@ export interface LastEvent {
 export const getRegisteredNames = (tid: string) =>
   backend.rpcRows<{ full_name: string; position: Registration['position'] }>('registered_names', { tid }).catch(() => []);
 
+/** Places des compétitions : nombre d'inscrits et ma place dans la liste (1 = premier inscrit). */
+export interface Spots {
+  total: number;
+  myRank: number | null;
+}
+export async function getRegistrationSpots(): Promise<Map<string, Spots>> {
+  const rows = await backend
+    .rpcRows<{ tournament_id: string; total: number; my_rank: number | null }>('registration_spots')
+    .catch(() => []);
+  return new Map(rows.map((r) => [r.tournament_id, { total: r.total, myRank: r.my_rank ?? null }]));
+}
+
+/** « 10 » → « 10 € » ; « 10 € » ou « 15 €/pers » restent tels quels. */
+export function fmtPrice(price: string | null | undefined) {
+  const p = (price ?? '').trim();
+  if (!p) return '';
+  return /^\d+([.,]\d+)?$/.test(p) ? `${p} €` : p;
+}
+/** Le montant d'un prix (« 10 € » → 10), ou null s'il n'y a pas de chiffre. */
+export function priceAmount(price: string | null | undefined) {
+  const m = (price ?? '').replace(',', '.').match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+/** 25 → « 25 € », 12.5 → « 12,50 € ». */
+export const fmtEuros = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} €`;
+
 /** Le 8 contre 8 n'est pas une compétition officielle (pas de titre). */
 export const isEightVsEight = (name: string) => /\b8\s*(v|vs|contre|c)\s*8\b|8v8/i.test(name);
 

@@ -18,6 +18,10 @@ export interface Tournament {
   winner_team_id?: string | null; // vainqueur (si les matchs ne sont pas saisis)
   /** Compétition inventée pour tester (mode arbitre…) : jamais comptée dans les stats, classements et palmarès. */
   test?: boolean | null;
+  /** Sélection FIFAC (Euro 2027…) : compétition contre d'autres communautés, avec des convocations. */
+  selection?: boolean | null;
+  /** Places max (vide = illimité). Au-delà, les inscrits passent en liste d'attente. */
+  capacity?: number | null;
 }
 
 export interface Team {

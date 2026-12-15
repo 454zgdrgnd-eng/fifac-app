@@ -13,6 +13,7 @@ export interface FiveBundle {
   waitlist: SignupView[]; // liste d'attente (par ordre d'inscription)
   mine: SignupView | null;
   myRank: number | null; // position dans la liste d'attente
+  now: number; // heure du chargement (pour savoir si le five est passé)
 }
 
 export const getFives = () => backend.list<Five>('fives', { order: { column: 'date', ascending: false } });
@@ -48,7 +49,7 @@ export async function getFive(id: string): Promise<FiveBundle | null> {
   const waitlist = views.slice(five.capacity);
   const mine = views.find((v) => v.user_id === me) ?? null;
   const w = mine ? waitlist.findIndex((v) => v.id === mine.id) : -1;
-  return { five, confirmed, waitlist, mine, myRank: w >= 0 ? w + 1 : null };
+  return { five, confirmed, waitlist, mine, myRank: w >= 0 ? w + 1 : null, now: Date.now() };
 }
 
 export async function joinFive(fiveId: string) {

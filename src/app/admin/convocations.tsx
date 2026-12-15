@@ -26,10 +26,8 @@ export default function AdminCallups() {
   const ok = useAdminGuard();
   const params = useLocalSearchParams<{ t?: string }>();
   const tournaments = useLoad(getTournaments);
-  // Compétitions pas encore terminées ; la sélection (Euro…) en premier
-  const open = (tournaments.data ?? [])
-    .filter((t) => t.status !== 'termine' && !t.test)
-    .sort((a, b) => Number(/s[ée]lection|euro/i.test(b.name)) - Number(/s[ée]lection|euro/i.test(a.name)));
+  // Seulement les sélections FIFAC (Euro 2027…) pas encore terminées
+  const open = (tournaments.data ?? []).filter((t) => t.selection && t.status !== 'termine' && !t.test);
   const [picked, setPicked] = useState<string | null>(null);
   const tid = picked ?? params.t ?? open[0]?.id ?? null;
   const tournament = open.find((t) => t.id === tid) ?? tournaments.data?.find((t) => t.id === tid) ?? null;
@@ -50,7 +48,13 @@ export default function AdminCallups() {
 
   if (!ok || !tournaments.data) return <Loading />;
   if (!open.length && !tournament)
-    return <Empty icon="people-outline" title="Aucune compétition à venir" text="Crée d'abord la compétition dans Tournois." />;
+    return (
+      <Empty
+        icon="people-outline"
+        title="Aucune sélection FIFAC"
+        text="Dans Tournois, ouvre la compétition (Euro 2027…) et coche « Sélection FIFAC (convocations) » dans ses réglages."
+      />
+    );
   const list = callups.data?.callups ?? [];
 
   const reset = () => {

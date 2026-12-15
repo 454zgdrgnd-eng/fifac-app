@@ -8,13 +8,21 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/co
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { addManualRegistration, getTournaments } from '@/lib/api';
+import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
 import type { Five, Registration, Tournament } from '@/lib/types';
 
 /** Un événement où l'on s'inscrit : un five ou une compétition. */
-type Ev = { key: string; kind: 'five' | 'tournoi'; id: string; label: string; date: string | null; price: string | null };
+type Ev = {
+  key: string;
+  kind: 'five' | 'tournoi';
+  id: string;
+  label: string;
+  date: string | null;
+  price: string | null;
+  capacity: number | null;
+};
 
 /** Une ligne d'inscrit, la même pour les fives et les compétitions. */
 type Line = { id: string; name: string; profileId?: string | null; paid: boolean; phone?: string; note?: string | null; waiting?: boolean };
@@ -35,7 +43,15 @@ export default function AdminInscriptions() {
       // Les fives à venir (et ceux des deux derniers jours, pour finir d'encaisser)
       ...fives
         .filter((f) => new Date(f.date).getTime() > now)
-        .map((f) => ({ key: `f:${f.id}`, kind: 'five' as const, id: f.id, label: `Five · ${day(f.date)}`, date: f.date, price: f.price })),
+        .map((f) => ({
+          key: `f:${f.id}`,
+          kind: 'five' as const,
+          id: f.id,
+          label: `Five · ${day(f.date)}`,
+          date: f.date,
+          price: f.price,
+          capacity: f.capacity,
+        })),
       // Les compétitions qui ont des inscrits ou des inscriptions ouvertes
       ...tournaments
         .filter((t: Tournament) => t.registrations_open || regs.some((r) => r.tournament_id === t.id))
@@ -46,6 +62,7 @@ export default function AdminInscriptions() {
           label: t.name,
           date: t.date,
           price: t.price ?? null,
+          capacity: t.capacity ?? null,
         })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
     return { regs, evs };
@@ -81,15 +98,19 @@ export default function AdminInscriptions() {
         ]
       : base.data.regs
           .filter((r) => r.tournament_id === ev?.id)
-          .map((r) => ({
+          .map((r, i) => ({
             id: r.id,
             name: r.full_name,
             paid: !!r.paid,
             phone: r.phone,
             note: r.manual ? 'Ajouté par le président' : r.message,
+            // Places limitées : au-delà, liste d'attente (le premier passe automatiquement si quelqu'un est retiré)
+            waiting: !!ev?.capacity && i >= ev.capacity,
           }));
   const paid = lines.filter((l) => l.paid && !l.waiting).length;
   const inList = lines.filter((l) => !l.waiting).length;
+  const waiting = lines.length - inList;
+  const unit = priceAmount(ev?.price);
 
   const togglePaid = async (l: Line) => {
     try {
@@ -139,9 +160,12 @@ export default function AdminInscriptions() {
 
       <Row style={{ gap: S.md }}>
         <Card style={styles.stat}>
-          <Text style={styles.statN}>{inList}</Text>
-          <T variant="small" style={{ color: C.muted }}>
-            inscrits
+          <Text style={styles.statN}>
+            {inList}
+            {!!ev?.capacity && <Text style={styles.statSub}>/{ev.capacity}</Text>}
+          </Text>
+          <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+            inscrits{waiting ? ` · ${waiting} en attente` : ''}
           </T>
         </Card>
         {!!ev?.price && (
@@ -149,9 +173,14 @@ export default function AdminInscriptions() {
             <Text style={[styles.statN, { color: paid === inList ? C.green : C.gold }]}>
               {paid}/{inList}
             </Text>
-            <T variant="small" style={{ color: C.muted }}>
-              payés · {ev.price}
+            <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+              payés · {fmtPrice(ev.price)} par personne
             </T>
+            {unit !== null && (
+              <T variant="small" style={{ color: C.text, fontWeight: '700', textAlign: 'center' }}>
+                Encaissé : {fmtEuros(paid * unit)} sur {fmtEuros(inList * unit)}
+              </T>
+            )}
           </Card>
         )}
       </Row>
@@ -243,6 +272,7 @@ export default function AdminInscriptions() {
 const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   statN: { color: C.text, fontSize: 26, fontWeight: '900' },
+  statSub: { color: C.muted, fontSize: 16, fontWeight: '700' },
   line: { gap: S.md, paddingVertical: 6 },
   wait: { color: C.faint, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: S.sm, marginBottom: 4 },
   pill: {

@@ -105,7 +105,6 @@ function Dashboard() {
 
       <ListGroup title="Contenu">
         <ListRow icon="newspaper" title="Journal (unes en PDF)" onPress={go('/admin/journal')} />
-        <ListRow icon="videocam" title="Publier un temps fort" onPress={go('/admin/video')} />
         <ListRow
           icon="radio"
           iconBg="rgba(255,90,82,0.16)"

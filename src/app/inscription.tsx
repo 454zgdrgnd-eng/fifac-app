@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
 import { PaidTag, PayButton } from '@/components/pay-button';
-import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { getMyRegistrations, getTournaments, submitRegistration } from '@/lib/api';
+import { fmtPrice, getMyRegistrations, getRegistrationSpots, getTournaments, submitRegistration, type Spots } from '@/lib/api';
 import { getFive, getFives, type FiveBundle } from '@/lib/fives';
 import type { Registration, Tournament } from '@/lib/types';
 import { AddToCalendar } from '@/components/add-to-calendar';
@@ -21,7 +21,10 @@ export default function Inscription() {
   const { data, loading } = useLoad(getTournaments);
   const fives = useLoad(getUpcomingFives);
   const mine = useLoad(getMyRegistrations);
-  const open = data?.filter((t) => t.registrations_open && !t.test) ?? [];
+  const spots = useLoad(getRegistrationSpots);
+  const open = data?.filter((t) => t.registrations_open && !t.test && !t.selection) ?? [];
+  // Compétitions à venir dont les inscriptions sont fermées : affichées avec un cadenas
+  const closed = data?.filter((t) => !t.registrations_open && !t.test && !t.selection && t.status === 'a_venir') ?? [];
   const [chosen, setTab] = useState<Tab | null>(params.five ? 'fives' : params.t ? 'tournois' : null);
   if ((loading && !data) || !fives.data) return <Loading />;
   // Par défaut : les tournois s'il y en a d'ouverts, sinon les fives
@@ -39,7 +42,17 @@ export default function Inscription() {
           ]}
         />
         {tab === 'tournois' ? (
-          <TournamentForm open={open} initial={params.t ?? null} mine={mine.data ?? []} onDone={mine.reload} />
+          <TournamentForm
+            open={open}
+            closed={closed}
+            spots={spots.data ?? new Map()}
+            initial={params.t ?? null}
+            mine={mine.data ?? []}
+            onDone={() => {
+              mine.reload();
+              spots.reload();
+            }}
+          />
         ) : fives.data.length ? (
           <>
             <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
@@ -73,11 +86,15 @@ async function getUpcomingFives(): Promise<FiveBundle[]> {
 
 function TournamentForm({
   open,
+  closed,
+  spots,
   initial,
   mine,
   onDone,
 }: {
   open: Tournament[];
+  closed: Tournament[];
+  spots: Map<string, Spots>;
   initial: string | null;
   mine: Registration[];
   onDone: () => void;
@@ -89,11 +106,19 @@ function TournamentForm({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [wasFull, setWasFull] = useState(false);
 
-  const tid = picked && open.some((t) => t.id === picked) ? picked : (open[0]?.id ?? null);
-  const selected = open.find((t) => t.id === tid);
+  const all = [...open, ...closed];
+  const tid = picked && all.some((t) => t.id === picked) ? picked : (all[0]?.id ?? null);
+  const selected = all.find((t) => t.id === tid);
+  const isClosed = !!selected && !selected.registrations_open;
+  const spot = tid ? spots.get(tid) : undefined;
+  const cap = selected?.capacity ?? null;
+  const total = spot?.total ?? 0;
+  const full = !!cap && total >= cap;
+  const price = fmtPrice(selected?.price);
 
-  if (!open.length)
+  if (!all.length)
     return (
       <Empty icon="lock-closed-outline" title="Pas d'inscriptions ouvertes" text="Aucun tournoi pour l'instant : regarde les fives !" />
     );
@@ -103,19 +128,23 @@ function TournamentForm({
       <View style={{ alignItems: 'center', paddingTop: 40, gap: S.md }}>
         <Ionicons name="checkmark-circle" size={72} color={C.gold} />
         <T variant="h2" style={{ textAlign: 'center' }}>
-          Inscription envoyée !
+          {wasFull ? "T'es en liste d'attente !" : 'Inscription envoyée !'}
         </T>
         <T style={{ color: C.muted, textAlign: 'center' }}>
-          {selected?.price ? 'Dernière étape : règle ton inscription pour la valider.' : 'La FIFAC te recontacte très vite.'}
+          {wasFull
+            ? "Si une place se libère, tu passes dans la liste et tu es prévenu tout de suite. Ne paie pas avant d'avoir ta place."
+            : selected?.price
+              ? 'Dernière étape : règle ton inscription pour la valider.'
+              : 'La FIFAC te recontacte très vite.'}
         </T>
-        {!!selected?.price && (
+        {!!selected?.price && !wasFull && (
           <View style={{ alignSelf: 'stretch', gap: S.sm }}>
             <PayButton label="Payer mon inscription" price={selected.price} reference={`${name.trim()} – ${selected.name}`} />
           </View>
         )}
         <Button
           title="Fermer"
-          variant={selected?.price ? 'ghost' : 'gold'}
+          variant={selected?.price && !wasFull ? 'ghost' : 'gold'}
           onPress={() => router.back()}
           style={{ alignSelf: 'stretch' }}
         />
@@ -126,7 +155,9 @@ function TournamentForm({
   // Une seule inscription par compte et par tournoi
   const myReg = tid ? (mine.find((r) => r.tournament_id === tid) ?? null) : null;
   const already = !!myReg;
-  const valid = !!tid && !already && name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 8;
+  // Ma place dans la liste d'attente (null = j'ai une place)
+  const waitRank = already && cap && spot?.myRank && spot.myRank > cap ? spot.myRank - cap : null;
+  const valid = !!tid && !already && !isClosed && name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 8;
 
   const submit = async () => {
     if (!tid) return;
@@ -140,6 +171,7 @@ function TournamentForm({
         position: null,
         message: message.trim() || null,
       });
+      setWasFull(full);
       setDone(true);
       onDone();
     } catch (e) {
@@ -158,15 +190,61 @@ function TournamentForm({
         <Chips
           value={tid}
           onChange={setTid}
-          options={open.map((t) => ({ value: t.id, label: mine.some((r) => r.tournament_id === t.id) ? `${t.name} ✓` : t.name }))}
+          options={all.map((t) => ({
+            value: t.id,
+            label: `${t.registrations_open ? '' : '🔒 '}${t.name}${mine.some((r) => r.tournament_id === t.id) ? ' ✓' : ''}`,
+          }))}
         />
-        {!!selected?.price && (
+        {!!price && !isClosed && !full && !already && (
           <T variant="small" style={{ color: C.gold }}>
-            Inscription : {selected.price}, à payer juste après pour la valider.
+            Inscription : {price} par personne, à payer juste après pour la valider.
           </T>
         )}
       </View>
-      {already ? (
+      {/* Places : compteur et jauge (si le président a fixé un nombre de places) */}
+      {!!cap && !isClosed && (
+        <View style={{ gap: 6 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Text style={{ color: C.text, fontSize: 22, fontWeight: '900' }}>
+              {Math.min(total, cap)}/{cap} <Text style={{ color: C.muted, fontSize: 14, fontWeight: '500' }}>inscrits</Text>
+            </Text>
+            <T variant="small" style={{ color: full ? C.live : C.green, fontWeight: '800' }}>
+              {full
+                ? `🔒 COMPLET${total > cap ? ` · ${total - cap} en attente` : ''}`
+                : `${cap - total} place${cap - total > 1 ? 's' : ''} libre${cap - total > 1 ? 's' : ''}`}
+            </T>
+          </Row>
+          <View style={{ height: 8, borderRadius: 99, backgroundColor: C.cardAlt, overflow: 'hidden' }}>
+            <View
+              style={{
+                height: '100%',
+                width: `${Math.min(1, total / cap) * 100}%`,
+                backgroundColor: full ? C.live : C.gold,
+                borderRadius: 99,
+              }}
+            />
+          </View>
+        </View>
+      )}
+      {already && waitRank ? (
+        <Card style={{ alignItems: 'center', gap: S.sm }}>
+          <Ionicons name="time-outline" size={40} color={C.gold} />
+          <T style={{ fontWeight: '800', textAlign: 'center' }}>Liste d&apos;attente : tu es n°{waitRank}</T>
+          <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+            Si une place se libère, tu passes dans la liste et tu es prévenu tout de suite. Ne paie pas avant d&apos;avoir ta place.
+          </T>
+        </Card>
+      ) : !already && isClosed ? (
+        <Card style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
+          <Ionicons name="lock-closed" size={48} color={C.muted} />
+          <T variant="h2" style={{ textAlign: 'center', letterSpacing: 1 }}>
+            INSCRIPTIONS CLOSES
+          </T>
+          <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+            Les inscriptions pour {selected?.name} ne sont pas ouvertes. Tu seras prévenu dès qu&apos;elles ouvrent.
+          </T>
+        </Card>
+      ) : already ? (
         <Card gold style={{ alignItems: 'center', gap: S.sm }}>
           <Ionicons name="checkmark-circle" size={40} color={C.gold} />
           <T style={{ fontWeight: '800', textAlign: 'center' }}>Tu es déjà inscrit à {selected?.name}</T>
@@ -214,7 +292,15 @@ function TournamentForm({
         </>
       )}
       {error && <ErrorBox message={error} />}
-      {!already && <Button title="Envoyer mon inscription" onPress={submit} disabled={!valid} loading={sending} />}
+      {!already && !isClosed && (
+        <Button
+          title={full ? "M'inscrire en liste d'attente" : 'Envoyer mon inscription'}
+          icon={full ? 'lock-closed' : undefined}
+          onPress={submit}
+          disabled={!valid}
+          loading={sending}
+        />
+      )}
       <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
         Tes infos servent uniquement à l&apos;organisation des tournois FIFAC.
       </T>

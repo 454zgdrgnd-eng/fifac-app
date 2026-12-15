@@ -7,7 +7,7 @@ import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
 import { PaidTag, PayButton } from './pay-button';
-import { daysUntil } from '@/lib/api';
+import { daysUntil, fmtPrice } from '@/lib/api';
 import { Button, Card, KindChip, Row, T } from './ui';
 import { AddToCalendar } from './add-to-calendar';
 
@@ -17,7 +17,11 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
   const { five, confirmed, waitlist, mine, myRank } = b;
   const left = five.capacity - confirmed.length;
   const pct = Math.min(1, confirmed.length / five.capacity);
-  const closed = five.status === 'ferme';
+  // Fermé par le président, ou déjà joué : plus d'inscription possible
+  const closed = five.status === 'ferme' || new Date(five.date).getTime() < b.now;
+  const full = left <= 0;
+  // Payé : il ne peut plus se retirer seul, il prévient le président
+  const locked = !!mine && !myRank && !!mine.paid;
 
   const act = async () => {
     setBusy(true);
@@ -40,9 +44,16 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
       style={[{ gap: S.md, backgroundColor: C.fiveBg, borderColor: closed ? C.border : C.fiveBorder }]}>
       <Row style={{ justifyContent: 'space-between' }}>
         <KindChip kind="five" />
-        <T variant="small" style={{ color: C.muted }}>
-          {closed ? 'Complet / fermé' : five.price}
-        </T>
+        {closed || full ? (
+          <View style={[styles.lock, closed && { borderColor: C.border }]}>
+            <Ionicons name="lock-closed" size={12} color={closed ? C.muted : C.live} />
+            <Text style={[styles.lockText, closed && { color: C.muted }]}>{closed ? 'FERMÉ' : 'COMPLET'}</Text>
+          </View>
+        ) : (
+          <T variant="small" style={{ color: C.muted }}>
+            {fmtPrice(five.price)}
+          </T>
+        )}
       </Row>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -65,11 +76,13 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
             {confirmed.length}/{five.capacity} <Text style={styles.placesSub}>joueurs</Text>
           </Text>
           <T variant="small" style={{ color: left > 0 ? C.green : C.live, fontWeight: '700' }}>
-            {left > 0 ? `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}` : `Complet · ${waitlist.length} en attente`}
+            {left > 0
+              ? `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}`
+              : `Complet${waitlist.length ? ` · ${waitlist.length} en attente` : ''}`}
           </T>
         </Row>
         <View style={styles.track}>
-          <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+          <View style={[styles.fill, { width: `${pct * 100}%` }, full && { backgroundColor: C.live }]} />
         </View>
       </View>
 
@@ -93,10 +106,15 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
         <AddToCalendar title="Five FIFAC ⚽" date={five.date} durationMin={90} location={five.location} notes={five.notes} />
       )}
 
-      {!closed && (
+      {!closed && locked && (
+        <View style={styles.sheet}>
+          <Text style={styles.sheetText}>📋 T&apos;es sur la feuille de match. Un empêchement ? Préviens le Président.</Text>
+        </View>
+      )}
+      {!closed && !locked && (
         <Button
           title={mine ? 'Je ne viens plus' : left > 0 ? 'Je viens' : "M'inscrire en liste d'attente"}
-          icon={mine ? 'close-outline' : 'football'}
+          icon={mine ? 'close-outline' : left > 0 ? 'football' : 'lock-closed'}
           variant={mine ? 'ghost' : 'five'}
           loading={busy}
           onPress={act}
@@ -112,4 +130,17 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: R.pill, backgroundColor: C.cardAlt, overflow: 'hidden' },
   count: { color: C.five, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   fill: { height: '100%', backgroundColor: C.five, borderRadius: R.pill },
+  lock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: R.pill,
+    borderWidth: 1,
+    borderColor: C.live,
+  },
+  lockText: { color: C.live, fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  sheet: { padding: S.md, borderRadius: R.md, borderWidth: 1, borderColor: C.fiveBorder, backgroundColor: C.cardAlt },
+  sheetText: { color: C.text, fontWeight: '700', textAlign: 'center', lineHeight: 20 },
 });

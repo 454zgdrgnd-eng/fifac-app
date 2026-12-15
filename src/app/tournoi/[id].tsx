@@ -8,7 +8,7 @@ import { availableTabs, AwardsView, MatchesView, StandingsView, TeamsView } from
 import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
+import { fmtDate, fmtPrice, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
 import { CompIcon } from '@/components/comp-icon';
 import { Face } from '@/components/face';
 import { getCallups } from '@/lib/callups';
@@ -65,9 +65,14 @@ export default function TournoiScreen() {
           </T>
         )}
         {t.description && <T variant="small">{t.description}</T>}
-        {t.registrations_open && (
+        {!t.registrations_open && t.status === 'a_venir' && !t.selection && !t.test && (
+          <T variant="small" style={{ color: C.muted, fontWeight: '800', letterSpacing: 0.5 }}>
+            🔒 INSCRIPTIONS CLOSES
+          </T>
+        )}
+        {t.registrations_open && !t.selection && (
           <Button
-            title={t.price ? `S'inscrire · ${t.price}` : "S'inscrire"}
+            title={t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}
             icon="create-outline"
             onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
           />

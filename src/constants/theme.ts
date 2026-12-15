@@ -95,6 +95,7 @@ export const C = {
   ...fond,
   ...ACCENTS[T.accent],
   live: '#FF5A52',
+  silver: '#A9BCD4', // les admins, argent acier (le président est en or)
   green: seconde,
   // Le five (course au Ballon d'Or, équipe de la semaine) a sa propre couleur, pour ne pas le confondre avec les compétitions.
   five: seconde,

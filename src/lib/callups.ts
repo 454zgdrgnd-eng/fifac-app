@@ -130,3 +130,21 @@ async function announce(d: CallupDraft, number: number, tournamentName: string, 
     url,
   );
 }
+
+/** La dernière convocation publiée il y a moins de 4 jours (bandeau de l'Actu), ou null. */
+export async function getRecentCallup(): Promise<{ callup: Callup; tournament: Tournament } | null> {
+  const all = await backend.list<Callup>('callups').catch(() => [] as Callup[]);
+  const since = Date.now() - 4 * 86400_000;
+  const last = all
+    .filter((c) => c.published_at && new Date(c.published_at).getTime() > since)
+    .sort((a, b) => b.published_at.localeCompare(a.published_at))[0];
+  if (!last) return null;
+  const tournament = await backend.get<Tournament>('tournaments', last.tournament_id).catch(() => null);
+  return tournament ? { callup: last, tournament } : null;
+}
+
+/** « 🚨 Convocation n°2 pour l'Euro 2027 » / « 🏆 Liste finale pour l'Euro 2027 ». */
+export function callupHeadline(c: Callup, tournamentName: string) {
+  const name = shortName(tournamentName);
+  return c.final ? `🏆 Liste finale ${withArticle(name, 'pour')}` : `🚨 Convocation n°${c.number} ${withArticle(name, 'pour')}`;
+}

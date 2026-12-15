@@ -552,6 +552,7 @@ export function createRealDb(): DemoDb {
       status: 'a_venir',
       registrations_open: false,
       price: null,
+      selection: true,
     },
   );
   [

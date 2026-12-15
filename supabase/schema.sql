@@ -1602,3 +1602,91 @@ begin
 exception when others then
   raise notice 'pg_cron indisponible : active-le dans Supabase puis relance ce bloc pour les rappels de la veille';
 end $$;
+
+-- =====================================================================
+--  Sélections, places limitées, fives payés, admins visibles (16 déc. 2026)
+-- =====================================================================
+
+-- Compétition « Sélection FIFAC » (Euro 2027…) : la seule où le président publie des convocations
+alter table public.tournaments add column if not exists selection boolean not null default false;
+update public.tournaments set selection = true where name ~* '(^|\s)euro(\s|$)|s[ée]lection' and not selection;
+
+-- Places limitées sur une compétition (vide = illimité). Au-delà : liste d'attente.
+alter table public.tournaments add column if not exists capacity int check (capacity is null or capacity between 1 and 500);
+
+-- Membres : nombre d'inscrits et place dans la liste (sans voir les noms, téléphones ni paiements)
+create or replace function public.registration_spots()
+returns table (tournament_id uuid, total int, my_rank int)
+language sql stable security definer set search_path = public as $$
+  select r.tournament_id, count(*)::int,
+         max(case when r.user_id = auth.uid() then r.rk end)::int
+  from (select tournament_id, user_id, row_number() over (partition by tournament_id order by created_at, id) as rk
+        from public.registrations) r
+  join public.tournaments t on t.id = r.tournament_id
+  where (public.is_member() or public.is_admin()) and t.status <> 'termine'
+  group by r.tournament_id
+$$;
+grant execute on function public.registration_spots() to authenticated;
+
+-- Le président retire un inscrit : le premier de la liste d'attente prend sa place et il est prévenu
+create or replace function public.trg_reg_spot() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare t public.tournaments; before_me int; promoted uuid;
+begin
+  select * into t from public.tournaments where id = old.tournament_id;
+  if t.id is null or t.capacity is null or t.status = 'termine' or coalesce(t.test, false) then return old; end if;
+  select count(*) into before_me from public.registrations r
+    where r.tournament_id = old.tournament_id and (r.created_at, r.id) < (old.created_at, old.id);
+  if before_me >= t.capacity then return old; end if; -- il était lui-même en liste d'attente
+  select r.user_id into promoted from public.registrations r where r.tournament_id = old.tournament_id
+    order by r.created_at, r.id offset t.capacity - 1 limit 1;
+  if promoted is not null then
+    perform public.send_push_to(array[promoted], '🎉 UNE PLACE S''EST LIBÉRÉE !',
+      'Tu sors de la liste d''attente : t''es inscrit à la ' || t.name || '. Plus qu''à briller 🔥',
+      jsonb_build_object('url', '/inscription'));
+  end if;
+  return old;
+end $$;
+drop trigger if exists registration_spot_freed on public.registrations;
+create trigger registration_spot_freed after delete on public.registrations for each row execute function public.trg_reg_spot();
+
+-- Rappel de la veille : seulement ceux qui ont une place (pas la liste d'attente)
+create or replace function public.remind_tomorrow() returns void
+language plpgsql security definer set search_path = public as $$
+declare f record; t record; tomorrow date := (now() at time zone 'Europe/Paris')::date + 1;
+begin
+  for f in select * from public.fives where (date at time zone 'Europe/Paris')::date = tomorrow loop
+    perform public.send_push_to(
+      array(select s.user_id from public.five_signups s where s.five_id = f.id order by s.created_at limit f.capacity),
+      '⏰ DEMAIN, ON JOUE',
+      coalesce(f.location, 'Five') || ' à ' || public.fr_hour(f.date) || '. Dors bien, mange bien, viens gagner 😤',
+      jsonb_build_object('url', '/five/' || f.id));
+  end loop;
+  for t in select * from public.tournaments where not coalesce(test, false) and date is not null
+           and (date at time zone 'Europe/Paris')::date = tomorrow loop
+    perform public.send_push_to(
+      array(select x.user_id from (select r.user_id from public.registrations r where r.tournament_id = t.id
+                                   order by r.created_at, r.id limit coalesce(t.capacity, 100000)) x where x.user_id is not null),
+      '⏰ DEMAIN, ON JOUE',
+      t.name || coalesce(' · ' || t.location, '') || '. Dors bien, mange bien, viens gagner 😤',
+      jsonb_build_object('url', '/tournoi/' || t.id));
+  end loop;
+end $$;
+revoke all on function public.remind_tomorrow() from public, anon, authenticated;
+
+-- Five payé : le joueur ne peut plus se retirer seul (il prévient le président)
+create or replace function public.five_signup_paid(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select paid from public.five_payments where id = sid), false);
+$$;
+drop policy if exists "se désinscrire" on public.five_signups;
+create policy "se désinscrire" on public.five_signups for delete using (
+  public.is_admin() or (user_id = auth.uid() and not public.five_signup_paid(id))
+);
+
+-- Qui est admin (pour afficher 🪖 à côté de leur nom) : seulement les identifiants
+create or replace function public.admin_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.admins where public.is_member() or public.is_admin()
+$$;
+grant execute on function public.admin_ids() to authenticated;

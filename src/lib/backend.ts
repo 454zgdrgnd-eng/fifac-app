@@ -418,6 +418,18 @@ function demoBackend(): Backend {
           .sort((a, b) => a.created_at.localeCompare(b.created_at))
           .map((r) => ({ full_name: r.full_name, position: r.position })) as T[];
       }
+      if (name === 'registration_spots') {
+        const me = await loadUser();
+        const byT = new Map<string, DemoDb['registrations']>();
+        [...db.registrations]
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .forEach((r) => byT.set(r.tournament_id, [...(byT.get(r.tournament_id) ?? []), r]));
+        return [...byT].map(([tid, rs]) => {
+          const i = me ? rs.findIndex((r) => r.user_id === me) : -1;
+          return { tournament_id: tid, total: rs.length, my_rank: i >= 0 ? i + 1 : null };
+        }) as T[];
+      }
+      if (name === 'admin_ids') return db.admins.map((a) => a.id) as T[];
       if (name !== 'season_bonus') return [] as T[];
       // Même calcul que la fonction SQL season_bonus : un total par joueur, sans le détail.
       const BP = BALLON_DOR_POINTS;

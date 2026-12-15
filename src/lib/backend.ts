@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
 import { createRealDb } from './real-data';
+import { secureSessionStorage } from './secure-session';
 
 export type TableName =
   | 'tournaments'
@@ -98,7 +99,8 @@ export class FriendlyError extends Error {}
 function supabaseBackend(): Backend {
   const sb: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
-      storage: Platform.OS === 'web' ? undefined : AsyncStorage,
+      // Session dans le trousseau chiffré de l'iPhone (et non en clair)
+      storage: Platform.OS === 'web' ? undefined : secureSessionStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,

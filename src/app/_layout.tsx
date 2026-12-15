@@ -9,6 +9,7 @@ import { NotificationRouter } from '@/components/notification-router';
 import { Loading } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useMember } from '@/lib/session';
+import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { trimOldCutouts } from '@/lib/player-photo';
 
@@ -32,6 +33,15 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
+  // Règles de la communauté pas encore acceptées (comptes créés avant) : on les présente une fois
+  useEffect(() => {
+    if (!member) return;
+    getMe()
+      .then((m) => {
+        if (m.profile && !m.profile.rules_accepted_at) router.push('/regles');
+      })
+      .catch(() => {});
+  }, [member]);
   // Président : les anciennes photos détourées sont recadrées sur le joueur (une fois)
   useEffect(() => {
     if (!member || Platform.OS === 'web') return;
@@ -104,6 +114,8 @@ export default function RootLayout() {
           <Stack.Screen name="admin/inscriptions" options={{ title: 'Inscriptions' }} />
         </Stack.Protected>
         <Stack.Screen name="profil" options={{ title: '' }} />
+        <Stack.Screen name="confidentialite" options={{ title: 'Confidentialité' }} />
+        <Stack.Screen name="regles" options={{ title: 'Règles de la communauté' }} />
         {/* Visiteurs : le dernier événement et la connexion, c'est tout (écran de repli, à laisser en dernier) */}
         <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
       </Stack>

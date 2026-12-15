@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 
@@ -135,8 +135,10 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
+  const [rules, setRules] = useState(false);
   const needCode = !me.isMember;
-  const valid = first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2 && (!needCode || invite.trim().length > 0);
+  const valid =
+    first.trim().length >= 2 && last.trim().length >= 2 && pseudo.trim().length >= 2 && (!needCode || invite.trim().length > 0) && rules;
 
   const save = async () => {
     if (!me.userId) return;
@@ -145,7 +147,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
     try {
       if (needCode) await backend.rpc('redeem_invite', { code: invite.trim() });
       const p = await checkPseudo(pseudo, me.userId);
-      await backend.upsert('profiles', { id: me.userId, pseudo: p, position });
+      await backend.upsert('profiles', { id: me.userId, pseudo: p, position, rules_accepted_at: new Date().toISOString() });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
       await linkHistory(me.userId, first.trim(), last.trim()).catch(() => null);
       enablePush().catch(() => {}); // propose les notifications au premier passage
@@ -186,7 +188,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
           </View>
         </Row>
         <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
-          Ton vrai nom n&apos;est visible que par toi et l&apos;équipe FIFAC.
+          Ton prénom et nom te relient à ton palmarès et peuvent apparaître sur ta carte et dans les classements.
         </T>
         <Field label="Pseudo (visible par tous)" value={pseudo} onChangeText={setPseudo} maxLength={20} placeholder="Ex. ElMago" />
         <View style={{ gap: S.sm }}>
@@ -195,6 +197,25 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
           </T>
           <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
         </View>
+        {/* Règles de la communauté : obligatoires (contenus publiés par les membres) */}
+        <Pressable
+          onPress={() => setRules(!rules)}
+          style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-start' }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: rules }}>
+          <Ionicons name={rules ? 'checkbox' : 'square-outline'} size={24} color={rules ? C.gold : C.muted} />
+          <T style={{ flex: 1, color: C.muted }}>
+            J&apos;accepte les{' '}
+            <Text style={{ color: C.gold, fontWeight: '700' }} onPress={() => router.push('/regles')}>
+              règles de la communauté
+            </Text>{' '}
+            (tolérance zéro pour les contenus abusifs) et la{' '}
+            <Text style={{ color: C.gold, fontWeight: '700' }} onPress={() => router.push('/confidentialite')}>
+              politique de confidentialité
+            </Text>
+            .
+          </T>
+        </Pressable>
         {error && <ErrorBox message={error} />}
         <Button title="Créer mon profil" onPress={save} loading={busy} disabled={!valid} />
       </Screen>

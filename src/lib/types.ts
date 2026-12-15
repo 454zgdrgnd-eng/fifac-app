@@ -187,6 +187,8 @@ export interface Profile {
   avatar_url?: string | null; // photo de profil
   /** Nom du joueur dans l'historique (forme normalisée) : relie le compte à son palmarès d'avant l'appli. */
   player_key?: string | null;
+  /** Date d'acceptation des règles de la communauté (obligatoire pour publier). */
+  rules_accepted_at?: string | null;
 }
 
 /** Type de carte spéciale (Équipe de la semaine, Joueur du mois… ou créé par le président). */

@@ -61,7 +61,12 @@ export default function Plus() {
             onPress={() => WebBrowser.openBrowserAsync(TWITCH_URL)}
           />
         )}
-        {!!PRIVACY_URL && <ListRow icon="document-text" title="Confidentialité" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />}
+        <ListRow icon="shield-checkmark" title="Règles de la communauté" onPress={() => router.push('/regles')} />
+        <ListRow
+          icon="document-text"
+          title="Confidentialité"
+          onPress={() => (PRIVACY_URL ? WebBrowser.openBrowserAsync(PRIVACY_URL) : router.push('/confidentialite'))}
+        />
       </ListGroup>
       {(me.data?.refTournaments.length || me.data?.isAdmin) && (
         <ListGroup>

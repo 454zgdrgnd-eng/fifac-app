@@ -1035,3 +1035,121 @@ create policy "président inscrit à la main" on public.five_signups for insert 
 create policy "voir son paiement" on public.five_payments for select using (
   exists (select 1 from public.five_signups s where s.id = five_payments.id and s.user_id = auth.uid())
 );
+
+-- =====================================================================
+--  SÉCURITÉ : les règles importantes sont vérifiées par le serveur,
+--  pas seulement par l'appli (une appli modifiée ne peut pas les contourner).
+-- =====================================================================
+
+-- Règles de la communauté : acceptées avant de pouvoir publier ou commenter
+alter table public.profiles add column if not exists rules_accepted_at timestamptz;
+create or replace function public.rules_ok() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and rules_accepted_at is not null);
+$$;
+create or replace function public.guard_rules() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rules_ok() and not public.is_admin() then
+    raise exception 'Accepte les règles de la communauté avant de publier.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_rules_photos on public.photos;
+create trigger trg_rules_photos before insert on public.photos for each row execute function public.guard_rules();
+drop trigger if exists trg_rules_photo_comments on public.photo_comments;
+create trigger trg_rules_photo_comments before insert on public.photo_comments for each row execute function public.guard_rules();
+drop trigger if exists trg_rules_article_comments on public.article_comments;
+create trigger trg_rules_article_comments before insert on public.article_comments for each row execute function public.guard_rules();
+
+-- Paris : bon nombre de choix, réponses qui existent, et points calculés par le serveur (jamais envoyés par l'appli)
+create or replace function public.guard_bet_entry() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  b public.bets;
+  pts int[] := '{}';
+  p text;
+begin
+  select * into b from public.bets where id = new.bet_id;
+  if b.id is null then raise exception 'Pari introuvable.'; end if;
+  if b.status <> 'ouvert' or (b.closes_at is not null and b.closes_at <= now()) then raise exception 'Les paris sont fermés.'; end if;
+  if new.user_id is distinct from auth.uid() then raise exception 'Pari refusé.'; end if;
+  if coalesce(array_length(new.picks, 1), 0) <> b.pick_count
+     or (select count(distinct x) from unnest(new.picks) x) <> b.pick_count then
+    raise exception 'Nombre de choix incorrect.';
+  end if;
+  if b.kind <> 'players' and not (new.picks <@ coalesce(b.options, '{}')) then raise exception 'Choix inconnu.'; end if;
+  foreach p in array new.picks loop
+    pts := pts || coalesce((b.odds ->> p)::int, b.points);
+  end loop;
+  new.pick_points := pts;
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists trg_bet_entry on public.bet_entries;
+create trigger trg_bet_entry before insert on public.bet_entries for each row execute function public.guard_bet_entry();
+
+-- Pronos de score : le serveur fixe l'heure (pas de prono antidaté)
+create or replace function public.guard_prediction() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.user_id := auth.uid();
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists trg_prediction on public.predictions;
+create trigger trg_prediction before insert on public.predictions for each row execute function public.guard_prediction();
+
+-- Inscriptions aux tournois : un membre ne peut ni se déclarer payé, ni passer pour une inscription
+-- du président, ni inscrire deux fois le même nom
+create or replace function public.guard_registration() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.paid := false;
+    new.manual := false;
+    new.user_id := auth.uid();
+  end if;
+  if exists (
+    select 1 from public.registrations r
+    where r.tournament_id = new.tournament_id and public.pseudo_key(r.full_name) = public.pseudo_key(new.full_name)
+  ) then
+    raise exception 'Ce nom est déjà inscrit à ce tournoi.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_registration on public.registrations;
+create trigger trg_registration before insert on public.registrations for each row execute function public.guard_registration();
+
+-- Fives : seul le président ajoute quelqu'un sans compte
+create or replace function public.guard_five_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.guest_name := null;
+    new.user_id := auth.uid();
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_five_signup on public.five_signups;
+create trigger trg_five_signup before insert on public.five_signups for each row execute function public.guard_five_signup();
+
+-- Arbitres : ils tiennent la feuille (score, chrono, buts, cartons) mais ne changent ni les équipes ni la compétition
+create or replace function public.guard_referee_match() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_admin() then return new; end if;
+  if new.tournament_id is distinct from old.tournament_id
+     or new.home_team_id is distinct from old.home_team_id
+     or new.away_team_id is distinct from old.away_team_id
+     or new.stage is distinct from old.stage then
+    raise exception 'Seule la FIFAC peut changer les équipes ou la compétition d''un match.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_referee_match on public.matches;
+create trigger trg_referee_match before update on public.matches for each row execute function public.guard_referee_match();
+
+-- Profils : personne ne se donne lui-même la date d'acceptation d'un autre ou ne touche au compte d'un autre
+-- (déjà : « modifier son profil » limité à son propre compte). Les droits de président sont dans « admins »,
+-- que seul un président peut remplir.

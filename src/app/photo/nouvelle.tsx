@@ -9,6 +9,7 @@ import { toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { VideoPlayer } from '@/components/video-player';
 import { getPhotoContexts, publishPhoto, type PickedMedia } from '@/lib/photos';
+import { canCompressVideo } from '@/lib/subject-lift';
 
 type Ctx = { kind: 'five' | 'tournament'; id: string } | null;
 
@@ -38,8 +39,10 @@ export default function NewPhoto() {
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     const video = a.type === 'video';
-    if (video && a.fileSize && a.fileSize > 50 * 1024 * 1024) return toast('Vidéo trop lourde', 'Maximum 50 Mo : coupe le passage.');
-    if (!video && a.fileSize && a.fileSize > 10 * 1024 * 1024) return toast('Photo trop lourde', 'Maximum 10 Mo.');
+    // Vidéo compressée avant l'envoi (iPhone) : on accepte des fichiers plus lourds au départ
+    if (video && a.fileSize && a.fileSize > (canCompressVideo() ? 1024 : 50) * 1024 * 1024)
+      return toast('Vidéo trop lourde', 'Coupe le passage avant de la publier.');
+    if (!video && a.fileSize && a.fileSize > 40 * 1024 * 1024) return toast('Photo trop lourde', 'Maximum 40 Mo.');
     setAsset({
       uri: a.uri,
       mime: a.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),

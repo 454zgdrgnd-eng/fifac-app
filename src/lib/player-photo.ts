@@ -29,7 +29,7 @@ export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<str
     const me = await backend.userId();
     if (!me) throw new FriendlyError('Connecte-toi pour ajouter une photo.');
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 10 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (10 Mo maximum).');
+    if (a.fileSize && a.fileSize > 40 * 1024 * 1024) throw new FriendlyError('Photo trop lourde (40 Mo maximum).');
     // Photo de carte : le joueur est détouré (fond transparent), comme sur les cartes FUT.
     setBusy(kind === 'joueur' ? 'Détourage du joueur…' : 'Envoi de la photo…');
     const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;

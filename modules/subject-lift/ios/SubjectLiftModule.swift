@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage
 import ExpoModulesCore
 import PDFKit
@@ -132,6 +133,20 @@ public class SubjectLiftModule: Module {
       }
       return files
     }
+
+    /// Vidéo réduite avant l'envoi : 720p au plus, débit vidéo limité (et réduit si la vidéo est longue,
+    /// pour tenir sous maxBytes). Renvoie la vidéo d'origine si elle est déjà assez légère.
+    AsyncFunction("compressVideoAsync") { (uri: String, maxSize: Double, bitrate: Double, maxBytes: Double, promise: Promise) in
+      let url = URL(string: uri) ?? URL(fileURLWithPath: uri)
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          let output = try compressVideo(url: url, maxSize: CGFloat(maxSize), bitrate: Int(bitrate), maxBytes: maxBytes)
+          promise.resolve(output.absoluteString)
+        } catch {
+          promise.reject("ERR_VIDEO_COMPRESS", "\(error)")
+        }
+      }
+    }
   }
 }
 
@@ -172,4 +187,131 @@ func trimTransparent(_ image: CGImage, padding: Double = 0.04) -> CGImage? {
   let x1 = min(w - 1, maxX + pad)
   let y1 = min(h - 1, maxY + pad)
   return image.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1))
+}
+
+/// Réencode une vidéo en H.264 (+ AAC) : plus grand côté limité à maxSize, débit vidéo moyen limité.
+func compressVideo(url: URL, maxSize: CGFloat, bitrate: Int, maxBytes: Double) throws -> URL {
+  let asset = AVURLAsset(url: url)
+  guard let videoTrack = asset.tracks(withMediaType: .video).first else {
+    throw SubjectLiftError.unreadable
+  }
+  let natural = videoTrack.naturalSize
+  let longest = max(abs(natural.width), abs(natural.height))
+  guard longest > 0 else { throw SubjectLiftError.unreadable }
+  let scale = min(1, maxSize / longest)
+  let outW = max(2, Int(abs(natural.width) * scale / 2) * 2)
+  let outH = max(2, Int(abs(natural.height) * scale / 2) * 2)
+
+  // Débit visé, abaissé pour une longue vidéo afin de rester sous maxBytes
+  var rate = bitrate
+  let seconds = CMTimeGetSeconds(asset.duration)
+  if maxBytes > 0 && seconds > 0 {
+    let cap = Int(maxBytes * 8 / seconds) - 96_000
+    rate = max(600_000, min(rate, cap))
+  }
+  // Déjà légère et pas trop grande : on garde l'originale
+  if scale >= 1 && videoTrack.estimatedDataRate > 0 && Double(videoTrack.estimatedDataRate) <= Double(rate) * 1.15 {
+    return url
+  }
+
+  let reader = try AVAssetReader(asset: asset)
+  let videoOutput = AVAssetReaderTrackOutput(
+    track: videoTrack,
+    outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+  )
+  videoOutput.alwaysCopiesSampleData = false
+  guard reader.canAdd(videoOutput) else { throw SubjectLiftError.unreadable }
+  reader.add(videoOutput)
+
+  let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("fifac-video-\(UUID().uuidString).mp4")
+  let writer = try AVAssetWriter(outputURL: outURL, fileType: .mp4)
+  writer.shouldOptimizeForNetworkUse = true
+
+  let videoSettings: [String: Any] = [
+    AVVideoCodecKey: AVVideoCodecType.h264,
+    AVVideoWidthKey: outW,
+    AVVideoHeightKey: outH,
+    AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill,
+    AVVideoCompressionPropertiesKey: [
+      AVVideoAverageBitRateKey: rate,
+      AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+      AVVideoMaxKeyFrameIntervalKey: 60,
+    ] as [String: Any],
+  ]
+  let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+  videoInput.expectsMediaDataInRealTime = false
+  videoInput.transform = videoTrack.preferredTransform
+  guard writer.canAdd(videoInput) else { throw SubjectLiftError.renderFailed }
+  writer.add(videoInput)
+
+  var audioOutput: AVAssetReaderTrackOutput?
+  var audioInput: AVAssetWriterInput?
+  if let audioTrack = asset.tracks(withMediaType: .audio).first {
+    var channels = 2
+    var sampleRate = 44_100.0
+    if let first = audioTrack.formatDescriptions.first {
+      let desc = first as! CMAudioFormatDescription
+      if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
+        channels = max(1, min(2, Int(asbd.mChannelsPerFrame)))
+        if asbd.mSampleRate == 48_000 { sampleRate = 48_000 }
+      }
+    }
+    let out = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+    let inp = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+      AVFormatIDKey: kAudioFormatMPEG4AAC,
+      AVNumberOfChannelsKey: channels,
+      AVSampleRateKey: sampleRate,
+      AVEncoderBitRateKey: 96_000,
+    ])
+    inp.expectsMediaDataInRealTime = false
+    if reader.canAdd(out) && writer.canAdd(inp) {
+      reader.add(out)
+      writer.add(inp)
+      audioOutput = out
+      audioInput = inp
+    }
+  }
+
+  guard writer.startWriting() else { throw writer.error ?? SubjectLiftError.renderFailed }
+  guard reader.startReading() else {
+    writer.cancelWriting()
+    throw reader.error ?? SubjectLiftError.unreadable
+  }
+  writer.startSession(atSourceTime: .zero)
+
+  let group = DispatchGroup()
+  func pump(_ input: AVAssetWriterInput, _ output: AVAssetReaderTrackOutput, _ queue: DispatchQueue) {
+    group.enter()
+    input.requestMediaDataWhenReady(on: queue) {
+      while input.isReadyForMoreMediaData {
+        if reader.status == .reading, let buffer = output.copyNextSampleBuffer() {
+          if !input.append(buffer) {
+            input.markAsFinished()
+            group.leave()
+            return
+          }
+        } else {
+          input.markAsFinished()
+          group.leave()
+          return
+        }
+      }
+    }
+  }
+  pump(videoInput, videoOutput, DispatchQueue(label: "fifac.compress.video"))
+  if let audioInput = audioInput, let audioOutput = audioOutput {
+    pump(audioInput, audioOutput, DispatchQueue(label: "fifac.compress.audio"))
+  }
+  group.wait()
+
+  if reader.status == .failed || writer.status == .failed {
+    reader.cancelReading()
+    writer.cancelWriting()
+    throw writer.error ?? reader.error ?? SubjectLiftError.renderFailed
+  }
+  let done = DispatchSemaphore(value: 0)
+  writer.finishWriting { done.signal() }
+  done.wait()
+  guard writer.status == .completed else { throw writer.error ?? SubjectLiftError.renderFailed }
+  return outURL
 }

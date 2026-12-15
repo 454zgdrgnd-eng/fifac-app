@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 
@@ -12,7 +12,7 @@ import { enablePush, pushStatus } from '@/lib/push';
 import { confirm, toast } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { sessionChanged } from '@/lib/session';
-import { PRIVACY_URL, TWITCH_URL } from '@/config';
+import { DONATION_URL, PRIVACY_URL, SLOGAN, TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
 
 export default function Plus() {
@@ -59,6 +59,16 @@ export default function Plus() {
             iconColor="#A970FF"
             title="Twitch"
             onPress={() => WebBrowser.openBrowserAsync(TWITCH_URL)}
+          />
+        )}
+        {!!DONATION_URL && (
+          <ListRow
+            icon="heart"
+            iconBg="rgba(255,90,120,0.16)"
+            iconColor="#FF5A78"
+            title="Soutenir la FIFAC"
+            // Don fait en dehors de l'appli, dans Safari (règle de l'App Store pour les dons)
+            onPress={() => Linking.openURL(DONATION_URL)}
           />
         )}
         <ListRow icon="shield-checkmark" title="Règles de la communauté" onPress={() => router.push('/regles')} />
@@ -111,8 +121,11 @@ export default function Plus() {
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.lg }}>
         <Logo width={110} />
+        <T variant="small" style={{ color: C.muted, fontWeight: '700', letterSpacing: 2 }}>
+          {SLOGAN.toUpperCase()}
+        </T>
         <T variant="small" style={{ color: C.faint }}>
-          v{Constants.expoConfig?.version ?? '1.0.0'}
+          Association loi 1901 · v{Constants.expoConfig?.version ?? '1.0.0'}
         </T>
       </View>
     </Screen>

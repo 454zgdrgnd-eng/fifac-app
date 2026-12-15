@@ -8,6 +8,7 @@ import { C, Fonts, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { success } from '@/lib/haptics';
+import { canCompressVideo } from '@/lib/subject-lift';
 
 /** Président : publier un temps fort officiel dans Actu > Temps forts, avec la phrase affichée en grand au-dessus. */
 export default function AdminVideo() {
@@ -20,8 +21,9 @@ export default function AdminVideo() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 50 * 1024 * 1024) {
-      toast('Vidéo trop lourde', 'Maximum 50 Mo : coupe le passage avant de la publier.');
+    // Vidéo compressée avant l'envoi (iPhone) : on accepte des fichiers plus lourds au départ
+    if (a.fileSize && a.fileSize > (canCompressVideo() ? 2048 : 50) * 1024 * 1024) {
+      toast('Vidéo trop lourde', 'Coupe le passage avant de la publier.');
       return;
     }
     // Format réel (le sélecteur tient compte de la rotation : une vidéo filmée en vertical donne bien 9:16)

@@ -21,7 +21,11 @@ export const PAYMENT_URL = process.env.EXPO_PUBLIC_PAYMENT_URL || 'https://revol
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 
-export const SLOGAN = 'Foot Sans Filtre';
+/** Nom complet de l'association (affiché sous le logo). */
+export const SLOGAN = 'Football Associatif';
+
+/** Page de dons de la FIFAC (HelloAsso…), ouverte dans Safari. Laisser vide pour masquer le bouton « Soutenir la FIFAC ». */
+export const DONATION_URL = process.env.EXPO_PUBLIC_DONATION_URL ?? '';
 
 /** Critères du Hall of Fame FIFAC (il faut remplir les trois). */
 export const HALL_OF_FAME = {

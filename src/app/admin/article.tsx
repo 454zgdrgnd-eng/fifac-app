@@ -8,6 +8,7 @@ import { C, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { CATEGORY_LABELS, type ArticleCategory } from '@/lib/types';
+import { canCompressVideo } from '@/lib/subject-lift';
 
 export default function AdminArticle() {
   const ok = useAdminGuard();
@@ -37,8 +38,9 @@ export default function AdminArticle() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 50 * 1024 * 1024) {
-      toast('Vidéo trop lourde', 'Maximum 50 Mo. Coupe le passage ou mets plutôt le lien du clip Twitch.');
+    // Vidéo compressée avant l'envoi (iPhone) : on accepte des fichiers plus lourds au départ
+    if (a.fileSize && a.fileSize > (canCompressVideo() ? 2048 : 50) * 1024 * 1024) {
+      toast('Vidéo trop lourde', 'Coupe le passage ou mets plutôt le lien du clip Twitch.');
       return;
     }
     setVideo({ uri: a.uri, mime: a.mimeType ?? 'video/mp4', size: a.fileSize ?? undefined });

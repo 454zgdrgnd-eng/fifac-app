@@ -6,6 +6,8 @@ import { Platform } from 'react-native';
 import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
 import { createRealDb } from './real-data';
+import { setBusy } from './busy';
+import { prepareUpload } from './media';
 import { secureSessionStorage } from './secure-session';
 
 export type TableName =
@@ -174,11 +176,17 @@ function supabaseBackend(): Backend {
       fail(error);
       return (data ?? []) as T[];
     },
-    async upload(bucket, path, uri, contentType) {
-      const body = await (await fetch(uri)).arrayBuffer();
-      const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
-      if (error) throw new FriendlyError(`Envoi impossible : ${error.message}`);
-      return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    async upload(bucket, rawPath, rawUri, rawType) {
+      // Photo ou vidéo compressée juste avant l'envoi (moins de place sur le serveur, envoi plus rapide)
+      const { path, uri, contentType, busy } = await prepareUpload(bucket, rawPath, rawUri, rawType);
+      try {
+        const body = await (await fetch(uri)).arrayBuffer();
+        const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
+        if (error) throw new FriendlyError(`Envoi impossible : ${error.message}`);
+        return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+      } finally {
+        if (busy) setBusy(null);
+      }
     },
     async isAdmin() {
       const { data } = await sb.auth.getSession();
@@ -444,14 +452,19 @@ function demoBackend(): Backend {
         });
       return [...tot.values()] as T[];
     },
-    async upload(_bucket, path, uri) {
+    async upload(bucket, rawPath, rawUri, rawType) {
       await wait();
-      if (Platform.OS === 'web') return uri;
-      const dir = new Directory(Paths.document, 'fifac-photos');
-      dir.create({ idempotent: true, intermediates: true });
-      const dest = new File(dir, path.replace(/[^\w.-]/g, '_'));
-      await new File(uri).copy(dest);
-      return dest.uri;
+      if (Platform.OS === 'web') return rawUri;
+      const { path, uri, busy } = await prepareUpload(bucket, rawPath, rawUri, rawType);
+      try {
+        const dir = new Directory(Paths.document, 'fifac-photos');
+        dir.create({ idempotent: true, intermediates: true });
+        const dest = new File(dir, path.replace(/[^\w.-]/g, '_'));
+        await new File(uri).copy(dest);
+        return dest.uri;
+      } finally {
+        if (busy) setBusy(null);
+      }
     },
   };
 }

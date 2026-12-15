@@ -96,6 +96,7 @@ Avec un identifiant Apple gratuit (sans abonnement) : l'appli marche 7 jours, pu
    EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
    EXPO_PUBLIC_TWITCH_URL=https://www.twitch.tv/lafifac
    EXPO_PUBLIC_PRIVACY_URL=https://...
+   EXPO_PUBLIC_DONATION_URL=https://...   # page de dons (facultatif)
    ```
 7. Relance `npx expo start`. Le bandeau démo disparaît et l'appli est vide, prête pour la prochaine Coupe du Monde.
 

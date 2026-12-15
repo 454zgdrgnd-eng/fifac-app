@@ -5,7 +5,7 @@ export interface LegalSection {
   paragraphs: string[];
 }
 
-export const LEGAL_UPDATED = '14 décembre 2026';
+export const LEGAL_UPDATED = '15 décembre 2026';
 
 export const RULES: LegalSection[] = [
   {
@@ -47,7 +47,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Qui sommes-nous ?',
     paragraphs: [
-      "L'appli FIFAC est éditée par la FIFAC, communauté de tournois de foot entre amis, représentée par son président. Elle est réservée aux membres qui ont reçu un code d'invitation.",
+      "L'appli FIFAC est éditée par l'association FIFAC – Football Associatif (loi 1901), 101 avenue de la République, 93150 Le Blanc-Mesnil, représentée par son président. Elle est réservée aux membres qui ont reçu un code d'invitation.",
     ],
   },
   {

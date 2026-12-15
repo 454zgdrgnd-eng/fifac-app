@@ -1,6 +1,11 @@
 import { requireOptionalNativeModule } from 'expo';
 
-type SubjectLiftModule = { isAvailable(): boolean; liftAsync(uri: string): Promise<string>; trimAsync?: (uri: string) => Promise<string> };
+type SubjectLiftModule = {
+  isAvailable(): boolean;
+  liftAsync(uri: string): Promise<string>;
+  trimAsync?: (uri: string) => Promise<string>;
+  compressVideoAsync?: (uri: string, maxSize: number, bitrate: number, maxBytes: number) => Promise<string>;
+};
 
 /** Module natif local (modules/subject-lift) : absent sur le web et dans Expo Go. */
 const native = requireOptionalNativeModule<SubjectLiftModule>('SubjectLift');
@@ -23,6 +28,22 @@ export async function trimCutout(uri: string): Promise<string | null> {
   try {
     if (!native?.trimAsync) return null;
     return await native.trimAsync(uri);
+  } catch {
+    return null;
+  }
+}
+
+/** On sait réduire une vidéo sur ce téléphone (iPhone, appli installée avec le module natif). */
+export const canCompressVideo = () => !!native?.compressVideoAsync;
+
+/**
+ * Réduit une vidéo avant l'envoi : 720p au plus, débit limité (et abaissé si la vidéo est longue pour tenir sous maxBytes).
+ * Renvoie l'adresse du nouveau MP4, celle d'origine si elle est déjà légère, ou null si ce n'est pas possible.
+ */
+export async function compressVideo(uri: string, opts: { maxSize: number; bitrate: number; maxBytes: number }): Promise<string | null> {
+  try {
+    if (!native?.compressVideoAsync) return null;
+    return await native.compressVideoAsync(uri, opts.maxSize, opts.bitrate, opts.maxBytes);
   } catch {
     return null;
   }

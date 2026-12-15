@@ -16,7 +16,6 @@ export default function Tournois() {
 
   // Le plus proche en premier.
   const upcoming = (data?.filter((t) => t.status !== 'termine') ?? []).sort((a, b) => ((a.date ?? '9') < (b.date ?? '9') ? -1 : 1));
-  const past = data?.filter((t) => t.status === 'termine') ?? [];
 
   return (
     <Screen
@@ -41,16 +40,26 @@ export default function Tournois() {
       {upcoming.map((t) => (
         <TournamentCard key={t.id} t={t} />
       ))}
-      {/* Palmarès rangé par compétition, éditions les plus récentes d'abord, avec le vainqueur */}
-      {past.length > 0 && !!palmares.data?.length && <SectionTitle>Palmarès</SectionTitle>}
+      {/* Palmarès rangé par compétition : prochaines éditions en tête, puis les vainqueurs, du plus récent au plus ancien */}
+      {!!palmares.data?.length && <SectionTitle>Palmarès</SectionTitle>}
       {palmares.data?.map((g) => (
         <ListGroup key={g.name} title={g.title ? g.name : `${g.name} (hors titres)`}>
-          {g.editions.map(({ tournament: t, winner }) => (
+          {g.editions.map(({ tournament: t, winner, upcoming }) => (
             <ListRow
               key={t.id}
               left={<CompIcon name={t.name} />}
-              title={[t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name}
-              subtitle={winner ? `🏆 ${winner}` : null}
+              title={
+                upcoming
+                  ? ['Prochainement', t.edition].filter(Boolean).join(' · ')
+                  : [t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name
+              }
+              subtitle={
+                upcoming
+                  ? `📅 ${t.date ? new Date(t.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Date à venir'}`
+                  : winner
+                    ? `🏆 ${winner}`
+                    : null
+              }
               onPress={() => router.push(`/tournoi/${t.id}`)}
             />
           ))}

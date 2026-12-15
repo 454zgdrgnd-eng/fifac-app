@@ -4,6 +4,7 @@
  */
 import type {
   AppError,
+  President,
   Bet,
   BetEntry,
   AdminRow,
@@ -95,6 +96,7 @@ export interface DemoDb {
   bets: Bet[];
   bet_entries: BetEntry[];
   app_errors: AppError[];
+  president: President[];
 }
 
 /** Types de cartes spéciales de départ (le président peut en créer d'autres). */
@@ -546,6 +548,7 @@ export function createDemoDb(): DemoDb {
     bets: [],
     bet_entries: [],
     app_errors: [],
+    president: [],
     monthly_awards: [
       {
         id: 'mo-1',

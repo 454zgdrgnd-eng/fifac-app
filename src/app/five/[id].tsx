@@ -10,6 +10,7 @@ import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
 import { getFive, getRatings, leaveFive, setPaid, type SignupView } from '@/lib/fives';
+import { MemberName } from '@/components/member-name';
 
 export default function FiveScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,7 +36,11 @@ export default function FiveScreen() {
       <Row style={{ flex: 1 }}>
         <Text style={{ color: C.faint, width: 22, fontWeight: '700' }}>{i + 1}</Text>
         <Face name={s.pseudo} id={s.user_id} size={28} />
-        <T style={{ fontWeight: s.user_id === me.data?.userId ? '800' : '500' }}>{s.pseudo}</T>
+        <MemberName
+          userId={s.user_id}
+          name={s.pseudo}
+          style={{ color: C.text, fontSize: 15, fontWeight: s.user_id === me.data?.userId ? '800' : '500' }}
+        />
       </Row>
       {noteOf(s.user_id) != null && (
         <Text style={{ color: noteOf(s.user_id)! >= 7 ? C.green : C.gold, fontWeight: '900', marginRight: admin ? S.lg : 0 }}>

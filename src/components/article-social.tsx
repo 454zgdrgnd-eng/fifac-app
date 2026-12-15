@@ -13,6 +13,7 @@ import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, type
 import { Face } from './face';
 import { MentionInput, MentionText } from './mention';
 import { Button, Row } from './ui';
+import { MemberName } from './member-name';
 
 export function timeAgo(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -134,9 +135,12 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
               <Face name={nameOf(c.pseudo, c.user_id)} id={c.user_id} size={32} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Text style={styles.pseudo}>
-                    {nameOf(c.pseudo, c.user_id)} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
-                  </Text>
+                  <MemberName
+                    userId={c.user_id}
+                    name={nameOf(c.pseudo, c.user_id)}
+                    style={styles.pseudo}
+                    suffix={<Text style={styles.time}> · {timeAgo(c.created_at)}</Text>}
+                  />
                   <Pressable hitSlop={12} onPress={() => actions(c)}>
                     <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
                   </Pressable>
@@ -157,7 +161,11 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
                 multiline
                 maxLength={500}
               />
-              <Pressable accessibilityLabel="Envoyer" onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+              <Pressable
+                accessibilityLabel="Envoyer"
+                onPress={send}
+                disabled={!text.trim() || busy}
+                style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
                 <Ionicons name="arrow-up" size={20} color={C.bg} />
               </Pressable>
             </View>

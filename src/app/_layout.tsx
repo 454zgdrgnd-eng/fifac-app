@@ -13,6 +13,7 @@ import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { trimOldCutouts } from '@/lib/player-photo';
 import { installErrorReporting, reportError, setCurrentScreen } from '@/lib/error-report';
+import { claimPresidencyIfEmpty } from '@/lib/president';
 
 // Les bugs chez les membres remontent au président (Espace président > Rapports d'erreurs)
 installErrorReporting();
@@ -73,6 +74,14 @@ export default function RootLayout() {
     backend
       .isAdmin()
       .then((admin) => (admin ? trimOldCutouts() : undefined))
+      .catch(() => {});
+  }, [member]);
+  // Président : le premier organisateur connecté est affiché comme président (pseudo en or), une seule fois
+  useEffect(() => {
+    if (!member) return;
+    backend
+      .isAdmin()
+      .then((admin) => (admin ? claimPresidencyIfEmpty() : undefined))
       .catch(() => {});
   }, [member]);
   useEffect(() => {

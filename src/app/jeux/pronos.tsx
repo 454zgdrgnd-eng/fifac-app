@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getMe } from '@/lib/api';
 import { groupBets, labelOf, type BetView } from '@/lib/bets';
 import { getPronos, savePrediction, type PronoMatch } from '@/lib/pronos';
+import { MemberName } from '@/components/member-name';
 
 type Tab = 'a_venir' | 'resultats' | 'classement';
 
@@ -173,10 +174,14 @@ export default function Pronos() {
                 <Text style={[styles.rank, i === 0 && r.points > 0 && { color: C.gold }]}>{i + 1}</Text>
                 <Face name={r.name} id={r.userId} size={36} />
                 <View style={{ flex: 1 }}>
-                  <T style={{ fontWeight: r.userId === data.me ? '900' : '700' }} numberOfLines={1}>
-                    {r.name}
-                    {r.pseudo !== r.name && <Text style={styles.nick}> {r.pseudo}</Text>}
-                  </T>
+                  <MemberName
+                    userId={r.userId}
+                    name={r.name}
+                    nick={r.pseudo}
+                    style={{ color: C.text, fontSize: 15, fontWeight: r.userId === data.me ? '900' : '700' }}
+                    nickStyle={styles.nick}
+                    numberOfLines={1}
+                  />
                   <T variant="small" style={{ color: C.muted }}>
                     {r.played ? `${r.played} joué${r.played > 1 ? 's' : ''}` : 'Pas encore joué'}
                     {r.exact ? ` · ${r.exact} score${r.exact > 1 ? 's' : ''} exact${r.exact > 1 ? 's' : ''}` : ''}

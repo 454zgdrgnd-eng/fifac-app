@@ -413,13 +413,18 @@ export async function getChampions(limit = 3, only?: RegExp): Promise<Champion[]
 export interface PalmaresGroup {
   name: string;
   title: boolean; // le 8 contre 8 ne compte pas comme un titre
-  editions: { tournament: Tournament; winner: string | null }[];
+  editions: { tournament: Tournament; winner: string | null; upcoming: boolean }[];
 }
 
-/** Palmarès rangé par compétition : Coupe du Monde, Ligue des Champions, Copa Karim… puis le 8 contre 8. */
+/**
+ * Palmarès rangé par compétition : Coupe du Monde, Ligue des Champions, Copa Karim… puis le 8 contre 8.
+ * Les prochaines éditions apparaissent en tête de leur compétition, marquées « Prochainement »
+ * (une compétition qui n'a encore jamais eu lieu, comme la Copa Karim, a donc déjà sa place).
+ */
 export async function getPalmares(): Promise<PalmaresGroup[]> {
-  const past = (await backend.list<Tournament>('tournaments')).filter((t) => t.status === 'termine' && !t.test);
-  if (!past.length) return [];
+  const all = (await backend.list<Tournament>('tournaments')).filter((t) => !t.test && !/s[ée]lection/i.test(t.name));
+  const past = all.filter((t) => t.status === 'termine');
+  if (!all.length) return [];
   const ids = past.map((t) => t.id);
   const [teams, matches] = await Promise.all([
     backend.list<Team>('teams', { in: { column: 'tournament_id', values: ids } }),
@@ -436,16 +441,26 @@ export async function getPalmares(): Promise<PalmaresGroup[]> {
     return null;
   };
   const groups = new Map<string, PalmaresGroup>();
-  for (const t of past) {
-    const key = t.name.trim().toLowerCase();
-    const g = groups.get(key) ?? { name: t.name.trim(), title: !isEightVsEight(t.name), editions: [] };
-    g.editions.push({ tournament: t, winner: winnerOf(t) });
+  for (const t of all) {
+    // Tous les 8 contre 8 ensemble, quel que soit leur titre (« 8 vs 8 : La tactique du Coach »…)
+    const eight = isEightVsEight(t.name);
+    const key = eight ? '8v8' : t.name.trim().toLowerCase();
+    const g = groups.get(key) ?? { name: eight ? '8 contre 8' : t.name.trim(), title: !eight, editions: [] };
+    const upcoming = t.status !== 'termine';
+    g.editions.push({ tournament: t, winner: upcoming ? null : winnerOf(t), upcoming });
     groups.set(key, g);
   }
+  const done = (g: PalmaresGroup) => g.editions.filter((e) => !e.upcoming).length;
   const latest = (g: PalmaresGroup) => g.editions.reduce((d, e) => ((e.tournament.date ?? '') > d ? (e.tournament.date ?? '') : d), '');
   return [...groups.values()]
-    .map((g) => ({ ...g, editions: [...g.editions].sort((a, b) => (b.tournament.date ?? '').localeCompare(a.tournament.date ?? '')) }))
-    .sort((a, b) => Number(b.title) - Number(a.title) || b.editions.length - a.editions.length || latest(b).localeCompare(latest(a)));
+    .map((g) => ({
+      ...g,
+      // Prochaines éditions d'abord, puis de la plus récente à la plus ancienne
+      editions: [...g.editions].sort(
+        (a, b) => Number(b.upcoming) - Number(a.upcoming) || (b.tournament.date ?? '9').localeCompare(a.tournament.date ?? '9'),
+      ),
+    }))
+    .sort((a, b) => Number(b.title) - Number(a.title) || done(b) - done(a) || latest(b).localeCompare(latest(a)));
 }
 
 export async function getLastEvent(): Promise<LastEvent | null> {

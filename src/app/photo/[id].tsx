@@ -22,6 +22,7 @@ import {
   type PhotoCommentView,
 } from '@/lib/photos';
 import { hideUser } from '@/lib/social';
+import { MemberName } from '@/components/member-name';
 
 export default function PhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,9 +95,12 @@ export default function PhotoScreen() {
               <Face name={c.name} id={c.user_id} size={32} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Text style={styles.pseudo}>
-                    {c.name} <Text style={styles.time}>· {timeAgo(c.created_at)}</Text>
-                  </Text>
+                  <MemberName
+                    userId={c.user_id}
+                    name={c.name}
+                    style={styles.pseudo}
+                    suffix={<Text style={styles.time}> · {timeAgo(c.created_at)}</Text>}
+                  />
                   <Pressable hitSlop={12} onPress={() => commentMenu(c)}>
                     <Ionicons name="ellipsis-horizontal" size={16} color={C.faint} />
                   </Pressable>
@@ -121,7 +125,11 @@ export default function PhotoScreen() {
                 multiline
                 maxLength={500}
               />
-              <Pressable accessibilityLabel="Envoyer" onPress={send} disabled={!text.trim() || busy} style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
+              <Pressable
+                accessibilityLabel="Envoyer"
+                onPress={send}
+                disabled={!text.trim() || busy}
+                style={[styles.send, (!text.trim() || busy) && { opacity: 0.4 }]}>
                 <Ionicons name="arrow-up" size={20} color={C.bg} />
               </Pressable>
             </View>

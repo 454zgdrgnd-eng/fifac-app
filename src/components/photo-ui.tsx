@@ -9,6 +9,7 @@ import { timeAgo } from './article-social';
 import { Face } from './face';
 import { Row } from './ui';
 import { VideoPlayer } from './video-player';
+import { MemberName } from './member-name';
 
 /** Images d'illustration du mode démo (« demo:photo1 »…). */
 const DEMO_IMAGES: Record<string, number> = {
@@ -75,10 +76,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
           <Face name={p.name} id={p.user_id} size={38} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.pseudo} numberOfLines={1}>
-            {p.name}
-            {p.pseudo !== p.name && <Text style={styles.nick}> {p.pseudo}</Text>}
-          </Text>
+          <MemberName userId={p.user_id} name={p.name} nick={p.pseudo} style={styles.pseudo} nickStyle={styles.nick} numberOfLines={1} />
           {!!p.context && <Text style={styles.context}>{p.context}</Text>}
         </View>
         <Pressable hitSlop={12} onPress={onMenu} accessibilityLabel="Options">
@@ -102,7 +100,7 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         <Text style={styles.likes}>{p.likes} j&apos;aime</Text>
         {!!p.caption && (
           <Text style={styles.caption}>
-            <Text style={styles.pseudo}>{p.name} </Text>
+            <MemberName userId={p.user_id} name={p.name} style={styles.pseudo} suffix=" " />
             {p.caption}
           </Text>
         )}

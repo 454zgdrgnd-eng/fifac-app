@@ -1187,3 +1187,15 @@ create policy "président efface les rapports" on public.app_errors for delete u
 drop policy if exists "le créateur supprime" on public.manager_leagues;
 create policy "le créateur supprime" on public.manager_leagues for delete
   using ((created_by = auth.uid() and status = 'mercato') or public.is_admin());
+
+-- =====================================================================
+--  Président de la FIFAC : son pseudo s'affiche en or dans l'appli
+-- =====================================================================
+create table if not exists public.president (
+  id int primary key default 1 check (id = 1),
+  profile_id uuid references public.profiles(id) on delete set null
+);
+insert into public.president (id) values (1) on conflict do nothing;
+alter table public.president enable row level security;
+create policy "les membres voient le président" on public.president for select using (public.is_member());
+create policy "un admin nomme le président" on public.president for all using (public.is_admin()) with check (public.is_admin());

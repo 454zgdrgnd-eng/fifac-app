@@ -6,6 +6,7 @@ import { useLoad } from '@/hooks/use-load';
 import { tap } from '@/lib/haptics';
 import { activeMention, getMentionables, insertMention, splitMentions, suggest } from '@/lib/mentions';
 import { Face } from './face';
+import { MemberName } from './member-name';
 
 /**
  * Champ de commentaire avec identification : on tape « @ » puis des lettres (« @r »),
@@ -29,9 +30,7 @@ export function MentionInput({ value, onChangeText, ...props }: TextInputProps &
               }}>
               <Face name={m.name} id={m.id} size={28} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {m.name}
-                </Text>
+                <MemberName userId={m.id} name={m.name} style={styles.name} numberOfLines={1} />
                 {m.pseudo !== m.name && (
                   <Text style={styles.nick} numberOfLines={1}>
                     {m.pseudo}

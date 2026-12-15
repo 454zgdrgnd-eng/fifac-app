@@ -12,6 +12,7 @@ import { backend } from '@/lib/backend';
 import { findCareer, getCareers } from '@/lib/career';
 import { normName } from '@/lib/names';
 import type { AdminRow, Identity, Member, Profile, TournamentReferee } from '@/lib/types';
+import { MemberName } from '@/components/member-name';
 
 type Filter = 'tous' | 'semaine' | 'sans_code';
 
@@ -101,10 +102,7 @@ export default function AdminMembres() {
             <Pressable style={styles.row} onPress={() => router.push(`/admin/carte/${m.id}`)}>
               <Face name={m.name} id={m.id} size={40} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {m.name}
-                  {m.pseudo !== m.name && <Text style={styles.nick}> {m.pseudo}</Text>}
-                </Text>
+                <MemberName userId={m.id} name={m.name} nick={m.pseudo} style={styles.name} nickStyle={styles.nick} numberOfLines={1} />
                 <Text style={styles.sub}>
                   {m.joinedAt ? `A rejoint le ${fmt(m.joinedAt)}` : m.admin ? 'Organisateur' : "N'a pas encore entré le code"}
                 </Text>

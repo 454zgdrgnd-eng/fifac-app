@@ -440,6 +440,12 @@ export interface MatchPrivate {
 }
 
 /** Fil photos */
+/** Président de la FIFAC : son pseudo est en or partout dans l'appli. */
+export interface President {
+  id: string;
+  profile_id: string | null;
+}
+
 /** Rapport d'erreur de l'appli (lu par le président pour corriger les bugs). */
 export interface AppError {
   id: string;

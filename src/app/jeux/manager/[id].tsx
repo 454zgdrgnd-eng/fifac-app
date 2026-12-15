@@ -9,6 +9,7 @@ import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtFiveDate } from '@/lib/fives';
+import { MemberName } from '@/components/member-name';
 import {
   budgetLeft,
   closeMercato,
@@ -298,9 +299,7 @@ function Standings({ b }: { b: LeagueBundle }) {
                 <T numberOfLines={1} style={{ fontWeight: r.member.user_id === b.me ? '900' : '600' }}>
                   {r.member.team_name}
                 </T>
-                <T variant="small" style={{ color: C.faint }} numberOfLines={1}>
-                  {r.member.pseudo}
-                </T>
+                <MemberName userId={r.member.user_id} name={r.member.pseudo} style={{ color: C.faint, fontSize: 13 }} numberOfLines={1} />
               </View>
             </Row>
             {[r.played, r.won, r.drawn, r.lost, r.gf - r.ga].map((v, j) => (

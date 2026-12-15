@@ -457,7 +457,7 @@ export interface CallupPlayer {
   callup_id: string;
   name: string; // prénom et nom
   profile_id: string | null; // compte lié (sinon joueur du palmarès)
-  role: 'liste' | 'reserviste';
+  role: 'liste' | 'equipe_b' | 'reserviste'; // liste = équipe A (ou convoqués s'il n'y a qu'une équipe)
   position: number; // ordre d'affichage
 }
 

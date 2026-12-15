@@ -11,7 +11,11 @@ import { useLoad } from '@/hooks/use-load';
 import { getTournaments } from '@/lib/api';
 import { deleteCallup, getCallups, saveCallup, type CallupView } from '@/lib/callups';
 
-type Role = 'liste' | 'reserviste';
+type Role = 'liste' | 'equipe_b' | 'reserviste';
+
+const ROLE_LABEL: Record<Role, string> = { liste: 'Équipe A', equipe_b: 'Équipe B', reserviste: 'Réserviste' };
+// Appuyer sur l'étiquette d'un joueur : équipe A → équipe B → réserviste → équipe A
+const NEXT: Record<Role, Role> = { liste: 'equipe_b', equipe_b: 'reserviste', reserviste: 'liste' };
 type DraftPlayer = { name: string; profile_id: string | null; role: Role };
 
 /**
@@ -119,8 +123,9 @@ export default function AdminCallups() {
       );
   };
 
-  const nList = players.filter((p) => p.role === 'liste').length;
-  const nRes = players.length - nList;
+  const nA = players.filter((p) => p.role === 'liste').length;
+  const nB = players.filter((p) => p.role === 'equipe_b').length;
+  const nRes = players.filter((p) => p.role === 'reserviste').length;
 
   return (
     <Screen>
@@ -163,9 +168,14 @@ export default function AdminCallups() {
           />
 
           <SectionTitle>
-            Joueurs · {nList} convoqué{nList > 1 ? 's' : ''}
-            {nRes ? ` · ${nRes} réserviste${nRes > 1 ? 's' : ''}` : ''}
+            Équipe A · {nA}
+            {nB ? ` · Équipe B · ${nB}` : ''}
+            {nRes ? ` · Réservistes · ${nRes}` : ''}
           </SectionTitle>
+          <T variant="small" style={{ color: C.muted }}>
+            Une seule équipe convoquée ? Mets tout le monde en équipe A : les membres verront simplement « Convoqués ». Appuie sur
+            l&apos;étiquette d&apos;un joueur pour le changer d&apos;équipe.
+          </T>
           {players.map((p, i) => (
             <Row key={`${p.name}-${i}`} style={{ justifyContent: 'space-between' }}>
               <Text style={{ color: C.text, fontWeight: '700', flex: 1 }} numberOfLines={1}>
@@ -174,19 +184,17 @@ export default function AdminCallups() {
               </Text>
               {/* Appuyer pour passer de convoqué à réserviste et inversement */}
               <Pressable
-                onPress={() =>
-                  setPlayers(players.map((x, k) => (k === i ? { ...x, role: x.role === 'liste' ? 'reserviste' : 'liste' } : x)))
-                }
+                onPress={() => setPlayers(players.map((x, k) => (k === i ? { ...x, role: NEXT[x.role] } : x)))}
                 style={{
                   borderWidth: 1,
-                  borderColor: p.role === 'liste' ? C.gold : C.border,
+                  borderColor: p.role === 'reserviste' ? C.border : C.gold,
                   borderRadius: R.pill,
                   paddingHorizontal: 10,
                   paddingVertical: 4,
                   marginRight: S.sm,
                 }}>
-                <Text style={{ color: p.role === 'liste' ? C.gold : C.muted, fontSize: 12, fontWeight: '800' }}>
-                  {p.role === 'liste' ? 'Convoqué' : 'Réserviste'}
+                <Text style={{ color: p.role === 'reserviste' ? C.muted : C.gold, fontSize: 12, fontWeight: '800' }}>
+                  {ROLE_LABEL[p.role]}
                 </Text>
               </Pressable>
               <Pressable hitSlop={8} onPress={() => setPlayers(players.filter((_, k) => k !== i))} accessibilityLabel="Retirer">
@@ -209,7 +217,8 @@ export default function AdminCallups() {
               value={role}
               onChange={setRole}
               options={[
-                { value: 'liste', label: 'Convoqué' },
+                { value: 'liste', label: 'Équipe A' },
+                { value: 'equipe_b', label: 'Équipe B' },
                 { value: 'reserviste', label: 'Réserviste' },
               ]}
             />
@@ -249,7 +258,9 @@ export default function AdminCallups() {
             </Row>
           </Row>
           <T variant="small" style={{ color: C.muted }}>
-            {c.list.length} convoqué{c.list.length > 1 ? 's' : ''}
+            {c.teamB.length
+              ? `Équipe A ${c.teamA.length} · Équipe B ${c.teamB.length}`
+              : `${c.teamA.length} convoqué${c.teamA.length > 1 ? 's' : ''}`}
             {c.reserves.length ? ` · ${c.reserves.length} réserviste${c.reserves.length > 1 ? 's' : ''}` : ''} · publiée le{' '}
             {new Date(c.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
           </T>

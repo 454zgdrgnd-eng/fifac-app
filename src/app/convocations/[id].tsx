@@ -48,6 +48,7 @@ export default function Convocations() {
 
 function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe: (p: CallupPlayer) => boolean }) {
   const mine = c.players.find(isMe);
+  const two = c.teamB.length > 0;
   return (
     <Card gold={latest} style={{ gap: S.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -83,17 +84,32 @@ function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe:
       {!!mine && (
         <View style={{ backgroundColor: C.goldSoft, borderRadius: 10, padding: S.sm }}>
           <T style={{ color: C.gold, fontWeight: '800', textAlign: 'center' }}>
-            {mine.role === 'liste' ? '✅ Tu es convoqué !' : '🕐 Tu es réserviste'}
+            {mine.role === 'reserviste'
+              ? '🕐 Tu es réserviste'
+              : two
+                ? `✅ Tu es convoqué en équipe ${mine.role === 'equipe_b' ? 'B' : 'A'} !`
+                : '✅ Tu es convoqué !'}
           </T>
         </View>
       )}
 
+      {/* Une ou deux équipes selon les matchs prévus */}
       <T variant="label" style={{ color: C.gold, marginTop: S.xs }}>
-        Convoqués ({c.list.length})
+        {two ? 'Équipe A' : 'Convoqués'} ({c.teamA.length})
       </T>
-      {c.list.map((p, i) => (
+      {c.teamA.map((p, i) => (
         <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} />
       ))}
+      {two && (
+        <>
+          <T variant="label" style={{ color: C.gold, marginTop: S.xs }}>
+            Équipe B ({c.teamB.length})
+          </T>
+          {c.teamB.map((p, i) => (
+            <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} />
+          ))}
+        </>
+      )}
       {!!c.reserves.length && (
         <>
           <T variant="label" style={{ color: C.muted, marginTop: S.xs }}>

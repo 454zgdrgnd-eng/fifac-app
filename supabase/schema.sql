@@ -1219,7 +1219,7 @@ create table if not exists public.callup_players (
   callup_id uuid not null references public.callups(id) on delete cascade,
   name text not null check (char_length(name) between 2 and 80),
   profile_id uuid references public.profiles(id) on delete set null,
-  role text not null default 'liste' check (role in ('liste','reserviste')),
+  role text not null default 'liste' check (role in ('liste','equipe_b','reserviste')), -- liste = équipe A (ou convoqués s'il n'y a qu'une équipe)
   position int not null default 0
 );
 alter table public.callups enable row level security;

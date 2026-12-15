@@ -9,7 +9,9 @@ import type { Callup, CallupPlayer, Tournament } from './types';
 
 export interface CallupView extends Callup {
   players: CallupPlayer[];
-  list: CallupPlayer[];
+  list: CallupPlayer[]; // tous les convoqués (équipe A + équipe B)
+  teamA: CallupPlayer[];
+  teamB: CallupPlayer[]; // vide quand une seule équipe est convoquée
   reserves: CallupPlayer[];
 }
 
@@ -23,7 +25,9 @@ export async function getCallups(tournamentId: string): Promise<{ tournament: To
   const views = callups
     .map((c) => {
       const ps = players.filter((p) => p.callup_id === c.id).sort((a, b) => a.position - b.position);
-      return { ...c, players: ps, list: ps.filter((p) => p.role === 'liste'), reserves: ps.filter((p) => p.role === 'reserviste') };
+      const teamA = ps.filter((p) => p.role === 'liste');
+      const teamB = ps.filter((p) => p.role === 'equipe_b');
+      return { ...c, players: ps, list: [...teamA, ...teamB], teamA, teamB, reserves: ps.filter((p) => p.role === 'reserviste') };
     })
     .sort((a, b) => b.number - a.number); // la plus récente d'abord
   return { tournament, callups: views };
@@ -36,13 +40,13 @@ export interface CallupDraft {
   event_date: string | null;
   location: string;
   message: string;
-  players: { name: string; profile_id: string | null; role: 'liste' | 'reserviste' }[];
+  players: { name: string; profile_id: string | null; role: CallupPlayer['role'] }[];
 }
 
 /** Publie une nouvelle convocation (tout le monde est prévenu) ou corrige une convocation existante (sans nouvelle alerte). */
 export async function saveCallup(d: CallupDraft, tournamentName: string, existing: CallupView[]) {
   const players = d.players.map((p) => ({ ...p, name: p.name.trim() })).filter((p) => p.name.length >= 2);
-  if (!players.some((p) => p.role === 'liste')) throw new FriendlyError('Ajoute au moins un joueur convoqué.');
+  if (!players.some((p) => p.role === 'liste')) throw new FriendlyError('Ajoute au moins un joueur en équipe A.');
   const fields = {
     final: d.final,
     event_date: d.event_date,

@@ -1,6 +1,7 @@
 import { backend, FriendlyError } from './backend';
 import { notifyAll, notifyUsers } from './push';
 import type { Callup, CallupPlayer, CallupScorer, Tournament } from './types';
+import { unarchiveNames } from './archive';
 
 /**
  * Convocations d'une sélection (Euro 2027…) : le président publie la convocation n°1, n°2…
@@ -81,6 +82,7 @@ export async function saveCallup(d: CallupDraft, tournamentName: string, existin
       await backend.insert('callup_players', { callup_id: id, name: p.name, profile_id: p.profile_id, role: p.role, position: i });
     }
   }
+  unarchiveNames(players); // convoqués : ils sortent des archives
   if (!d.id) await announce(d, number, tournamentName, players).catch(() => {});
 }
 

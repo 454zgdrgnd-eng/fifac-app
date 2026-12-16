@@ -12,6 +12,7 @@ import { getCareers, nickOf, type Career } from '@/lib/career';
 import type { AdminRow, Legacy } from '@/lib/types';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 import { loadAdminIds } from '@/lib/president';
+import { archivePlayers, getArchived, unarchivePlayers } from '@/lib/archive';
 import { getPhones, isValidPhone, openWhatsApp, savePhone } from '@/lib/phone';
 
 const clamp = (v: string) => {
@@ -299,6 +300,30 @@ function Editor({
           )}
         </Card>
       )}
+      {!isMe && <ArchiveButton id={c.profile.id} name={c.cardName} />}
     </Screen>
+  );
+}
+
+/** Archiver : le joueur sort de la liste et des suggestions, mais garde tout son palmarès. */
+function ArchiveButton({ id, name }: { id: string; name: string }) {
+  const archived = useLoad(() => getArchived(true), [id]);
+  if (!archived.data) return null;
+  const on = archived.data.has(id);
+  return (
+    <Button
+      title={on ? 'Désarchiver ce joueur' : 'Archiver ce joueur'}
+      icon={on ? 'arrow-undo-outline' : 'archive-outline'}
+      variant="ghost"
+      onPress={() =>
+        on
+          ? unarchivePlayers([id]).then(() => archived.reload())
+          : confirm(
+              `Archiver ${name} ?`,
+              "Il disparaît de la liste des joueurs et des suggestions, mais reste dans les palmarès, le Hall of Fame et les classements. S'il rejoue, il revient tout seul.",
+              () => archivePlayers([id]).then(() => archived.reload()),
+            )
+      }
+    />
   );
 }

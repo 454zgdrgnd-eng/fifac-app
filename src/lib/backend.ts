@@ -59,7 +59,8 @@ export type TableName =
   | 'president'
   | 'callups'
   | 'callup_players'
-  | 'callup_reasons';
+  | 'callup_reasons'
+  | 'archived_players';
 
 type Row = Record<string, unknown>;
 

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { getArchived } from '@/lib/archive';
 import { getCareersCached, nickOf } from '@/lib/career';
 import type { Identity, Profile } from '@/lib/types';
 
@@ -123,10 +124,15 @@ export function PlayerNameInput({
 }) {
   // Tous les joueurs (comptes et historique), toujours sous leur prénom et nom, le pseudo à côté
   const { data } = useLoad(getCareersCached);
+  const archived = useLoad(() => getArchived());
   const n = name.trim().toLowerCase();
+  // Les joueurs archivés ne sont plus proposés (on peut toujours taper leur nom : ils sortent alors des archives)
   const suggestions =
     !profileId && n.length >= 2
-      ? (data ?? []).filter((c) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase().includes(n)).slice(0, 4)
+      ? (data ?? [])
+          .filter((c) => !archived.data?.has(c.profile.id))
+          .filter((c) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase().includes(n))
+          .slice(0, 4)
       : [];
   return (
     <View style={{ gap: 6 }}>

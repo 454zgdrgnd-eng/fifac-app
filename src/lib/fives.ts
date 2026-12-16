@@ -1,6 +1,7 @@
 import { getCareersCached, type Career } from './career';
 import { backend, FriendlyError } from './backend';
 import type { Five, FivePayment, FiveRating, FiveSignup, Profile } from './types';
+import { unarchiveNames } from './archive';
 
 export interface SignupView extends FiveSignup {
   pseudo: string;
@@ -68,6 +69,7 @@ export async function addManualFiveSignup(fiveId: string, name: string, profileI
   if (all.some((s) => s.guest_name && s.guest_name.trim().toLowerCase() === name.trim().toLowerCase()))
     throw new FriendlyError(`${name.trim()} est déjà inscrit à ce five.`);
   await backend.insert('five_signups', { five_id: fiveId, user_id: profileId, guest_name: profileId ? null : name.trim() });
+  unarchiveNames([{ name, profile_id: profileId }]); // il rejoue : il sort des archives
   if (paid) {
     const added = (await backend.list<FiveSignup>('five_signups', { eq: { five_id: fiveId } })).at(-1);
     if (added) await backend.upsert('five_payments', { id: added.id, paid: true });

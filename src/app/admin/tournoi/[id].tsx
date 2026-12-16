@@ -13,6 +13,7 @@ import { useLoad } from '@/hooks/use-load';
 import { getTournamentBundle, isEightVsEight } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { AWARD_LABELS, POSITIONS, type AwardCategory, type Position, type TournamentStatus } from '@/lib/types';
+import { unarchiveNames } from '@/lib/archive';
 
 const TEAM_COLORS = ['#E5484D', '#F5D90A', '#30A46C', '#3E63DD', '#70B8FF', '#F1F1F1', '#8E4EC6', '#F76B15', '#111111'];
 type Section = 'reglages' | 'equipes' | 'matchs' | 'recompenses';
@@ -178,6 +179,7 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
         position: pPos,
         profile_id: pProfile,
       });
+      unarchiveNames([{ name: pName, profile_id: pProfile }]); // il rejoue : il sort des archives
       setPName('');
       setPNum('');
       setPProfile(null);

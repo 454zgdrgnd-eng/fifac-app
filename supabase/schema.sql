@@ -1873,3 +1873,15 @@ grant execute on function public.respond_callup(uuid, text, text) to authenticat
 -- Match de sélection en direct : le Président saisit le score, nos buteurs et nos cartons
 alter table public.callups add column if not exists live_at timestamptz; -- coup d'envoi donné (score en direct sur l'Accueil)
 alter table public.callups add column if not exists cards jsonb not null default '[]'; -- [{name, profile_id, color: 'jaune'|'rouge'}]
+
+-- =====================================================================
+--  Joueurs archivés : cachés de l'Espace président et des suggestions,
+--  mais gardés dans tout l'historique (palmarès, Hall of Fame, classements)
+-- =====================================================================
+create table if not exists public.archived_players (
+  id text primary key check (char_length(id) <= 120), -- id du compte, ou « n:nom » pour un joueur de l'historique
+  archived_at timestamptz not null default now()
+);
+alter table public.archived_players enable row level security;
+drop policy if exists "président gère les archives" on public.archived_players;
+create policy "président gère les archives" on public.archived_players for all using (public.is_admin()) with check (public.is_admin());

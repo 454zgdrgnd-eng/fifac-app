@@ -16,6 +16,7 @@ import { getFive, getRatings } from '@/lib/fives';
 import { backend } from '@/lib/backend';
 import { pickPlayerCardData } from '@/lib/player-photo';
 import { FIVE_SLOTS, SUB_INDEX, type Identity, type Profile, type WeeklyTeam } from '@/lib/types';
+import { unarchiveNames } from '@/lib/archive';
 
 type Slot = { name: string; note: string; profile_id: string | null; photo_url: string | null };
 const emptyPlayers = (): Slot[] => FIVE_SLOTS.map(() => ({ name: '', note: '', profile_id: null, photo_url: null }));
@@ -112,6 +113,7 @@ export default function AdminEquipeSemaine() {
       };
       if (editing) await backend.update('weekly_teams', editing, row);
       else await backend.insert('weekly_teams', row);
+      unarchiveNames(draft.players.filter((p) => p.name !== '—')); // dans la TOTW : ils sortent des archives
       toast(editing ? 'Équipe modifiée ✅' : 'Équipe de la semaine publiée 🔥');
       reset();
       reload();

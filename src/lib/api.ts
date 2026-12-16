@@ -20,6 +20,7 @@ import type {
   Vote,
   WeeklyTeam,
 } from './types';
+import { unarchiveNames } from './archive';
 
 /* ---------- Lecture ---------- */
 
@@ -269,6 +270,7 @@ export async function getMyRegistrations(): Promise<Registration[]> {
 /** Président : inscription ajoutée à la main (quelqu'un sans compte, ou inscrit par téléphone). */
 export async function addManualRegistration(tournamentId: string, fullName: string, phone: string, paid: boolean) {
   if (fullName.trim().length < 2) throw new FriendlyError('Écris le prénom et le nom.');
+  unarchiveNames([{ name: fullName }]); // inscrit à une compétition : il sort des archives
   const all = await backend.list<Registration>('registrations', { eq: { tournament_id: tournamentId } });
   if (all.some((r) => r.full_name.trim().toLowerCase() === fullName.trim().toLowerCase()))
     throw new FriendlyError(`${fullName.trim()} est déjà inscrit.`);

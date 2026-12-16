@@ -102,6 +102,7 @@ export interface DemoDb {
   president: President[];
   callups: Callup[];
   callup_reasons: { id: string; reason: string }[];
+  archived_players: { id: string; archived_at: string }[];
   callup_players: CallupPlayer[];
 }
 
@@ -559,6 +560,7 @@ export function createDemoDb(): DemoDb {
     president: [],
     callups: [],
     callup_reasons: [],
+    archived_players: [],
     callup_players: [],
     monthly_awards: [
       {

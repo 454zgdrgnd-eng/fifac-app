@@ -8,7 +8,7 @@ import { Button, Card, Empty, Loading, Pill, Row, Screen, T } from '@/components
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getCallups, resultLine, type CallupView } from '@/lib/callups';
+import { getCallups, resultLine, scorersLine, type CallupView } from '@/lib/callups';
 import { normName } from '@/lib/names';
 import type { CallupPlayer } from '@/lib/types';
 
@@ -71,6 +71,8 @@ function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe:
       {!!resultLine(c) && (
         <View style={{ backgroundColor: C.cardAlt, borderRadius: 10, padding: S.sm }}>
           <T style={{ fontWeight: '900', textAlign: 'center', color: C.gold }}>🏁 {resultLine(c)}</T>
+          {!!scorersLine(c) && <T style={{ textAlign: 'center', color: C.text, marginTop: 4 }}>⚽ {scorersLine(c)}</T>}
+          {!!c.motm_name && <T style={{ textAlign: 'center', color: C.text }}>⭐ Homme du match : {c.motm_name}</T>}
         </View>
       )}
       <T variant="small" style={{ color: C.muted }}>

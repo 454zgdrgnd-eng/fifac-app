@@ -460,6 +460,17 @@ export interface Callup {
   their_score?: number | null;
   /** Résultat publié par le Président : la convocation n'est plus à la une. */
   result_at?: string | null;
+  /** Buteurs du match (parmi les convoqués). */
+  scorers?: CallupScorer[] | null;
+  /** Homme du match. */
+  motm_name?: string | null;
+  motm_profile_id?: string | null;
+}
+
+export interface CallupScorer {
+  name: string;
+  profile_id: string | null;
+  goals: number;
 }
 
 export interface CallupPlayer {

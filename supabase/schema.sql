@@ -1789,3 +1789,34 @@ alter table public.callups add column if not exists opponent text check (opponen
 alter table public.callups add column if not exists our_score int check (our_score is null or our_score between 0 and 99);
 alter table public.callups add column if not exists their_score int check (their_score is null or their_score between 0 and 99);
 alter table public.callups add column if not exists result_at timestamptz; -- résultat publié : la convocation quitte l'Accueil
+alter table public.callups add column if not exists scorers jsonb not null default '[]'; -- [{name, profile_id, goals}]
+alter table public.callups add column if not exists motm_name text check (motm_name is null or char_length(motm_name) <= 80);
+alter table public.callups add column if not exists motm_profile_id uuid references public.profiles(id) on delete set null;
+alter table public.callups add column if not exists result_notified boolean not null default false;
+
+-- Résultat publié : une notification pour tous, une seule fois (une correction ne renvoie rien)
+create or replace function public.trg_callup_result() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare t public.tournaments; vs text; title text; body text; motm text := '';
+begin
+  if new.result_at is null or new.result_notified or new.our_score is null or new.their_score is null then return new; end if;
+  select * into t from public.tournaments where id = new.tournament_id;
+  if coalesce(t.test, false) then return new; end if;
+  new.result_notified := true;
+  vs := upper(coalesce(nullif(trim(new.opponent), ''), 'ADVERSAIRE'));
+  if new.motm_name is not null then motm := ' Homme du match : ' || new.motm_name || ' ⭐.'; end if;
+  if new.our_score > new.their_score then
+    title := '🔥 VICTOIRE ! FIFAC ' || new.our_score || ' – ' || new.their_score || ' ' || vs;
+    body := 'La sélection a fait le taf.' || motm || ' Revivez le match dans l''appli 🏆';
+  elsif new.our_score = new.their_score then
+    title := '🤝 MATCH NUL : FIFAC ' || new.our_score || ' – ' || new.their_score || ' ' || vs;
+    body := 'Un point de pris.' || motm || ' On remet ça au prochain 💪';
+  else
+    title := '😤 DÉFAITE : FIFAC ' || new.our_score || ' – ' || new.their_score || ' ' || vs;
+    body := 'Ça pique.' || motm || ' On se relève et on revient plus forts 🔥';
+  end if;
+  perform public.send_push(title, body, jsonb_build_object('url', '/convocations/' || new.tournament_id));
+  return new;
+end $$;
+drop trigger if exists callup_result on public.callups;
+create trigger callup_result before update on public.callups for each row execute function public.trg_callup_result();

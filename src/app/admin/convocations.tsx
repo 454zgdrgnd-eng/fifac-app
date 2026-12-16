@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PlayerNameInput } from '@/components/profile-picker';
 import { Button, Card, Chips, DateField, Empty, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
@@ -9,7 +9,7 @@ import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments } from '@/lib/api';
-import { clearResult, deleteCallup, getCallups, publishResult, resultLine, saveCallup, type CallupView } from '@/lib/callups';
+import { clearResult, deleteCallup, getCallups, publishResult, resultLine, saveCallup, scorersLine, type CallupView } from '@/lib/callups';
 
 type Role = 'liste' | 'equipe_b' | 'reserviste';
 
@@ -293,10 +293,12 @@ export default function AdminCallups() {
   );
 }
 
-/** Le score du match : une fois publié, la convocation quitte la une de l'Accueil. */
+/** Le score du match, les buteurs et l'homme du match : une fois publié, notification pour tous et la convocation quitte la une. */
 function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
   const [ours, setOurs] = useState('');
   const [theirs, setTheirs] = useState('');
+  const [goals, setGoals] = useState<Record<string, number>>({}); // nom → buts
+  const [motm, setMotm] = useState<string | null>(null);
   const line = resultLine(c);
   const run = (fn: () => Promise<void>) =>
     fn()
@@ -304,24 +306,54 @@ function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
       .catch((e) => toast('Erreur', e instanceof Error ? e.message : String(e)));
   if (line)
     return (
-      <Row style={{ justifyContent: 'space-between', marginTop: S.xs }}>
-        <T style={{ fontWeight: '800', color: C.gold }}>🏁 {line}</T>
-        <Pressable
-          hitSlop={8}
-          onPress={() =>
-            confirm('Retirer le résultat ?', "La convocation reviendra à la une si c'est la dernière.", () => run(() => clearResult(c)))
-          }>
-          <T variant="small" style={{ color: C.muted }}>
-            Retirer
+      <View style={{ gap: 2, marginTop: S.xs }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T style={{ fontWeight: '800', color: C.gold, flex: 1 }}>🏁 {line}</T>
+          <Pressable
+            hitSlop={8}
+            onPress={() =>
+              confirm('Corriger le résultat ?', 'Le score sera retiré, tu pourras le republier (sans nouvelle notification).', () =>
+                run(() => clearResult(c)),
+              )
+            }>
+            <T variant="small" style={{ color: C.muted }}>
+              Corriger
+            </T>
+          </Pressable>
+        </Row>
+        {!!scorersLine(c) && (
+          <T variant="small" style={{ color: C.text }}>
+            ⚽ {scorersLine(c)}
           </T>
-        </Pressable>
-      </Row>
+        )}
+        {!!c.motm_name && (
+          <T variant="small" style={{ color: C.text }}>
+            ⭐ Homme du match : {c.motm_name}
+          </T>
+        )}
+      </View>
     );
   const ok = /^\d{1,2}$/.test(ours) && /^\d{1,2}$/.test(theirs);
+  const total = Object.values(goals).reduce((a, n) => a + n, 0);
+  const players = c.players;
+  // Prénom seul, sauf si deux convoqués ont le même prénom
+  const short = (name: string) => {
+    const f = name.split(' ')[0];
+    return players.filter((p) => p.name.split(' ')[0] === f).length > 1 ? name : f;
+  };
+  const publish = () => {
+    const scorers = players.filter((p) => goals[p.name]).map((p) => ({ name: p.name, profile_id: p.profile_id, goals: goals[p.name] }));
+    const m = players.find((p) => p.name === motm) ?? null;
+    confirm(
+      'Publier le résultat ?',
+      `FIFAC ${ours} – ${theirs} ${c.opponent || 'Adversaire'}. Tout le monde recevra une notification.`,
+      () => run(() => publishResult(c, Number(ours), Number(theirs), scorers, m ? { name: m.name, profile_id: m.profile_id } : null)),
+    );
+  };
   return (
     <View style={{ gap: S.sm, marginTop: S.sm }}>
       <T variant="small" style={{ color: C.muted }}>
-        Match joué ? Publie le score : la convocation quittera la une de l&apos;Accueil.
+        Match joué ? Publie le score : notification pour tous, et la convocation quitte la une de l&apos;Accueil.
       </T>
       <Row style={{ gap: S.sm }}>
         <View style={{ flex: 1 }}>
@@ -343,13 +375,57 @@ function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
           />
         </View>
       </Row>
-      <Button
-        title="Publier le résultat"
-        icon="flag"
-        variant="ghost"
-        disabled={!ok}
-        onPress={() => run(() => publishResult(c, Number(ours), Number(theirs)))}
-      />
+      {ok && players.length > 0 && (
+        <>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T variant="label">⚽ Buteurs {Number(ours) > 0 ? `(${total}/${ours})` : ''}</T>
+            {total > 0 && (
+              <Pressable hitSlop={8} onPress={() => setGoals({})}>
+                <T variant="small" style={{ color: C.muted }}>
+                  Effacer
+                </T>
+              </Pressable>
+            )}
+          </Row>
+          <T variant="small" style={{ color: C.faint }}>
+            Touche un joueur pour lui ajouter un but (encore une fois pour ×2…).
+          </T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
+            {players.map((p) => {
+              const n = goals[p.name] ?? 0;
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => setGoals({ ...goals, [p.name]: n + 1 })}
+                  onLongPress={() => setGoals({ ...goals, [p.name]: Math.max(0, n - 1) })}
+                  style={[styles.chip, n > 0 && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                  <Text style={[styles.chipText, n > 0 && { color: C.gold }]}>
+                    {short(p.name)}
+                    {n > 1 ? ` ×${n}` : n === 1 ? ' ⚽' : ''}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <T variant="label">⭐ Homme du match</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
+            {players.map((p) => (
+              <Pressable
+                key={p.id}
+                onPress={() => setMotm(motm === p.name ? null : p.name)}
+                style={[styles.chip, motm === p.name && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                <Text style={[styles.chipText, motm === p.name && { color: C.gold }]}>{short(p.name)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      <Button title="Publier le résultat" icon="flag" variant="ghost" disabled={!ok} onPress={publish} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border },
+  chipText: { color: C.text, fontSize: 13, fontWeight: '700' },
+});

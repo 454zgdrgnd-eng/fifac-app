@@ -1,6 +1,6 @@
 import { backend, FriendlyError } from './backend';
 import { notifyAll, notifyUsers } from './push';
-import type { Callup, CallupPlayer, Tournament } from './types';
+import type { Callup, CallupPlayer, CallupScorer, Tournament } from './types';
 
 /**
  * Convocations d'une sélection (Euro 2027…) : le président publie la convocation n°1, n°2…
@@ -152,12 +152,39 @@ export function callupHeadline(c: Callup, tournamentName: string) {
 }
 
 /** Le Président publie le score du match : la convocation quitte la une de l'Accueil. */
-export async function publishResult(c: Callup, ours: number, theirs: number) {
-  await backend.update('callups', c.id, { our_score: ours, their_score: theirs, result_at: new Date().toISOString() });
+export async function publishResult(
+  c: Callup,
+  ours: number,
+  theirs: number,
+  scorers: CallupScorer[],
+  motm: { name: string; profile_id: string | null } | null,
+) {
+  await backend.update('callups', c.id, {
+    our_score: ours,
+    their_score: theirs,
+    scorers: scorers.filter((s) => s.goals > 0),
+    motm_name: motm?.name ?? null,
+    motm_profile_id: motm?.profile_id ?? null,
+    result_at: new Date().toISOString(),
+  });
 }
+
+/** « Rayan ×2, Ahmad, Nadir » */
+export const scorersLine = (c: Callup) =>
+  (c.scorers ?? [])
+    .filter((s) => s.goals > 0)
+    .map((s) => (s.goals > 1 ? `${s.name} ×${s.goals}` : s.name))
+    .join(', ');
 /** Retire le résultat (erreur de saisie) : la convocation revient à la une si c'est la dernière. */
 export async function clearResult(c: Callup) {
-  await backend.update('callups', c.id, { our_score: null, their_score: null, result_at: null });
+  await backend.update('callups', c.id, {
+    our_score: null,
+    their_score: null,
+    result_at: null,
+    scorers: [],
+    motm_name: null,
+    motm_profile_id: null,
+  });
 }
 
 /** « FIFAC 3 – 2 Lyon », ou null tant que le résultat n'est pas publié. */

@@ -1781,3 +1781,11 @@ begin
   update public.registrations set full_name = 'Mohamed Farhat' where full_name = 'Momo Farhat';
 exception when undefined_table or undefined_column then null;
 end $$;
+
+-- =====================================================================
+--  Convocation à la une : adversaire et résultat du match (16 déc. 2026)
+-- =====================================================================
+alter table public.callups add column if not exists opponent text check (opponent is null or char_length(opponent) <= 80);
+alter table public.callups add column if not exists our_score int check (our_score is null or our_score between 0 and 99);
+alter table public.callups add column if not exists their_score int check (their_score is null or their_score between 0 and 99);
+alter table public.callups add column if not exists result_at timestamptz; -- résultat publié : la convocation quitte l'Accueil

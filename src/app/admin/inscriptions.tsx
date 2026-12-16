@@ -8,11 +8,12 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/co
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { normName } from '@/lib/names';
 import { getPhones, isValidPhone, openWhatsApp, relanceMessage, withArticle } from '@/lib/phone';
 import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
-import type { Five, Registration, Tournament } from '@/lib/types';
+import type { Five, Identity, Registration, Tournament } from '@/lib/types';
 
 /** Un événement où l'on s'inscrit : un five ou une compétition. */
 type Ev = {
@@ -37,11 +38,12 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-
 export default function AdminInscriptions() {
   const ok = useAdminGuard();
   const base = useLoad(async () => {
-    const [regs, tournaments, fives, phones] = await Promise.all([
+    const [regs, tournaments, fives, phones, identities] = await Promise.all([
       backend.list<Registration>('registrations', { order: { column: 'created_at' } }),
       getTournaments(),
       backend.list<Five>('fives', { order: { column: 'date' } }).catch(() => [] as Five[]),
       getPhones(),
+      backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
     ]);
     const now = Date.now() - 2 * 86400_000;
     const evs: Ev[] = [
@@ -70,7 +72,7 @@ export default function AdminInscriptions() {
           capacity: t.capacity ?? null,
         })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
-    return { regs, evs, phones };
+    return { regs, evs, phones, identities };
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -92,6 +94,12 @@ export default function AdminInscriptions() {
   };
 
   const phoneOf = (uid: string | null) => (uid ? base.data!.phones.find((p) => p.id === uid)?.phone : undefined);
+  // Inscrits importés (nom seulement) : on retrouve leur compte par le prénom et le nom, puis le numéro de leur profil
+  const phoneByName = (name: string) => {
+    const k = normName(name);
+    const id = base.data!.identities.find((i) => normName(`${i.first_name} ${i.last_name}`) === k)?.id;
+    return id ? phoneOf(id) : undefined;
+  };
   // Relance WhatsApp : message déjà écrit, il reste à appuyer sur Envoyer
   const price = fmtPrice(ev?.price);
   const whatsapp = (l: Line) => {
@@ -127,7 +135,7 @@ export default function AdminInscriptions() {
             id: r.id,
             name: r.full_name,
             paid: !!r.paid,
-            phone: r.phone || phoneOf(r.user_id ?? null),
+            phone: [r.phone, phoneOf(r.user_id ?? null), phoneByName(r.full_name)].find((x) => !!x && isValidPhone(x)),
             note: r.manual ? 'Ajouté par le président' : r.message,
             // Places limitées : au-delà, liste d'attente (le premier passe automatiquement si quelqu'un est retiré)
             waiting: !!ev?.capacity && i >= ev.capacity,

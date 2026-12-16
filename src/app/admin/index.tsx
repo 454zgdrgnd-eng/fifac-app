@@ -11,7 +11,7 @@ import { backend } from '@/lib/backend';
 import { getPhotoReports } from '@/lib/photos';
 import { notifyAll } from '@/lib/push';
 import { getReports } from '@/lib/social';
-import type { AppSettings, Five, Registration } from '@/lib/types';
+import type { AppSettings, Five, FivePayment, FiveSignup, Registration } from '@/lib/types';
 import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
@@ -89,7 +89,7 @@ function StaffDashboard() {
 function Dashboard() {
   // Ce qui attend le président : signalements, inscriptions pas payées, prochain five
   const todo = useLoad(async () => {
-    const [comments, photos, regs, fives, tournaments, settings, profiles, errors] = await Promise.all([
+    const [comments, photos, regs, fives, tournaments, settings, profiles, errors, signups, payments] = await Promise.all([
       getReports().catch(() => []),
       getPhotoReports().catch(() => []),
       backend.list<Registration>('registrations').catch(() => [] as Registration[]),
@@ -98,12 +98,41 @@ function Dashboard() {
       backend.get<AppSettings>('app_settings', '1').catch(() => null),
       backend.list<{ id: string }>('profiles', { columns: 'id' }).catch(() => []),
       backend.list<{ id: string }>('app_errors', { columns: 'id' }).catch(() => []),
+      backend.list<FiveSignup>('five_signups').catch(() => [] as FiveSignup[]),
+      backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]),
     ]);
     const now = Date.now();
     const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
+    // Pas encore payé : compétitions et fives payants à venir, sans la liste d'attente
+    const byDate = <X extends { created_at: string }>(a: X, b: X) => a.created_at.localeCompare(b.created_at);
+    const unpaidByEvent = [
+      ...tournaments
+        .filter((t) => !!t.price && t.status !== 'termine' && !t.test)
+        .map((t) => ({
+          key: `t:${t.id}`,
+          label: t.name,
+          n: regs
+            .filter((r) => r.tournament_id === t.id)
+            .sort(byDate)
+            .slice(0, t.capacity ?? undefined)
+            .filter((r) => !r.paid).length,
+        })),
+      ...fives
+        .filter((f) => !!f.price && new Date(f.date).getTime() > now - 2 * 86400_000)
+        .map((f) => ({
+          key: `f:${f.id}`,
+          label: `Five du ${shortDate(f.date)}`,
+          n: signups
+            .filter((x) => x.five_id === f.id)
+            .sort(byDate)
+            .slice(0, f.capacity)
+            .filter((x) => !payments.some((p) => p.id === x.id && p.paid)).length,
+        })),
+    ].filter((e) => e.n > 0);
     return {
       reports: comments.length + photos.length,
-      unpaid: regs.filter((r) => !r.paid).length,
+      unpaid: unpaidByEvent.reduce((a, e) => a + e.n, 0),
+      unpaidByEvent,
       nextFive,
       upcoming: tournaments.filter((t) => t.status !== 'termine' && !t.test).length,
       code: settings?.invite_code ?? '',
@@ -130,9 +159,15 @@ function Dashboard() {
               onPress={go('/admin/moderation')}
             />
           )}
-          {d.unpaid > 0 && (
-            <ListRow icon="card" title="Inscriptions pas encore payées" value={String(d.unpaid)} onPress={go('/admin/inscriptions')} />
-          )}
+          {d.unpaidByEvent.map((e) => (
+            <ListRow
+              key={e.key}
+              icon="card"
+              title={`Pas encore payé · ${e.label}`}
+              value={String(e.n)}
+              onPress={go('/admin/inscriptions')}
+            />
+          ))}
           {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" value="Créer" onPress={go('/admin/fives')} />}
         </ListGroup>
       )}

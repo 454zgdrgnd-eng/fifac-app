@@ -8,7 +8,7 @@ import { Button, Card, Empty, Loading, Pill, Row, Screen, T } from '@/components
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getCallups, type CallupView } from '@/lib/callups';
+import { getCallups, resultLine, type CallupView } from '@/lib/callups';
 import { normName } from '@/lib/names';
 import type { CallupPlayer } from '@/lib/types';
 
@@ -40,7 +40,19 @@ export default function Convocations() {
       {!data.callups.length ? (
         <Empty icon="people-outline" title="Pas encore de convocation" text="Les listes de la FIFAC apparaîtront ici." />
       ) : (
-        data.callups.map((c, i) => <CallupCard key={c.id} c={c} latest={i === 0} isMe={isMe} />)
+        <>
+          {/* La convocation du moment en haut ; les précédentes en dessous, en grisé avec leur résultat */}
+          {data.callups.map((c, i) => (
+            <View key={c.id} style={i > 0 ? { opacity: 0.55 } : undefined}>
+              {i === 1 && (
+                <T variant="label" style={{ color: C.muted, marginBottom: S.sm }}>
+                  Convocations précédentes
+                </T>
+              )}
+              <CallupCard c={c} latest={i === 0} isMe={isMe} />
+            </View>
+          ))}
+        </>
       )}
     </Screen>
   );
@@ -55,6 +67,12 @@ function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe:
         <T variant="h2">{c.final ? 'Liste finale' : `Convocation n°${c.number}`}</T>
         {c.final ? <Pill label="Officielle" color={C.gold} /> : latest ? <Pill label="Dernière" color={C.green} /> : null}
       </Row>
+      {!!c.opponent && <T style={{ fontWeight: '800', color: C.text }}>⚔️ Match contre {c.opponent}</T>}
+      {!!resultLine(c) && (
+        <View style={{ backgroundColor: C.cardAlt, borderRadius: 10, padding: S.sm }}>
+          <T style={{ fontWeight: '900', textAlign: 'center', color: C.gold }}>🏁 {resultLine(c)}</T>
+        </View>
+      )}
       <T variant="small" style={{ color: C.muted }}>
         Publiée le {new Date(c.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
       </T>

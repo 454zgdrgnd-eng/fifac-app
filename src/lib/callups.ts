@@ -40,6 +40,7 @@ export interface CallupDraft {
   event_date: string | null;
   location: string;
   message: string;
+  opponent: string;
   players: { name: string; profile_id: string | null; role: CallupPlayer['role'] }[];
 }
 
@@ -52,6 +53,7 @@ export async function saveCallup(d: CallupDraft, tournamentName: string, existin
     event_date: d.event_date,
     location: d.location.trim() || null,
     message: d.message.trim() || null,
+    opponent: d.opponent.trim() || null,
   };
   let id = d.id;
   let number = existing.find((c) => c.id === id)?.number ?? 0;
@@ -147,4 +149,51 @@ export async function getRecentCallup(): Promise<{ callup: Callup; tournament: T
 export function callupHeadline(c: Callup, tournamentName: string) {
   const name = shortName(tournamentName);
   return c.final ? `🏆 Liste finale ${withArticle(name, 'pour')}` : `🚨 Convocation n°${c.number} ${withArticle(name, 'pour')}`;
+}
+
+/** Le Président publie le score du match : la convocation quitte la une de l'Accueil. */
+export async function publishResult(c: Callup, ours: number, theirs: number) {
+  await backend.update('callups', c.id, { our_score: ours, their_score: theirs, result_at: new Date().toISOString() });
+}
+/** Retire le résultat (erreur de saisie) : la convocation revient à la une si c'est la dernière. */
+export async function clearResult(c: Callup) {
+  await backend.update('callups', c.id, { our_score: null, their_score: null, result_at: null });
+}
+
+/** « FIFAC 3 – 2 Lyon », ou null tant que le résultat n'est pas publié. */
+export function resultLine(c: Callup) {
+  if (!c.result_at || c.our_score == null || c.their_score == null) return null;
+  return `FIFAC ${c.our_score} – ${c.their_score} ${c.opponent || 'Adversaire'}`;
+}
+
+/** La convocation à la une de l'Accueil : la dernière d'une sélection, tant que son résultat n'est pas publié. */
+export async function getFeaturedCallup(): Promise<{ callup: CallupView; tournament: Tournament } | null> {
+  const [all, tournaments] = await Promise.all([
+    backend.list<Callup>('callups').catch(() => [] as Callup[]),
+    backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
+  ]);
+  // La plus récente de chaque compétition, sans résultat, dans une compétition pas terminée
+  const latest = new Map<string, Callup>();
+  all.forEach((c) => {
+    const cur = latest.get(c.tournament_id);
+    if (!cur || c.number > cur.number) latest.set(c.tournament_id, c);
+  });
+  const c = [...latest.values()]
+    .filter((x) => !x.result_at)
+    .map((x) => ({ x, t: tournaments.find((t) => t.id === x.tournament_id) }))
+    .filter((v) => v.t && v.t.status !== 'termine' && !v.t.test)
+    .sort((a, b) => b.x.published_at.localeCompare(a.x.published_at))[0];
+  if (!c?.t) return null;
+  const players = await backend.list<CallupPlayer>('callup_players', { eq: { callup_id: c.x.id } }).catch(() => [] as CallupPlayer[]);
+  const teamA = players.filter((p) => p.role === 'liste');
+  const teamB = players.filter((p) => p.role === 'equipe_b');
+  const view: CallupView = {
+    ...c.x,
+    players,
+    list: [...teamA, ...teamB],
+    teamA,
+    teamB,
+    reserves: players.filter((p) => p.role === 'reserviste'),
+  };
+  return { callup: view, tournament: c.t };
 }

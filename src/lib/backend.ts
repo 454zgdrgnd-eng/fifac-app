@@ -259,6 +259,13 @@ function demoBackend(): Backend {
         const rows = tbl(op.t);
         const i = rows.findIndex((x) => x.id === op.id);
         if (i >= 0) rows.splice(i, 1);
+        // Comme sur le serveur (on delete cascade) : une compétition supprimée emporte ses arbitres, inscriptions, convocations…
+        if (op.t === 'tournaments') {
+          (['tournament_referees', 'registrations', 'callups', 'teams', 'matches'] as TableName[]).forEach((t) => {
+            const r = tbl(t) as { tournament_id?: string }[];
+            for (let k = r.length - 1; k >= 0; k--) if (r[k].tournament_id === op.id) r.splice(k, 1);
+          });
+        }
         break;
       }
       case 'upsert': {

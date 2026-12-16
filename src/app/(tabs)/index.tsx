@@ -13,15 +13,18 @@ import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, Secti
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useNames } from '@/hooks/use-names';
-import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import type { WeeklyTeam } from '@/lib/types';
+import { getFeaturedCallup } from '@/lib/callups';
+import { normName } from '@/lib/names';
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
   const champs = useLoad(() => getChampions(1, /coupe du monde/i));
   const me = useLoad(getMe);
+  const featured = useLoad(getFeaturedCallup, [], 60_000);
 
   if (loading && !data) return <Loading />;
 
@@ -63,12 +66,16 @@ export default function Home() {
         five.reload();
         champs.reload();
         me.reload();
+        featured.reload();
       }}>
       <View style={{ alignItems: 'center' }}>
         <Logo width={140} />
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
+
+      {/* Convocation à la une : jusqu'à ce que le Président publie le résultat du match */}
+      {!!featured.data && <CallupHero f={featured.data} me={me.data ?? null} />}
 
       {!!refT && (
         <Card onPress={() => router.push('/arbitre')} style={{ borderColor: C.muted }}>
@@ -203,7 +210,56 @@ function ChampionCard({ c }: { c: Champion }) {
   );
 }
 
+/** « 📣 LA FIFAC CONVOQUE SES JOUEURS · Match contre Lyon · sam. 15/01 · 20h · Five Paris 18 » */
+function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFeaturedCallup>>>; me: Me | null }) {
+  const c = f.callup;
+  const myName = me?.identity ? normName(`${me.identity.first_name} ${me.identity.last_name}`) : null;
+  const mine = c.players.find((p) => (!!me?.userId && p.profile_id === me.userId) || (!!myName && normName(p.name) === myName));
+  const when = c.event_date
+    ? new Date(c.event_date)
+        .toLocaleString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        .replace(':', 'h')
+    : null;
+  const comp = f.tournament.name.split(/\s+[—–-]\s+/)[0];
+  return (
+    <Card gold onPress={() => router.push(`/convocations/${f.tournament.id}`)} style={{ gap: S.sm, borderWidth: 2 }}>
+      <Text style={styles.heroKicker}>📣 LA FIFAC CONVOQUE SES JOUEURS</Text>
+      <T variant="h2">
+        {c.opponent ? `Match contre ${c.opponent}` : c.final ? `Liste finale · ${comp}` : `Convocation n°${c.number} · ${comp}`}
+      </T>
+      {(!!when || !!c.location) && (
+        <Row style={{ flexWrap: 'wrap' }}>
+          {!!when && (
+            <Row style={{ gap: 4 }}>
+              <Ionicons name="calendar-outline" size={15} color={C.gold} />
+              <T style={{ fontWeight: '700', textTransform: 'capitalize' }}>{when}</T>
+            </Row>
+          )}
+          {!!c.location && (
+            <Row style={{ gap: 4 }}>
+              <Ionicons name="location-outline" size={15} color={C.gold} />
+              <T>{c.location}</T>
+            </Row>
+          )}
+        </Row>
+      )}
+      <T variant="small" style={{ color: C.muted }}>
+        {c.opponent ? `${comp} · ` : ''}
+        {c.teamB.length ? `Équipe A ${c.teamA.length} · Équipe B ${c.teamB.length}` : `${c.teamA.length} convoqués`}
+        {c.reserves.length ? ` · ${c.reserves.length} réserviste${c.reserves.length > 1 ? 's' : ''}` : ''}
+      </T>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T style={{ fontWeight: '800', color: mine ? C.green : C.text }}>
+          {mine ? (mine.role === 'reserviste' ? "🕐 T'es réserviste" : "✅ T'es convoqué !") : 'Ton nom y est ? 👀'}
+        </T>
+        <T style={{ color: C.gold, fontWeight: '800' }}>Voir la convocation ›</T>
+      </Row>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  heroKicker: { color: C.gold, fontSize: 13, fontWeight: '900', letterSpacing: 1.2 },
   countdown: { color: C.gold, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   reg: {
     flexDirection: 'row',

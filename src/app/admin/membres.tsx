@@ -12,7 +12,7 @@ import { backend } from '@/lib/backend';
 import { findCareer, getCareers } from '@/lib/career';
 import { normName } from '@/lib/names';
 import { getPhones } from '@/lib/phone';
-import type { AdminRow, Identity, Member, Profile, TournamentReferee } from '@/lib/types';
+import type { AdminRow, Identity, Member, Profile, Tournament, TournamentReferee } from '@/lib/types';
 import { MemberName } from '@/components/member-name';
 
 type Filter = 'tous' | 'semaine' | 'sans_code';
@@ -30,7 +30,7 @@ interface MemberRow {
 }
 
 async function getMembers(): Promise<MemberRow[]> {
-  const [profiles, members, ids, admins, refs, careers, phones] = await Promise.all([
+  const [profiles, members, ids, admins, refs, careers, phones, tournaments] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Member>('members').catch(() => [] as Member[]),
     backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
@@ -38,6 +38,7 @@ async function getMembers(): Promise<MemberRow[]> {
     backend.list<TournamentReferee>('tournament_referees').catch(() => [] as TournamentReferee[]),
     getCareers(),
     getPhones(),
+    backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
   ]);
   const weekAgo = Date.now() - 7 * 86_400_000;
   return profiles
@@ -51,7 +52,7 @@ async function getMembers(): Promise<MemberRow[]> {
         joinedAt: members.find((m) => m.id === p.id)?.joined_at ?? null,
         recent: new Date(members.find((m) => m.id === p.id)?.joined_at ?? 0).getTime() > weekAgo,
         admin: admins.some((a) => a.id === p.id),
-        referee: refs.some((r) => r.profile_id === p.id),
+        referee: refs.some((r) => r.profile_id === p.id && tournaments.some((t) => t.id === r.tournament_id)),
         linked: !!p.player_key,
         phone: phones.find((x) => x.id === p.id)?.phone ?? null,
       };

@@ -454,6 +454,12 @@ export interface Callup {
   location: string | null;
   message: string | null;
   published_at: string;
+  /** Adversaire du match (« Sélection de Lyon »). */
+  opponent?: string | null;
+  our_score?: number | null;
+  their_score?: number | null;
+  /** Résultat publié par le Président : la convocation n'est plus à la une. */
+  result_at?: string | null;
 }
 
 export interface CallupPlayer {

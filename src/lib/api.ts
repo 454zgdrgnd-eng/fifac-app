@@ -175,6 +175,11 @@ export async function linkHistory(userId: string, first: string, last: string): 
 
 let linkTried = false;
 
+async function liveTournamentIds(ids: string[]) {
+  const ts = await backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]);
+  return ids.filter((id) => ts.some((t) => t.id === id));
+}
+
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
   if (!userId)
@@ -211,7 +216,8 @@ export async function getMe(): Promise<Me> {
     phone: phone?.phone ?? null,
     isAdmin, // En démo tout compte est admin : on demande quand même le code aux nouveaux comptes, pour tester
     isMember: !!member || ((isAdmin || isStaff) && !DEMO_MODE),
-    refTournaments: refs.map((r) => r.tournament_id),
+    // Seulement les compétitions qui existent encore (une compétition supprimée ne compte plus)
+    refTournaments: refs.length ? await liveTournamentIds(refs.map((r) => r.tournament_id)) : [],
   };
 }
 

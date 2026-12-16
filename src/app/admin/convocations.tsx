@@ -9,7 +9,7 @@ import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments } from '@/lib/api';
-import { deleteCallup, getCallups, saveCallup, type CallupView } from '@/lib/callups';
+import { clearResult, deleteCallup, getCallups, publishResult, resultLine, saveCallup, type CallupView } from '@/lib/callups';
 
 type Role = 'liste' | 'equipe_b' | 'reserviste';
 
@@ -40,6 +40,7 @@ export default function AdminCallups() {
   const [date, setDate] = useState('');
   const [location, setLocation] = useState('');
   const [message, setMessage] = useState('');
+  const [opponent, setOpponent] = useState('');
   const [players, setPlayers] = useState<DraftPlayer[]>([]);
   const [name, setName] = useState('');
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export default function AdminCallups() {
     setDate('');
     setLocation('');
     setMessage('');
+    setOpponent('');
     setPlayers([]);
     setName('');
     setProfileId(null);
@@ -85,6 +87,7 @@ export default function AdminCallups() {
     setDate(c.event_date ? toLocalInput(c.event_date) : '');
     setLocation(c.location ?? '');
     setMessage(c.message ?? '');
+    setOpponent(c.opponent ?? '');
     setPlayers(c.players.map((p) => ({ name: p.name, profile_id: p.profile_id, role: p.role })));
     setFormOpen(true);
   };
@@ -105,7 +108,7 @@ export default function AdminCallups() {
       setBusy(true);
       try {
         await saveCallup(
-          { id: editing ?? undefined, tournament_id: tid, final, event_date: iso, location, message, players },
+          { id: editing ?? undefined, tournament_id: tid, final, event_date: iso, location, message, opponent, players },
           tournament.name,
           list,
         );
@@ -159,6 +162,13 @@ export default function AdminCallups() {
               { value: 'non', label: 'Convocation' },
               { value: 'oui', label: '🏆 Liste finale' },
             ]}
+          />
+          <Field
+            label="Match contre (facultatif)"
+            value={opponent}
+            onChangeText={setOpponent}
+            placeholder="Ex. Sélection de Lyon"
+            maxLength={80}
           />
           <DateField label="Rassemblement (facultatif)" value={date} onChangeText={setDate} preview={previewDateTime(date)} />
           <Field label="Lieu (facultatif)" value={location} onChangeText={setLocation} placeholder="Ex. Five Paris 18" maxLength={120} />
@@ -268,11 +278,78 @@ export default function AdminCallups() {
             {c.reserves.length ? ` · ${c.reserves.length} réserviste${c.reserves.length > 1 ? 's' : ''}` : ''} · publiée le{' '}
             {new Date(c.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
           </T>
+          {!!c.opponent && (
+            <T variant="small" style={{ color: C.text }}>
+              Match contre {c.opponent}
+            </T>
+          )}
+          <ResultEditor c={c} onDone={callups.reload} />
         </Card>
       ))}
       {!!tid && !!list.length && (
         <Button title="Voir comme les membres" icon="eye-outline" variant="ghost" onPress={() => router.push(`/convocations/${tid}`)} />
       )}
     </Screen>
+  );
+}
+
+/** Le score du match : une fois publié, la convocation quitte la une de l'Accueil. */
+function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
+  const [ours, setOurs] = useState('');
+  const [theirs, setTheirs] = useState('');
+  const line = resultLine(c);
+  const run = (fn: () => Promise<void>) =>
+    fn()
+      .then(onDone)
+      .catch((e) => toast('Erreur', e instanceof Error ? e.message : String(e)));
+  if (line)
+    return (
+      <Row style={{ justifyContent: 'space-between', marginTop: S.xs }}>
+        <T style={{ fontWeight: '800', color: C.gold }}>🏁 {line}</T>
+        <Pressable
+          hitSlop={8}
+          onPress={() =>
+            confirm('Retirer le résultat ?', "La convocation reviendra à la une si c'est la dernière.", () => run(() => clearResult(c)))
+          }>
+          <T variant="small" style={{ color: C.muted }}>
+            Retirer
+          </T>
+        </Pressable>
+      </Row>
+    );
+  const ok = /^\d{1,2}$/.test(ours) && /^\d{1,2}$/.test(theirs);
+  return (
+    <View style={{ gap: S.sm, marginTop: S.sm }}>
+      <T variant="small" style={{ color: C.muted }}>
+        Match joué ? Publie le score : la convocation quittera la une de l&apos;Accueil.
+      </T>
+      <Row style={{ gap: S.sm }}>
+        <View style={{ flex: 1 }}>
+          <Field
+            label="FIFAC"
+            value={ours}
+            onChangeText={(v) => setOurs(v.replace(/\D/g, '').slice(0, 2))}
+            keyboardType="number-pad"
+            placeholder="3"
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field
+            label={c.opponent || 'Adversaire'}
+            value={theirs}
+            onChangeText={(v) => setTheirs(v.replace(/\D/g, '').slice(0, 2))}
+            keyboardType="number-pad"
+            placeholder="2"
+          />
+        </View>
+      </Row>
+      <Button
+        title="Publier le résultat"
+        icon="flag"
+        variant="ghost"
+        disabled={!ok}
+        onPress={() => run(() => publishResult(c, Number(ours), Number(theirs)))}
+      />
+    </View>
   );
 }

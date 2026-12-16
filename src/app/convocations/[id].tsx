@@ -1,11 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { MemberName } from '@/components/member-name';
-import { Button, Card, Empty, Field, Loading, Pill, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Empty, Loading, Pill, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
@@ -149,10 +148,14 @@ function CallupCard({
                 ? `✅ Tu es convoqué en équipe ${mine.role === 'equipe_b' ? 'B' : 'A'} !`
                 : '✅ Tu es convoqué !'}
           </T>
-          {open && mine.profile_id === myId && !mine.response && <AnswerBox p={mine} onDone={onChange} />}
+          {open && mine.profile_id === myId && !mine.response && (
+            <Pressable onPress={() => askAnswer(mine, onChange)} style={styles.answer} accessibilityRole="button">
+              <Text style={styles.answerText}>Réponds ici ›</Text>
+            </Pressable>
+          )}
           {!!mine.response && (
             <T style={{ textAlign: 'center', fontWeight: '700', color: mine.response === 'oui' ? C.green : C.live }}>
-              {mine.response === 'oui' ? '✅ Tu as confirmé ta présence' : '❌ Tu as décliné cette convocation'}
+              {mine.response === 'oui' ? '✅ Présence confirmée' : '❌ Tu as décliné'}
             </T>
           )}
         </View>
@@ -215,62 +218,59 @@ function PlayerLine({ p, i, me, pending }: { p: CallupPlayer; i: number; me: boo
   );
 }
 
-/** ✅ Je serai là / ❌ Je ne peux pas (+ motif). Réponse définitive. */
-function AnswerBox({ p, onDone }: { p: CallupPlayer; onDone: () => void }) {
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const send = (answer: 'oui' | 'non') =>
-    confirm(
-      answer === 'oui' ? 'Tu confirmes ta présence ?' : 'Tu déclines la convocation ?',
-      answer === 'oui' ? 'Ta réponse est définitive.' : 'Ta réponse est définitive : le Président fera appel à un réserviste.',
-      async () => {
-        setBusy(true);
-        try {
-          await respondCallup(p.id, answer, reason);
-          toast(answer === 'oui' ? 'Présence confirmée ✅' : 'Réponse envoyée au Président');
-          onDone();
-        } catch (e) {
-          toast('Erreur', e instanceof Error ? e.message : String(e));
-        } finally {
-          setBusy(false);
-        }
+/** Choix de la réponse : la fenêtre standard du téléphone (✅ / ❌), puis le motif d'un refus. Réponse définitive. */
+function askAnswer(p: CallupPlayer, onDone: () => void) {
+  const send = async (answer: 'oui' | 'non', reason?: string) => {
+    try {
+      await respondCallup(p.id, answer, reason);
+      toast(answer === 'oui' ? 'Présence confirmée ✅' : 'Réponse envoyée au Président');
+      onDone();
+    } catch (e) {
+      toast('Erreur', e instanceof Error ? e.message : String(e));
+    }
+  };
+  const yes = () => confirm('Tu confirmes ta présence ?', 'Ta réponse est définitive.', () => send('oui'));
+  const no = () => {
+    const done = (reason?: string) =>
+      confirm('Tu déclines la convocation ?', 'Ta réponse est définitive : le Président fera appel à un réserviste.', () =>
+        send('non', reason),
+      );
+    if (Platform.OS === 'ios')
+      Alert.prompt('Un motif ?', 'Facultatif, vu seulement par le Président (blessure, travail…).', [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Continuer', onPress: (v?: string) => done(v) },
+      ]);
+    else if (Platform.OS === 'web') {
+      const v = window.prompt('Un motif ? (facultatif, vu seulement par le Président)');
+      if (v !== null) done(v);
+    } else done();
+  };
+  if (Platform.OS === 'ios')
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: 'Ta réponse à la convocation',
+        message: 'Elle est définitive.',
+        options: ['Annuler', '✅ Je serai là', '❌ Je ne peux pas'],
+        cancelButtonIndex: 0,
+        destructiveButtonIndex: 2,
       },
+      (i) => (i === 1 ? yes() : i === 2 ? no() : undefined),
     );
-  if (declining)
-    return (
-      <View style={{ gap: S.sm }}>
-        <Field
-          label="Motif (vu seulement par le Président)"
-          value={reason}
-          onChangeText={setReason}
-          placeholder="Blessure, travail…"
-          maxLength={200}
-        />
-        <Row style={{ gap: S.sm }}>
-          <View style={{ flex: 1 }}>
-            <Button title="Annuler" variant="ghost" onPress={() => setDeclining(false)} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button title="Je ne peux pas" variant="danger" loading={busy} onPress={() => send('non')} />
-          </View>
-        </Row>
-      </View>
-    );
-  return (
-    <Row style={{ gap: S.sm }}>
-      <View style={{ flex: 1 }}>
-        <Button title="✅ Je serai là" loading={busy} onPress={() => send('oui')} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Button title="❌ Je ne peux pas" variant="ghost" onPress={() => setDeclining(true)} />
-      </View>
-    </Row>
-  );
+  else if (Platform.OS === 'web') {
+    if (window.confirm('Tu seras là ?\nOK = ✅ Je serai là · Annuler = autre choix')) yes();
+    else if (window.confirm('❌ Tu ne peux pas venir ?')) no();
+  } else
+    Alert.alert('Ta réponse à la convocation', 'Elle est définitive.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: '❌ Je ne peux pas', style: 'destructive', onPress: no },
+      { text: '✅ Je serai là', onPress: yes },
+    ]);
 }
 
 const styles = StyleSheet.create({
   matchCard: { gap: 6, padding: S.md, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.cardAlt },
   vs: { color: C.text, fontSize: 19, fontWeight: '900' },
   liveScore: { color: C.text, fontSize: 22, fontWeight: '900' },
+  answer: { alignSelf: 'center', paddingHorizontal: S.lg, paddingVertical: 8, borderRadius: 999, backgroundColor: C.gold },
+  answerText: { color: C.bg, fontWeight: '900', fontSize: 15 },
 });

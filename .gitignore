@@ -42,3 +42,7 @@ example
 /ios
 /android
 .env
+
+# Dossiers natifs générés (EAS les recrée avec les notifications push)
+/ios
+/android

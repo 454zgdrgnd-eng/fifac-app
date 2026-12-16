@@ -9,6 +9,12 @@ export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
 
 export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
+/**
+ * Compte de vérification d'Apple (App Review / TestFlight) : il ne peut pas recevoir de code par e-mail,
+ * il se connecte donc avec un mot de passe. Le compte est créé à la main dans Supabase.
+ */
+export const REVIEW_EMAIL = (process.env.EXPO_PUBLIC_REVIEW_EMAIL ?? 'review@lafifac.app').trim().toLowerCase();
+
 /** Hors ligne : « reel » = vraies données FIFAC connues, « demo » = données fictives complètes (pour tester). */
 export const DATASET: 'reel' | 'demo' = process.env.EXPO_PUBLIC_DATASET === 'demo' ? 'demo' : 'reel';
 

@@ -14,13 +14,14 @@ import { backend } from '@/lib/backend';
 import { sessionChanged } from '@/lib/session';
 import { DONATION_URL, PRIVACY_URL, TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
+import { useMemberRole } from '@/components/member-name';
 
 export default function Plus() {
   const me = useLoad(getMe);
   const push = useLoad(pushStatus);
   const activate = async () => {
     const r = await enablePush().catch(() => 'unavailable' as const);
-    if (r === 'ok') toast('Notifications activées 🔔', 'Tu seras prévenu des matchs en direct, des fives et des lives.');
+    if (r === 'ok') toast('Notifications activées 🔔', 'Tu seras prévenu des convocations, des fives, des résultats et des lives.');
     else if (r === 'refused') toast('Notifications refusées', 'Tu peux les activer dans Réglages > Notifications > FIFAC.');
     else toast('Indisponible', 'Les notifications marchent sur iPhone et Android, pas dans le navigateur.');
     push.reload();
@@ -28,6 +29,8 @@ export default function Plus() {
   const profile = me.data?.profile;
   // Prénom et nom en grand, le pseudo du compte à côté
   const id = me.data?.identity;
+  // Président en or avec 👑, admins en argent avec 🪖 (comme partout dans l'appli)
+  const role = useMemberRole(me.data?.userId);
   const realName = id ? `${id.first_name} ${id.last_name}`.trim() : '';
   return (
     <Screen topInset>
@@ -35,8 +38,9 @@ export default function Plus() {
       <DemoBanner />
       <ListGroup>
         <ListRow
-          title={realName || profile?.pseudo || (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}
+          title={`${realName || profile?.pseudo || (me.data?.userId ? 'Crée ton profil' : 'Se connecter')}${role === 'president' ? ' 👑' : role === 'admin' ? ' 🪖' : ''}`}
           value={realName && profile?.pseudo && profile.pseudo !== realName ? profile.pseudo : 'Mon profil'}
+          color={role === 'president' ? C.gold : role === 'admin' ? C.silver : undefined}
           onPress={() => router.push('/profil')}
           left={<Avatar name={realName || profile?.pseudo || '?'} url={profile?.avatar_url} size={44} gold />}
         />

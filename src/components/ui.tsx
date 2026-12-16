@@ -377,6 +377,7 @@ export function ListRow({
   left,
   danger,
   chevron = true,
+  color,
 }: {
   icon?: IconName;
   iconBg?: string;
@@ -389,6 +390,8 @@ export function ListRow({
   left?: ReactNode;
   danger?: boolean;
   chevron?: boolean;
+  /** Couleur du titre et de la valeur (ex. or pour le Président). */
+  color?: string;
 }) {
   return (
     <Pressable
@@ -414,12 +417,12 @@ export function ListRow({
           </Text>
         </View>
       ) : (
-        <Text style={[styles.listTitle, danger && { color: C.live }]} numberOfLines={1}>
+        <Text style={[styles.listTitle, danger && { color: C.live }, !!color && { color }]} numberOfLines={1}>
           {title}
         </Text>
       )}
       {!!value && (
-        <Text style={styles.listValue} numberOfLines={1}>
+        <Text style={[styles.listValue, !!color && { color, opacity: 0.8 }]} numberOfLines={1}>
           {value}
         </Text>
       )}

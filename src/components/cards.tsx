@@ -94,9 +94,20 @@ export function TournamentCard({ t }: { t: Tournament }) {
   );
 }
 
-export function ArticleCard({ a, big, counts }: { a: Article; big?: boolean; counts?: { likes: number; comments: number } }) {
+export function ArticleCard({
+  a,
+  big,
+  counts,
+  preview,
+}: {
+  a: Article;
+  big?: boolean;
+  counts?: { likes: number; comments: number };
+  /** Aperçu dans le formulaire : pas de lien. */
+  preview?: boolean;
+}) {
   return (
-    <Card onPress={() => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
+    <Card onPress={preview ? undefined : () => router.push(`/article/${a.id}`)} style={{ gap: S.sm }}>
       {pagesOf(a)[0] ? (
         <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />
       ) : a.pdf_url ? (

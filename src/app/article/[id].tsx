@@ -1,6 +1,6 @@
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import * as WebBrowser from 'expo-web-browser';
 
@@ -11,7 +11,7 @@ import { VideoPlayer } from '@/components/video-player';
 import { Button, Empty, Loading, Screen, T } from '@/components/ui';
 import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getArticle } from '@/lib/api';
+import { fmtDate, getArticle, getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { pagesOf } from '@/lib/journal-pages';
 import { canRenderPdf, pdfToPages } from '@/lib/pdf-pages';
@@ -20,6 +20,7 @@ import { CATEGORY_LABELS } from '@/lib/types';
 export default function ArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: a, loading } = useLoad(() => getArticle(id), [id]);
+  const me = useLoad(getMe);
   if (loading && !a) return <Loading />;
   if (!a) return <Empty title="Article introuvable" />;
   const pages = pagesOf(a);
@@ -63,6 +64,10 @@ export default function ArticleScreen() {
               {para.trim()}
             </T>
           ))
+      )}
+      {/* Journal : le Président peut corriger un article (titre, chapeau, texte, pages) */}
+      {a.category !== 'fsf' && !!me.data?.isAdmin && (
+        <Button title="Modifier l'article" icon="create-outline" variant="ghost" onPress={() => router.push(`/admin/article?id=${a.id}`)} />
       )}
       <ArticleSocialBlock articleId={a.id} />
     </Screen>

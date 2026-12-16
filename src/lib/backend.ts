@@ -86,6 +86,8 @@ export interface Backend {
   sendCode(email: string): Promise<void>;
   /** Vérifie le code ; crée le compte s'il n'existe pas. */
   verifyCode(email: string, code: string): Promise<void>;
+  /** Compte de vérification d'Apple seulement (mot de passe). */
+  signInWithPassword(email: string, password: string): Promise<void>;
   userId(): Promise<string | null>;
   signOut(): Promise<void>;
   /** Le Président (tous les droits). */
@@ -164,6 +166,10 @@ function supabaseBackend(): Backend {
     async verifyCode(email, code) {
       const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
       if (error) throw new FriendlyError('Code incorrect ou expiré.');
+    },
+    async signInWithPassword(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new FriendlyError('E-mail ou mot de passe incorrect.');
     },
     async userId() {
       const { data } = await sb.auth.getSession();
@@ -395,6 +401,10 @@ function demoBackend(): Backend {
       await wait();
       if (code !== DEMO_CODE) throw new FriendlyError(`Mode démo : le code est ${DEMO_CODE}.`);
       await setUser(email.trim().toLowerCase() === DEMO_EMAIL ? 'prof-ali' : `user-${email.trim().toLowerCase()}`);
+    },
+    async signInWithPassword(email) {
+      await wait();
+      await setUser(`user-${email.trim().toLowerCase()}`);
     },
     async userId() {
       return loadUser();

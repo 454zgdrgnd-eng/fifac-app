@@ -1,9 +1,39 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
-  "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": { "distribution": "internal" },
-    "production": { "autoIncrement": true }
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
   },
-  "submit": { "production": {} }
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yvzvfmeklymggvtlpvzj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_NozSdN1vle8BHUkniQs75w_Ucqk4wDJ",
+        "EXPO_PUBLIC_TWITCH_URL": "https://www.twitch.tv/lafifac",
+        "EXPO_PUBLIC_PAYMENT_URL": "https://revolut.me/rayanwyyw"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yvzvfmeklymggvtlpvzj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_NozSdN1vle8BHUkniQs75w_Ucqk4wDJ",
+        "EXPO_PUBLIC_TWITCH_URL": "https://www.twitch.tv/lafifac",
+        "EXPO_PUBLIC_PAYMENT_URL": "https://revolut.me/rayanwyyw"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleTeamId": "ZQZH28685Z",
+        "language": "fr-FR",
+        "sku": "fifac-ios"
+      }
+    }
+  }
 }

@@ -262,7 +262,8 @@ function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFea
         {c.teamB.length ? `Équipe A ${c.teamA.length} · Équipe B ${c.teamB.length}` : `${c.teamA.length} convoqués`}
         {c.reserves.length ? ` · ${c.reserves.length} réserviste${c.reserves.length > 1 ? 's' : ''}` : ''}
       </T>
-      <Row style={{ justifyContent: 'space-between' }}>
+      {/* Statut puis lien, sur deux lignes (rien ne déborde) */}
+      <View style={{ gap: 4 }}>
         <T style={{ fontWeight: '800', color: mine ? (mine.response === 'non' ? C.muted : C.green) : C.text }}>
           {mine
             ? mine.response === 'non'
@@ -274,8 +275,8 @@ function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFea
                   : "✅ T'es convoqué !"
             : 'Ton nom y est ? 👀'}
         </T>
-        <T style={{ color: C.gold, fontWeight: '800' }}>Voir la convocation ›</T>
-      </Row>
+        <T style={{ color: C.gold, fontWeight: '800', alignSelf: 'flex-end' }}>Voir la convocation ›</T>
+      </View>
     </Card>
   );
 }

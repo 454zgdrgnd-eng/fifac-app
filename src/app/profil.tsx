@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 
 import { CareerView } from '@/components/career-view';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
-import { DEMO_MODE } from '@/config';
+import { DEMO_MODE, REVIEW_EMAIL } from '@/config';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -39,7 +39,10 @@ export default function ProfilTab() {
 function Login({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
+  // Compte de vérification d'Apple : mot de passe au lieu du code par e-mail
+  const review = email.trim().toLowerCase() === REVIEW_EMAIL;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +85,7 @@ function Login({ onDone }: { onDone: () => void }) {
           editable={!sent}
           placeholder="toi@email.fr"
         />
+        {review && <Field label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />}
         {sent && (
           <Field
             label="Code reçu par email"
@@ -93,7 +97,19 @@ function Login({ onDone }: { onDone: () => void }) {
           />
         )}
         {error && <ErrorBox message={error} />}
-        {!sent ? (
+        {review ? (
+          <Button
+            title="Se connecter"
+            loading={busy}
+            disabled={password.length < 6}
+            onPress={() =>
+              run(async () => {
+                await backend.signInWithPassword(email.trim(), password);
+                onDone();
+              })
+            }
+          />
+        ) : !sent ? (
           <Button
             title="Recevoir mon code"
             loading={busy}

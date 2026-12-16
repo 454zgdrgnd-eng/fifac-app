@@ -11,7 +11,7 @@ import { backend } from '@/lib/backend';
 import { getPhotoReports } from '@/lib/photos';
 import { notifyAll } from '@/lib/push';
 import { getReports } from '@/lib/social';
-import type { AppSettings, Five, FivePayment, FiveSignup, Registration } from '@/lib/types';
+import type { AppSettings, Five, FivePayment, FiveRating, FiveSignup, Registration } from '@/lib/types';
 import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
@@ -89,7 +89,7 @@ function StaffDashboard() {
 function Dashboard() {
   // Ce qui attend le président : signalements, inscriptions pas payées, prochain five
   const todo = useLoad(async () => {
-    const [comments, photos, regs, fives, tournaments, settings, profiles, errors, signups, payments] = await Promise.all([
+    const [comments, photos, regs, fives, tournaments, settings, profiles, errors, signups, payments, ratings] = await Promise.all([
       getReports().catch(() => []),
       getPhotoReports().catch(() => []),
       backend.list<Registration>('registrations').catch(() => [] as Registration[]),
@@ -100,8 +100,17 @@ function Dashboard() {
       backend.list<{ id: string }>('app_errors', { columns: 'id' }).catch(() => []),
       backend.list<FiveSignup>('five_signups').catch(() => [] as FiveSignup[]),
       backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]),
+      backend.list<FiveRating>('five_ratings', { columns: 'five_id' }).catch(() => [] as FiveRating[]),
     ]);
     const now = Date.now();
+    // Fives joués ces 2 dernières semaines, avec des membres inscrits, pas encore notés
+    const toRate = fives
+      .filter((f) => {
+        const t = new Date(f.date).getTime();
+        return t < now && t > now - 14 * 86400_000;
+      })
+      .filter((f) => signups.some((x) => x.five_id === f.id && x.user_id) && !ratings.some((r) => r.five_id === f.id))
+      .sort((x, y) => y.date.localeCompare(x.date));
     const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
     // Pas encore payé : compétitions et fives payants à venir, sans la liste d'attente
     const byDate = <X extends { created_at: string }>(a: X, b: X) => a.created_at.localeCompare(b.created_at);
@@ -133,6 +142,7 @@ function Dashboard() {
       reports: comments.length + photos.length,
       unpaid: unpaidByEvent.reduce((a, e) => a + e.n, 0),
       unpaidByEvent,
+      toRate,
       nextFive,
       upcoming: tournaments.filter((t) => t.status !== 'termine' && !t.test).length,
       code: settings?.invite_code ?? '',
@@ -147,7 +157,7 @@ function Dashboard() {
     <Screen refreshing={todo.refreshing} onRefresh={todo.refresh}>
       <DemoBanner />
 
-      {!!d && (d.reports > 0 || d.unpaid > 0 || !d.nextFive) && (
+      {!!d && (d.reports > 0 || d.unpaid > 0 || !d.nextFive || d.toRate.length > 0) && (
         <ListGroup title="À faire">
           {d.reports > 0 && (
             <ListRow
@@ -159,6 +169,17 @@ function Dashboard() {
               onPress={go('/admin/moderation')}
             />
           )}
+          {d.toRate.map((f) => (
+            <ListRow
+              key={f.id}
+              icon="star"
+              iconBg={C.goldSoft}
+              iconColor={C.gold}
+              title={`Noter le five du ${shortDate(f.date)}`}
+              value="Notes sur 10"
+              onPress={go(`/admin/notes/${f.id}`)}
+            />
+          ))}
           {d.unpaidByEvent.map((e) => (
             <ListRow
               key={e.key}

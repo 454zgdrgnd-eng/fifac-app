@@ -243,12 +243,14 @@ function TournamentForm({
         </Card>
       ) : !already && isClosed ? (
         <Card style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
-          <Ionicons name="lock-closed" size={48} color={C.muted} />
-          <T variant="h2" style={{ textAlign: 'center', letterSpacing: 1 }}>
-            INSCRIPTIONS CLOSES
+          <Ionicons name="lock-closed" size={48} color={full ? C.live : C.muted} />
+          <T variant="h2" style={{ textAlign: 'center', letterSpacing: 1, color: full ? C.live : C.text }}>
+            {full ? 'COMPLET' : 'INSCRIPTIONS CLOSES'}
           </T>
           <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-            Les inscriptions pour {selected?.name} ne sont pas ouvertes. Tu seras prévenu dès qu&apos;elles ouvrent.
+            {full
+              ? `Toutes les places pour ${selected?.name} sont prises : les inscriptions sont closes.`
+              : `Les inscriptions pour ${selected?.name} ne sont pas ouvertes. Tu seras prévenu dès qu'elles ouvrent.`}
           </T>
         </Card>
       ) : already ? (

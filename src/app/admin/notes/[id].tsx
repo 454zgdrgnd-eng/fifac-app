@@ -7,6 +7,7 @@ import { Button, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { getMe } from '@/lib/api';
 import { fmtFiveDate, getFive, getRatings, saveRatings } from '@/lib/fives';
 
 /** Admin : noter chaque joueur présent au five (sur 10, par demi-point). */
@@ -17,6 +18,8 @@ export default function NotesFive() {
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [absent, setAbsent] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const me = useLoad(getMe);
 
   if (!ok || !data?.b) return <Loading />;
   const b = data.b;
@@ -34,7 +37,9 @@ export default function NotesFive() {
       });
       await saveRatings(id, notes);
       toast('Notes enregistrées ✅', 'Elles comptent pour FIFAC Manager.');
-      router.back();
+      // Le Président enchaîne sur l'équipe de la semaine (préparée avec les meilleures notes) ; un admin a fini
+      if (me.data?.isAdmin) setSaved(true);
+      else router.back();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
     } finally {
@@ -78,6 +83,16 @@ export default function NotesFive() {
         })}
       </Card>
       <Button title="Enregistrer les notes" icon="checkmark" onPress={save} loading={busy} disabled={!b.confirmed.length} />
+      {saved && (
+        <Card gold style={{ gap: S.sm }}>
+          <T style={{ fontWeight: '800' }}>⭐ Et maintenant, la TOTW ?</T>
+          <T variant="small" style={{ color: C.muted }}>
+            L&apos;équipe de la semaine est préparée avec les 6 meilleures notes (5 titulaires + 1 remplaçant). Tu pourras tout changer
+            avant de publier.
+          </T>
+          <Button title="Créer l'équipe de la semaine" icon="star" onPress={() => router.replace(`/admin/equipe-semaine?five=${id}`)} />
+        </Card>
+      )}
     </Screen>
   );
 }

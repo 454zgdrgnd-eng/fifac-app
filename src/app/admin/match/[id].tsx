@@ -9,10 +9,21 @@ import { Button, Card, Empty, Loading, Row, Screen, SectionTitle, T, TeamDot, ty
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { castOrganizerVote, getMatchBundle, getMe, isFinal, tallyVotes, type MatchBundle } from '@/lib/api';
+import { castOrganizerVote, getMatchBundle, getMe, isEightVsEight, isFinal, tallyVotes, type MatchBundle } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { applyOps, cacheBundle, cachedBundle, enqueue, newId, onSync, syncState, takeError } from '@/lib/referee-sync';
-import { clockRunning, durationOf, DURATIONS, elapsedMs, fmtClock, minuteOf, remainingMs } from '@/lib/clock';
+import {
+  atHalfTime,
+  clockRunning,
+  durationOf,
+  DURATIONS,
+  elapsedMs,
+  fmtClock,
+  HALF_MIN,
+  isHalves,
+  minuteOf,
+  remainingMs,
+} from '@/lib/clock';
 import { tap } from '@/lib/haptics';
 import type { MatchPrivate, Player } from '@/lib/types';
 
@@ -99,7 +110,21 @@ export default function AdminMatch() {
   const scoreKey = (teamId: string) => (teamId === m.home_team_id ? 'home_score' : 'away_score');
 
   /* Chrono */
-  const kickoff = () => act({ status: 'en_direct', clock_started_at: new Date().toISOString(), clock_elapsed_ms: 0 });
+  // 8 contre 8 : deux mi-temps de 45 minutes
+  const halves = !!b.tournament && isEightVsEight(b.tournament.name);
+  const halfTime = atHalfTime(m);
+  const kickoff = () =>
+    act({
+      status: 'en_direct',
+      clock_started_at: new Date().toISOString(),
+      clock_elapsed_ms: 0,
+      ...(halves ? { duration_min: 2 * HALF_MIN, half: 1 } : {}),
+    });
+  // Fin de la 1re mi-temps : le chrono s'arrête, la 2e repartira de 45:00 (le temps additionnel n'est pas compté deux fois)
+  const toHalfTime = () =>
+    confirm('Mi-temps ?', `${home?.name ?? ''} ${m.home_score} – ${m.away_score} ${away?.name ?? ''}`, () =>
+      act({ clock_started_at: null, clock_elapsed_ms: HALF_MIN * 60_000, half: 2 }),
+    );
   const pause = () => act({ clock_started_at: null, clock_elapsed_ms: elapsedMs(m) });
   const resume = () => act({ clock_started_at: new Date().toISOString() });
   const finish = () =>
@@ -188,8 +213,9 @@ export default function AdminMatch() {
     })),
   ].sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0));
 
-  const final = isFinal(m.stage);
-  const knockout = final || /demi|barrage|quart|8e|huiti|petite/i.test(m.stage);
+  // 8v8 : un seul match, mais c'est l'homme du match (pas de MVP de la finale)
+  const final = isFinal(m.stage) && !halves;
+  const knockout = isFinal(m.stage) || /demi|barrage|quart|8e|huiti|petite/i.test(m.stage);
   const tally = tallyVotes(votes);
   const ranked = final ? [...players].sort((a, z) => (tally.get(z.id) ?? 0) - (tally.get(a.id) ?? 0)) : players;
   const goalsOf = (pid: string) => goals.filter((g) => g.player_id === pid).length;
@@ -244,10 +270,17 @@ export default function AdminMatch() {
           );
         })}
         <Row style={{ justifyContent: 'space-between', marginTop: S.sm }}>
-          <Text style={[styles.clock, m.status === 'en_direct' && rem <= 0 && styles.clockOver]}>
-            {m.status === 'termine' ? 'FIN' : rem < 0 ? `+${fmtClock(-rem)}` : fmtClock(rem)}
+          <Text style={[styles.clock, m.status === 'en_direct' && rem <= 0 && !halfTime && styles.clockOver, halfTime && { fontSize: 30 }]}>
+            {m.status === 'termine' ? 'FIN' : halfTime ? 'MI-TEMPS' : rem < 0 ? `+${fmtClock(-rem)}` : fmtClock(rem)}
           </Text>
-          {m.status === 'a_venir' && (
+          {m.status === 'a_venir' && halves && (
+            <View style={styles.durs}>
+              <View style={[styles.dur, styles.durOn]}>
+                <Text style={[styles.durText, { color: '#1B1405' }]}>45′ + 45′</Text>
+              </View>
+            </View>
+          )}
+          {m.status === 'a_venir' && !halves && (
             <View style={styles.durs}>
               {DURATIONS.map((d) => {
                 const on = durationOf(m) === d;
@@ -261,19 +294,26 @@ export default function AdminMatch() {
           )}
           {m.status === 'en_direct' && (
             <Text style={styles.clockSub}>
-              {running ? `${minute}e minute` : 'Chrono en pause'} · {durationOf(m)} min
+              {isHalves(m)
+                ? halfTime
+                  ? '2e mi-temps à lancer'
+                  : `${m.half === 1 ? '1re' : '2e'} mi-temps · ${running ? `${minute}e minute` : 'en pause'}`
+                : `${running ? `${minute}e minute` : 'Chrono en pause'} · ${durationOf(m)} min`}
             </Text>
           )}
         </Row>
         <Row style={{ gap: S.sm, marginTop: S.md }}>
           {m.status === 'a_venir' && <BoardButton label="Coup d'envoi" icon="play" go onPress={kickoff} />}
           {m.status === 'en_direct' &&
-            (running ? (
+            (halfTime ? (
+              <BoardButton label="2e mi-temps" icon="play" go onPress={resume} />
+            ) : running ? (
               <BoardButton label="Pause" icon="pause" onPress={pause} />
             ) : (
               <BoardButton label="Reprendre" icon="play" go onPress={resume} />
             ))}
-          {m.status === 'en_direct' && <BoardButton label="Fin du match" icon="flag" onPress={finish} />}
+          {m.status === 'en_direct' && m.half === 1 && <BoardButton label="Mi-temps" icon="cafe" onPress={toHalfTime} />}
+          {m.status === 'en_direct' && m.half !== 1 && !halfTime && <BoardButton label="Fin du match" icon="flag" onPress={finish} />}
           {m.status === 'termine' && <BoardButton label="Rouvrir le match" icon="refresh" onPress={() => act({ status: 'en_direct' })} />}
         </Row>
       </View>

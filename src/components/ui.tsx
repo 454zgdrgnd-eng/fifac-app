@@ -482,7 +482,7 @@ export function Logo({ width = 220 }: { width?: number }) {
       source={require('@/assets/images/logo.png')}
       style={{ width, height: (width * 132) / 490 }}
       resizeMode="contain"
-      accessibilityLabel="FIFAC – Football Associatif"
+      accessibilityLabel="FIFAC"
     />
   );
 }

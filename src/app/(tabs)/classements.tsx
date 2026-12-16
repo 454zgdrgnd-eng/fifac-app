@@ -36,7 +36,7 @@ export default function Classements() {
         onChange={setTab}
         options={[
           { value: 'ballon', label: "Ballon d'Or" },
-          { value: 'main', label: 'Trophée Yashin' },
+          { value: 'main', label: "Main d'or" },
           { value: 'soulier', label: "Soulier d'or" },
         ]}
       />
@@ -151,7 +151,7 @@ export default function Classements() {
             <Leader
               p={data.mainDor[0]}
               icon="hand-left"
-              title="Favori au Trophée Yashin"
+              title="Favori à la Main d'or"
               value={fmtChance(data.mainDor[0].gloveChance)}
               sub={keeperLine(data.mainDor[0])}
               noTeam
@@ -228,7 +228,7 @@ function seasonLine(p: SeasonPlayer, withTeam = true) {
   return bits.filter(Boolean).join(' · ');
 }
 
-/** Ligne d'un gardien (Trophée Yashin) : clean sheets, buts encaissés, MOTM, TOTW, gardien du mois. */
+/** Ligne d'un gardien (Main d'or) : clean sheets, buts encaissés, MOTM, TOTW, gardien du mois. */
 function keeperLine(p: SeasonPlayer) {
   const bits: string[] = [];
   if (p.titles) bits.push(`🏆 ${p.titles}`);

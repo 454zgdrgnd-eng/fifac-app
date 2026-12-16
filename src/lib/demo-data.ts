@@ -101,6 +101,7 @@ export interface DemoDb {
   app_errors: AppError[];
   president: President[];
   callups: Callup[];
+  callup_reasons: { id: string; reason: string }[];
   callup_players: CallupPlayer[];
 }
 
@@ -557,6 +558,7 @@ export function createDemoDb(): DemoDb {
     app_errors: [],
     president: [],
     callups: [],
+    callup_reasons: [],
     callup_players: [],
     monthly_awards: [
       {

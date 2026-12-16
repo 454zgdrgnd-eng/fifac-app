@@ -8,7 +8,7 @@ import { Animated, Image, Platform, Pressable, StyleSheet, Text, useWindowDimens
 
 import { useLoad } from '@/hooks/use-load';
 import { computeStandings, getTournamentBundle, topScorers, type TournamentBundle } from '@/lib/api';
-import { clockRunning, fmtClock, remainingMs } from '@/lib/clock';
+import { atHalfTime, clockRunning, fmtClock, remainingMs } from '@/lib/clock';
 import type { Match, Team } from '@/lib/types';
 
 /* Plateau télé : noir, crème, rouge et or (comme l'écran de la CDM 6) */
@@ -316,7 +316,7 @@ function LiveCard({
       ))}
       <View style={st.clk}>
         <Text style={[st.clock, compact && { fontSize: st.clock.fontSize * 0.55 }, rem <= 0 && clockRunning(m) && { color: '#FF4B55' }]}>
-          {rem < 0 ? `+${fmtClock(-rem)}` : fmtClock(rem)}
+          {atHalfTime(m) ? 'MI-TEMPS' : rem < 0 ? `+${fmtClock(-rem)}` : fmtClock(rem)}
         </Text>
         <Text style={st.muted}>{clockRunning(m) ? 'temps restant' : 'chrono arrêté'}</Text>
       </View>

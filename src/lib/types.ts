@@ -57,6 +57,8 @@ export interface Match {
   duration_min?: number | null;
   clock_started_at?: string | null;
   clock_elapsed_ms?: number | null;
+  /** Match en deux mi-temps (8v8) : 1 ou 2 ; vide = d'une traite. */
+  half?: number | null;
   /** Buts contre son camp (ne comptent pas pour le buteur) : équipe qui en profite. */
   own_goals?: { player_id: string; team_id: string; minute: number | null }[] | null;
   /** Cartons : J jaune, R rouge. */
@@ -465,6 +467,16 @@ export interface Callup {
   /** Homme du match. */
   motm_name?: string | null;
   motm_profile_id?: string | null;
+  /** Match lancé par le Président : score en direct sur l'Accueil. */
+  live_at?: string | null;
+  /** Nos cartons pendant le match. */
+  cards?: CallupCard[] | null;
+}
+
+export interface CallupCard {
+  name: string;
+  profile_id: string | null;
+  color: 'jaune' | 'rouge';
 }
 
 export interface CallupScorer {
@@ -480,6 +492,9 @@ export interface CallupPlayer {
   profile_id: string | null; // compte lié (sinon joueur du palmarès)
   role: 'liste' | 'equipe_b' | 'reserviste'; // liste = équipe A (ou convoqués s'il n'y a qu'une équipe)
   position: number; // ordre d'affichage
+  /** Réponse du joueur (définitive) : oui = ✅, non = ❌, vide = ⏳ pas encore répondu. */
+  response?: 'oui' | 'non' | null;
+  responded_at?: string | null;
 }
 
 /** Président de la FIFAC : son pseudo est en or partout dans l'appli. */

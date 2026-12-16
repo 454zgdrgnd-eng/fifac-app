@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 
 import { C } from '@/constants/theme';
-import { clockRunning, fmtClock, remainingMs } from '@/lib/clock';
+import { atHalfTime, clockRunning, fmtClock, remainingMs } from '@/lib/clock';
 import type { Match } from '@/lib/types';
 
 /** Temps restant d'un match en direct (chrono de l'arbitre), mis à jour chaque seconde. */
@@ -15,6 +15,7 @@ export function LiveClock({ match, style }: { match: Match; style?: StyleProp<Te
     return () => clearInterval(t);
   }, [running]);
   if (match.status !== 'en_direct' || (!running && !match.clock_elapsed_ms)) return null;
+  if (atHalfTime(match)) return <Text style={[{ color: C.gold, fontWeight: '900' }, style]}>Mi-temps</Text>;
   const rem = remainingMs(match, now);
   return (
     <Text style={[{ color: rem <= 0 ? C.live : C.gold, fontWeight: '900', fontVariant: ['tabular-nums'] }, style]}>

@@ -1,6 +1,6 @@
 import { BALLON_DOR_POINTS as P, MAIN_DOR_POINTS as M, SEASON } from '@/config';
 import { displayName, normName } from './names';
-import type { Award, MonthlyAward, Goal, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
+import type { Award, Callup, CallupPlayer, MonthlyAward, Goal, Match, Player, Profile, Team, Tournament, WeeklyTeam } from './types';
 
 /** Un joueur de la saison : son compte s'il en a un, sinon son nom. */
 export interface SeasonPlayer {
@@ -66,11 +66,13 @@ export interface SeasonInput {
   /** Prénom et nom à afficher par joueur (nom de la carte, sinon nom donné à l'inscription) : jamais le pseudo du compte. */
   names?: Map<string, string>;
   monthly?: MonthlyAward[];
+  /** Convocations de sélection (avec leurs joueurs) : points pour les convoqués qui ont confirmé. */
+  callups?: { callup: Callup; players: CallupPlayer[] }[];
 }
 
 /** Calcul pur (testable) du classement de la saison. */
 export function computeSeason(
-  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [], names }: SeasonInput,
+  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [], names, callups = [] }: SeasonInput,
   now = Date.now(),
 ): SeasonData {
   const start = new Date(SEASON.start).getTime();
@@ -282,9 +284,30 @@ export function computeSeason(
       }
     });
 
+  // Sélection FIFAC : convoqué +4, réserviste +1, victoire +2, homme du match +3 (seulement s'il a confirmé)
+  const selectionGlove = new Map<string, number>();
+  callups
+    .filter(({ callup }) => inSeason(callup.event_date ?? callup.published_at))
+    .forEach(({ callup, players: cps }) => {
+      const won = !!callup.result_at && (callup.our_score ?? 0) > (callup.their_score ?? 0);
+      cps
+        .filter((cp) => cp.response === 'oui')
+        .forEach((cp) => {
+          const s = get(cp.profile_id, cp.name);
+          let pts = cp.role === 'reserviste' ? P.reserve : P.selected;
+          if (won && cp.role !== 'reserviste') pts += P.selectionWin;
+          if (callup.motm_name && normName(callup.motm_name) === normName(cp.name)) pts += P.selectionMotm;
+          s.points += pts;
+          // Même barème pour la Main d'or, compté plus bas si le joueur est gardien
+          selectionGlove.set(s.key, (selectionGlove.get(s.key) ?? 0) + pts);
+        });
+    });
+
   const all = [...map.values()];
   all.forEach((s) => {
-    if (s.isKeeper) s.glovePoints += s.titles * M.champion;
+    const keeperProfile = !!s.profileId && profiles.find((p) => p.id === s.profileId)?.position === 'Gardien';
+    if (selectionGlove.has(s.key) && keeperProfile) s.isKeeper = true;
+    if (s.isKeeper) s.glovePoints += s.titles * M.champion + (selectionGlove.get(s.key) ?? 0);
   });
 
   const byName = (a: SeasonPlayer, b: SeasonPlayer) => a.name.localeCompare(b.name, 'fr');

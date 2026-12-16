@@ -59,14 +59,27 @@ export async function saveCallup(d: CallupDraft, tournamentName: string, existin
   let number = existing.find((c) => c.id === id)?.number ?? 0;
   if (id) {
     await backend.update('callups', id, fields);
-    for (const p of existing.find((c) => c.id === id)?.players ?? []) await backend.remove('callup_players', p.id);
+    // Correction : on garde les lignes des joueurs toujours présents (et donc leur réponse ✅ / ❌)
+    const before = existing.find((c) => c.id === id)?.players ?? [];
+    const key = (n: string) => n.trim().toLowerCase();
+    const kept = new Set<string>();
+    for (const [i, p] of players.entries()) {
+      const old = before.find((o) => !kept.has(o.id) && key(o.name) === key(p.name));
+      if (old) {
+        kept.add(old.id);
+        await backend.update('callup_players', old.id, { role: p.role, position: i, profile_id: p.profile_id ?? old.profile_id });
+      } else {
+        await backend.insert('callup_players', { callup_id: id, name: p.name, profile_id: p.profile_id, role: p.role, position: i });
+      }
+    }
+    for (const o of before) if (!kept.has(o.id)) await backend.remove('callup_players', o.id);
   } else {
     number = Math.max(0, ...existing.map((c) => c.number)) + 1;
     id = newId();
     await backend.insert('callups', { id, tournament_id: d.tournament_id, number, ...fields, published_at: new Date().toISOString() });
-  }
-  for (const [i, p] of players.entries()) {
-    await backend.insert('callup_players', { callup_id: id, name: p.name, profile_id: p.profile_id, role: p.role, position: i });
+    for (const [i, p] of players.entries()) {
+      await backend.insert('callup_players', { callup_id: id, name: p.name, profile_id: p.profile_id, role: p.role, position: i });
+    }
   }
   if (!d.id) await announce(d, number, tournamentName, players).catch(() => {});
 }
@@ -223,4 +236,69 @@ export async function getFeaturedCallup(): Promise<{ callup: CallupView; tournam
     reserves: players.filter((p) => p.role === 'reserviste'),
   };
   return { callup: view, tournament: c.t };
+}
+
+/* ---------- Réponses des joueurs ---------- */
+
+/** Le joueur répond à sa convocation : ✅ ou ❌ (avec un motif, lu seulement par le Président). Réponse définitive. */
+export async function respondCallup(playerRowId: string, answer: 'oui' | 'non', reason?: string) {
+  await backend.rpc('respond_callup', { player: playerRowId, answer, reason: reason?.trim() || null });
+}
+
+/** Motifs des refus (Président seulement ; vide pour les autres). */
+export const getDeclineReasons = () =>
+  backend.list<{ id: string; reason: string }>('callup_reasons').catch(() => [] as { id: string; reason: string }[]);
+
+/** Le Président note lui-même une réponse (joueur sans compte, réponse donnée de vive voix…). */
+export const setResponse = (playerRowId: string, response: 'oui' | 'non' | null) =>
+  backend.update('callup_players', playerRowId, { response, responded_at: response ? new Date().toISOString() : null });
+
+/** Un réserviste prend la place d'un joueur qui a décliné : il est prévenu comme un convoqué. */
+export async function promoteReserve(c: CallupView, declined: CallupPlayer, reserve: CallupPlayer, tournamentName: string) {
+  await backend.update('callup_players', reserve.id, { role: declined.role, position: declined.position });
+  if (!reserve.profile_id) return;
+  const name = shortName(tournamentName);
+  const team = c.teamB.length
+    ? `Équipe ${declined.role === 'liste' ? 'A' : 'B'} ${withArticle(name, 'pour')}.`
+    : `Convoqué ${withArticle(name, 'pour')}.`;
+  const when = c.event_date ? ` Coup d'envoi le ${dayHour(c.event_date)}.` : '';
+  await notifyUsers(
+    [reserve.profile_id],
+    "🎖️ LE PRÉSIDENT T'A CONVOQUÉ",
+    `${team}${when} Ne nous déçois pas 😤`,
+    `/convocations/${c.tournament_id}`,
+  ).catch(() => {});
+}
+
+/** « 15/01 à 20h » */
+export const dayHour = (iso: string) =>
+  `${new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${new Date(iso)
+    .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    .replace(':00', 'h')
+    .replace(':', 'h')}`;
+
+/* ---------- Match en direct (Président) ---------- */
+
+/** Coup d'envoi : le score passe en direct sur l'Accueil (pas de notification pendant le match). */
+export const startLive = (c: Callup) =>
+  backend.update('callups', c.id, { live_at: new Date().toISOString(), our_score: c.our_score ?? 0, their_score: c.their_score ?? 0 });
+
+/** Met à jour le score, nos buteurs et nos cartons pendant le match. */
+export const updateLive = (c: Callup, patch: Partial<Pick<Callup, 'our_score' | 'their_score' | 'scorers' | 'cards'>>) =>
+  backend.update('callups', c.id, patch);
+
+/** Match en cours : lancé, résultat pas encore publié. */
+export const isLive = (c: Callup) => !!c.live_at && !c.result_at;
+
+/** « 🟨 Rayan · 🟥 Ahmad » */
+export const cardsLine = (c: Callup) =>
+  (c.cards ?? []).map((k) => `${k.color === 'rouge' ? '🟥' : '🟨'} ${k.name.split(' ')[0]}`).join(' · ');
+
+/** Une convocation et ses joueurs (écran de match en direct). */
+export async function getCallup(id: string): Promise<{ callup: CallupView; tournament: Tournament | null } | null> {
+  const c = await backend.get<Callup>('callups', id);
+  if (!c) return null;
+  const all = await getCallups(c.tournament_id);
+  const callup = all.callups.find((x) => x.id === id);
+  return callup ? { callup, tournament: all.tournament } : null;
 }

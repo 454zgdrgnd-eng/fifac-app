@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { computeStandings, topScorers, type TournamentBundle } from '@/lib/api';
+import { computeStandings, isEightVsEight, topScorers, type TournamentBundle } from '@/lib/api';
 import { AWARD_LABELS, type AwardCategory } from '@/lib/types';
 import { C, S } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
@@ -21,7 +21,8 @@ export function availableTabs(b: TournamentBundle) {
   if (b.matches.length) tabs.push('matchs');
   if (computeStandings(realTeams(b), b.matches).some((g) => g.rows.some((r) => r.played > 0))) tabs.push('classement');
   if (realTeams(b).length) tabs.push('equipes');
-  if (b.awards.length || topScorers(b.goals, b.players).length) tabs.push('recompenses');
+  // 8v8 : pas de récompenses de tournoi, seulement l'homme du match de chaque rencontre
+  if (!isEightVsEight(b.tournament.name) && (b.awards.length || topScorers(b.goals, b.players).length)) tabs.push('recompenses');
   return tabs;
 }
 

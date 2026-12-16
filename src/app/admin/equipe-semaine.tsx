@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -11,9 +12,10 @@ import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
+import { getFive, getRatings } from '@/lib/fives';
 import { backend } from '@/lib/backend';
 import { pickPlayerCardData } from '@/lib/player-photo';
-import { FIVE_SLOTS, SUB_INDEX, type WeeklyTeam } from '@/lib/types';
+import { FIVE_SLOTS, SUB_INDEX, type Identity, type Profile, type WeeklyTeam } from '@/lib/types';
 
 type Slot = { name: string; note: string; profile_id: string | null; photo_url: string | null };
 const emptyPlayers = (): Slot[] => FIVE_SLOTS.map(() => ({ name: '', note: '', profile_id: null, photo_url: null }));
@@ -26,10 +28,28 @@ export default function AdminEquipeSemaine() {
   const raw = rawLoad.data ?? [];
   const [editing, setEditing] = useState<string | null>(null);
   const [date, setDate] = useState(toLocalInput(new Date().toISOString()));
-  const [title, setTitle] = useState('Five du jeudi');
+  const [title, setTitle] = useState('Five de la semaine');
   const [location, setLocation] = useState('');
   const [players, setPlayers] = useState(emptyPlayers());
   const [busy, setBusy] = useState(false);
+  const { five } = useLocalSearchParams<{ five?: string }>();
+
+  // Après les notes d'un five : TOTW préparée avec les 6 meilleures notes (le gardien au poste de gardien)
+  useEffect(() => {
+    if (!five) return;
+    let alive = true;
+    prefillFromRatings(five)
+      .then((r) => {
+        if (!alive || !r) return;
+        setDate(toLocalInput(r.date));
+        setLocation(r.location);
+        setPlayers(r.players);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [five]);
 
   if (!ok) return <Loading />;
 
@@ -207,3 +227,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+/** Les 6 meilleures notes du five : 5 titulaires dans l'ordre des postes (un gardien en GB s'il y en a un), 6e remplaçant. */
+async function prefillFromRatings(fiveId: string) {
+  const [b, ratings, profiles, ids] = await Promise.all([
+    getFive(fiveId),
+    getRatings(fiveId),
+    backend.list<Profile>('profiles').catch(() => [] as Profile[]),
+    backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
+  ]);
+  if (!b || !ratings.length) return null;
+  const top = [...ratings].sort((x, y) => y.rating - x.rating).slice(0, 6);
+  const nameOf = (uid: string) => {
+    const i = ids.find((x) => x.id === uid);
+    return i ? `${i.first_name} ${i.last_name}` : (b.confirmed.find((s) => s.user_id === uid)?.pseudo ?? '');
+  };
+  // Le « petit mot » reste à écrire par le Président (la note sur 10 sert seulement au classement)
+  const slot = (uid: string): Slot => ({
+    name: nameOf(uid),
+    note: '',
+    profile_id: uid,
+    photo_url: null,
+  });
+  // Gardien : le mieux noté des gardiens parmi les 5 premiers, sinon le 1er de la liste
+  const starters = top.slice(0, 5);
+  const gk = starters.find((r) => profiles.find((p) => p.id === r.user_id)?.position === 'Gardien');
+  const ordered = gk ? [gk, ...starters.filter((r) => r !== gk)] : starters;
+  const players = [...ordered, ...top.slice(5)].map((r) => slot(r.user_id));
+  while (players.length < FIVE_SLOTS.length) players.push({ name: '', note: '', profile_id: null, photo_url: null });
+  return { date: b.five.date, location: b.five.location ?? '', players };
+}

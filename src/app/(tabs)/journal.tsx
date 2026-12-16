@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { ArticleSocialBlock } from '@/components/article-social';
 import { ArticleCard } from '@/components/cards';
@@ -16,7 +16,6 @@ import { backend } from '@/lib/backend';
 import { fmtDate, getArticles, getMe } from '@/lib/api';
 import { deletePhoto, getFeed, reportPhoto, togglePhotoLike, type PhotoView } from '@/lib/photos';
 import { tap } from '@/lib/haptics';
-import { callupHeadline, getRecentCallup } from '@/lib/callups';
 import { getCounts, hideUser } from '@/lib/social';
 import type { Article } from '@/lib/types';
 import { VideoPlayer } from '@/components/video-player';
@@ -28,7 +27,6 @@ export default function Journal() {
   const counts = useLoad(getCounts);
   const feed = useLoad(getFeed);
   const me = useLoad(getMe);
-  const callup = useLoad(getRecentCallup);
   const [section, setSection] = useState<Section>('photos');
   if (loading && !data) return <Loading />;
 
@@ -75,7 +73,6 @@ export default function Journal() {
       onRefresh={() => {
         refresh();
         feed.reload();
-        callup.reload();
       }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h1">Actu</T>
@@ -113,25 +110,6 @@ export default function Journal() {
         ]}
       />
       <DemoBanner />
-      {/* Nouvelle convocation (Euro 2027…) : bandeau pendant 4 jours */}
-      {!!callup.data && (
-        <Pressable
-          onPress={() => {
-            tap();
-            router.push(`/convocations/${callup.data!.tournament.id}`);
-          }}
-          style={styles.callup}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.callupTitle}>{callupHeadline(callup.data.callup, callup.data.tournament.name)}</Text>
-            <Text style={styles.callupText}>
-              {callup.data.callup.final
-                ? 'Ils vont défendre l’honneur de la FIFAC. Découvre les élus 🔥'
-                : 'Ton nom y est ? Vérifie maintenant 👀'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={C.gold} />
-        </Pressable>
-      )}
       {section === 'fsf' && <NoScreenCapture />}
       {section === 'fsf' && (
         <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
@@ -206,18 +184,6 @@ function NoScreenCapture() {
 }
 
 const styles = StyleSheet.create({
-  callup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: S.md,
-    padding: S.lg,
-    borderRadius: R.lg,
-    borderWidth: 1,
-    borderColor: C.gold,
-    backgroundColor: C.goldCard,
-  },
-  callupTitle: { color: C.gold, fontSize: 16, fontWeight: '900', letterSpacing: 0.3 },
-  callupText: { color: C.text, fontSize: 14 },
   videoMenu: { position: 'absolute', top: S.md, right: S.md, zIndex: 2 },
   official: {
     alignSelf: 'center',

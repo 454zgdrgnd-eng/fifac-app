@@ -1,7 +1,21 @@
 import { backend } from './backend';
 import { withoutTest } from './test-competition';
 import { computeSeason, type SeasonData } from './season-calc';
-import type { Award, Goal, Identity, MonthlyAward, Match, Player, PlayerCardData, Profile, Team, Tournament, WeeklyTeam } from './types';
+import type {
+  Award,
+  Callup,
+  CallupPlayer,
+  Goal,
+  Identity,
+  MonthlyAward,
+  Match,
+  Player,
+  PlayerCardData,
+  Profile,
+  Team,
+  Tournament,
+  WeeklyTeam,
+} from './types';
 
 export { fmtChance, type SeasonData, type SeasonPlayer } from './season-calc';
 
@@ -29,13 +43,20 @@ export async function getSeason(): Promise<SeasonData> {
     awards: allAwards,
   });
   // Prénom et nom : celui de la carte (fixé par le président), sinon celui de l'inscription quand on peut le lire
-  const [cards, ids] = await Promise.all([
+  const [cards, ids, callupRows, callupPlayers] = await Promise.all([
     backend.list<PlayerCardData>('player_cards').catch(() => [] as PlayerCardData[]),
     backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
+    backend.list<Callup>('callups').catch(() => [] as Callup[]),
+    backend.list<CallupPlayer>('callup_players').catch(() => [] as CallupPlayer[]),
   ]);
+  // Convocations de sélection (sauf compétition de test)
+  const testIds = new Set(allTournaments.filter((t) => t.test).map((t) => t.id));
+  const callups = callupRows
+    .filter((c) => !testIds.has(c.tournament_id))
+    .map((callup) => ({ callup, players: callupPlayers.filter((p) => p.callup_id === callup.id) }));
   const names = new Map<string, string>();
   for (const i of ids) if (`${i.first_name} ${i.last_name}`.trim()) names.set(i.id, `${i.first_name} ${i.last_name}`.trim());
   for (const c of cards) if (c.name?.trim()) names.set(c.id, c.name.trim());
 
-  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names });
+  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names, callups });
 }

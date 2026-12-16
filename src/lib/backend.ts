@@ -58,7 +58,8 @@ export type TableName =
   | 'app_errors'
   | 'president'
   | 'callups'
-  | 'callup_players';
+  | 'callup_players'
+  | 'callup_reasons';
 
 type Row = Record<string, unknown>;
 
@@ -423,6 +424,20 @@ function demoBackend(): Backend {
           .toUpperCase();
         if (code !== db.app_settings[0].invite_code.trim().toUpperCase()) throw new FriendlyError("Code d'invitation incorrect.");
         await run({ k: 'member', id: u, at: new Date().toISOString() });
+      }
+      if (name === 'respond_callup') {
+        // Démo : même règle que le serveur (une seule réponse)
+        const row = db.callup_players.find((p) => p.id === args?.player);
+        if (!row) throw new FriendlyError('Convocation introuvable.');
+        if (row.response) throw new FriendlyError('Tu as déjà répondu : ta réponse est définitive.');
+        await run({
+          k: 'update',
+          t: 'callup_players',
+          id: row.id,
+          patch: { response: args?.answer, responded_at: new Date().toISOString() },
+        });
+        if (args?.answer === 'non' && args?.reason)
+          await run({ k: 'insert', t: 'callup_reasons', row: { id: row.id, reason: String(args.reason) } });
       }
     },
     async rpcRows<T>(name: string, args?: Row) {

@@ -9,7 +9,21 @@ import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getTournaments } from '@/lib/api';
-import { clearResult, deleteCallup, getCallups, publishResult, resultLine, saveCallup, scorersLine, type CallupView } from '@/lib/callups';
+import {
+  cardsLine,
+  clearResult,
+  deleteCallup,
+  getCallups,
+  getDeclineReasons,
+  isLive,
+  promoteReserve,
+  resultLine,
+  saveCallup,
+  scorersLine,
+  setResponse,
+  type CallupView,
+} from '@/lib/callups';
+import type { CallupPlayer } from '@/lib/types';
 
 type Role = 'liste' | 'equipe_b' | 'reserviste';
 
@@ -32,6 +46,8 @@ export default function AdminCallups() {
   const tid = picked ?? params.t ?? open[0]?.id ?? null;
   const tournament = open.find((t) => t.id === tid) ?? tournaments.data?.find((t) => t.id === tid) ?? null;
   const callups = useLoad(() => (tid ? getCallups(tid) : Promise.resolve(null)), [tid]);
+  const reasons = useLoad(getDeclineReasons, [tid]);
+  const tname = tournament?.name ?? '';
 
   // Formulaire
   const [editing, setEditing] = useState<string | null>(null); // id de la convocation corrigée
@@ -170,7 +186,12 @@ export default function AdminCallups() {
             placeholder="Ex. Sélection de Lyon"
             maxLength={80}
           />
-          <DateField label="Rassemblement (facultatif)" value={date} onChangeText={setDate} preview={previewDateTime(date)} />
+          <DateField
+            label="Date et heure du coup d'envoi (facultatif)"
+            value={date}
+            onChangeText={setDate}
+            preview={previewDateTime(date)}
+          />
           <Field label="Lieu (facultatif)" value={location} onChangeText={setLocation} placeholder="Ex. Five Paris 18" maxLength={120} />
           <Field
             label="Message (facultatif)"
@@ -283,7 +304,8 @@ export default function AdminCallups() {
               Match contre {c.opponent}
             </T>
           )}
-          <ResultEditor c={c} onDone={callups.reload} />
+          <Responses c={c} tournamentName={tname} reasons={reasons.data ?? []} onDone={callups.reload} />
+          <MatchBlock c={c} onDone={callups.reload} />
         </Card>
       ))}
       {!!tid && !!list.length && (
@@ -293,27 +315,117 @@ export default function AdminCallups() {
   );
 }
 
-/** Le score du match, les buteurs et l'homme du match : une fois publié, notification pour tous et la convocation quitte la une. */
-function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
-  const [ours, setOurs] = useState('');
-  const [theirs, setTheirs] = useState('');
-  const [goals, setGoals] = useState<Record<string, number>>({}); // nom → buts
-  const [motm, setMotm] = useState<string | null>(null);
-  const line = resultLine(c);
-  const run = (fn: () => Promise<void>) =>
+/** Réponses des joueurs (✅ / ❌ / ⏳), motif des refus, remplacement par un réserviste. */
+function Responses({
+  c,
+  tournamentName,
+  reasons,
+  onDone,
+}: {
+  c: CallupView;
+  tournamentName: string;
+  reasons: { id: string; reason: string }[];
+  onDone: () => void;
+}) {
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const run = (fn: () => Promise<unknown>) =>
     fn()
       .then(onDone)
       .catch((e) => toast('Erreur', e instanceof Error ? e.message : String(e)));
+  const open = !c.result_at;
+  const yes = c.players.filter((p) => p.response === 'oui').length;
+  const no = c.players.filter((p) => p.response === 'non').length;
+  const wait = c.players.length - yes - no;
+  // Réservistes encore disponibles (pas déclinés)
+  const freeReserves = c.reserves.filter((p) => p.response !== 'non');
+  // Le Président peut noter une réponse lui-même (joueur sans compte, réponse donnée de vive voix)
+  const cycle = (p: CallupPlayer) => {
+    const next = p.response == null ? 'oui' : p.response === 'oui' ? 'non' : null;
+    run(() => setResponse(p.id, next));
+  };
+  const line = (p: CallupPlayer) => {
+    const reason = reasons.find((r) => r.id === p.id)?.reason;
+    return (
+      <View key={p.id} style={{ gap: 4 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T style={{ flex: 1, opacity: p.response === 'non' ? 0.5 : 1 }} numberOfLines={1}>
+            {p.name}
+            {p.role === 'reserviste' ? ' · réserviste' : c.teamB.length ? ` · équipe ${p.role === 'equipe_b' ? 'B' : 'A'}` : ''}
+          </T>
+          {p.response === 'non' && p.role !== 'reserviste' && open && freeReserves.length > 0 && (
+            <Pressable hitSlop={6} onPress={() => setReplacing(replacing === p.id ? null : p.id)} style={{ marginRight: S.sm }}>
+              <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
+                Remplacer
+              </T>
+            </Pressable>
+          )}
+          <Pressable hitSlop={8} onPress={() => open && cycle(p)} accessibilityLabel={`Réponse de ${p.name}`}>
+            <Text style={{ fontSize: 17 }}>{p.response === 'oui' ? '✅' : p.response === 'non' ? '❌' : '⏳'}</Text>
+          </Pressable>
+        </Row>
+        {!!reason && (
+          <T variant="small" style={{ color: C.muted }}>
+            Motif : {reason}
+          </T>
+        )}
+        {replacing === p.id && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
+            {freeReserves.map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={() =>
+                  confirm(`${r.name} remplace ${p.name} ?`, 'Il passe dans l’équipe et reçoit « LE PRÉSIDENT T’A CONVOQUÉ ».', () =>
+                    run(async () => {
+                      await promoteReserve(c, p, r, tournamentName);
+                      setReplacing(null);
+                    }),
+                  )
+                }
+                style={[styles.chip, { borderColor: C.gold }]}>
+                <Text style={[styles.chipText, { color: C.gold }]}>
+                  {r.name}
+                  {r.response === 'oui' ? ' ✅' : ''}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
+  return (
+    <View style={{ gap: S.xs, marginTop: S.sm }}>
+      <T variant="label">
+        Réponses · ✅ {yes} · ❌ {no} · ⏳ {wait}
+      </T>
+      {c.players.map(line)}
+      {open && (
+        <T variant="small" style={{ color: C.faint }}>
+          Touche ✅ / ❌ / ⏳ pour noter toi-même une réponse (joueur sans compte…).
+        </T>
+      )}
+    </View>
+  );
+}
+
+/** Le match : bouton vers l'écran en direct, puis le résultat publié (et « Corriger »). */
+function MatchBlock({ c, onDone }: { c: CallupView; onDone: () => void }) {
+  const line = resultLine(c);
   if (line)
     return (
-      <View style={{ gap: 2, marginTop: S.xs }}>
+      <View style={{ gap: 2, marginTop: S.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <T style={{ fontWeight: '800', color: C.gold, flex: 1 }}>🏁 {line}</T>
           <Pressable
             hitSlop={8}
             onPress={() =>
-              confirm('Corriger le résultat ?', 'Le score sera retiré, tu pourras le republier (sans nouvelle notification).', () =>
-                run(() => clearResult(c)),
+              confirm(
+                'Corriger le résultat ?',
+                'Le match repasse en cours : corrige-le puis termine-le à nouveau (sans nouvelle notification).',
+                () =>
+                  clearResult(c)
+                    .then(onDone)
+                    .catch((e) => toast('Erreur', e instanceof Error ? e.message : String(e))),
               )
             }>
             <T variant="small" style={{ color: C.muted }}>
@@ -321,107 +433,18 @@ function ResultEditor({ c, onDone }: { c: CallupView; onDone: () => void }) {
             </T>
           </Pressable>
         </Row>
-        {!!scorersLine(c) && (
-          <T variant="small" style={{ color: C.text }}>
-            ⚽ {scorersLine(c)}
-          </T>
-        )}
-        {!!c.motm_name && (
-          <T variant="small" style={{ color: C.text }}>
-            ⭐ Homme du match : {c.motm_name}
-          </T>
-        )}
+        {!!scorersLine(c) && <T variant="small">⚽ {scorersLine(c)}</T>}
+        {!!cardsLine(c) && <T variant="small">{cardsLine(c)}</T>}
+        {!!c.motm_name && <T variant="small">⭐ Homme du match : {c.motm_name}</T>}
       </View>
     );
-  const ok = /^\d{1,2}$/.test(ours) && /^\d{1,2}$/.test(theirs);
-  const total = Object.values(goals).reduce((a, n) => a + n, 0);
-  const players = c.players;
-  // Prénom seul, sauf si deux convoqués ont le même prénom
-  const short = (name: string) => {
-    const f = name.split(' ')[0];
-    return players.filter((p) => p.name.split(' ')[0] === f).length > 1 ? name : f;
-  };
-  const publish = () => {
-    const scorers = players.filter((p) => goals[p.name]).map((p) => ({ name: p.name, profile_id: p.profile_id, goals: goals[p.name] }));
-    const m = players.find((p) => p.name === motm) ?? null;
-    confirm(
-      'Publier le résultat ?',
-      `FIFAC ${ours} – ${theirs} ${c.opponent || 'Adversaire'}. Tout le monde recevra une notification.`,
-      () => run(() => publishResult(c, Number(ours), Number(theirs), scorers, m ? { name: m.name, profile_id: m.profile_id } : null)),
-    );
-  };
   return (
-    <View style={{ gap: S.sm, marginTop: S.sm }}>
-      <T variant="small" style={{ color: C.muted }}>
-        Match joué ? Publie le score : notification pour tous, et la convocation quitte la une de l&apos;Accueil.
-      </T>
-      <Row style={{ gap: S.sm }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="FIFAC"
-            value={ours}
-            onChangeText={(v) => setOurs(v.replace(/\D/g, '').slice(0, 2))}
-            keyboardType="number-pad"
-            placeholder="3"
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field
-            label={c.opponent || 'Adversaire'}
-            value={theirs}
-            onChangeText={(v) => setTheirs(v.replace(/\D/g, '').slice(0, 2))}
-            keyboardType="number-pad"
-            placeholder="2"
-          />
-        </View>
-      </Row>
-      {ok && players.length > 0 && (
-        <>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="label">⚽ Buteurs {Number(ours) > 0 ? `(${total}/${ours})` : ''}</T>
-            {total > 0 && (
-              <Pressable hitSlop={8} onPress={() => setGoals({})}>
-                <T variant="small" style={{ color: C.muted }}>
-                  Effacer
-                </T>
-              </Pressable>
-            )}
-          </Row>
-          <T variant="small" style={{ color: C.faint }}>
-            Touche un joueur pour lui ajouter un but (encore une fois pour ×2…).
-          </T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
-            {players.map((p) => {
-              const n = goals[p.name] ?? 0;
-              return (
-                <Pressable
-                  key={p.id}
-                  onPress={() => setGoals({ ...goals, [p.name]: n + 1 })}
-                  onLongPress={() => setGoals({ ...goals, [p.name]: Math.max(0, n - 1) })}
-                  style={[styles.chip, n > 0 && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
-                  <Text style={[styles.chipText, n > 0 && { color: C.gold }]}>
-                    {short(p.name)}
-                    {n > 1 ? ` ×${n}` : n === 1 ? ' ⚽' : ''}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <T variant="label">⭐ Homme du match</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
-            {players.map((p) => (
-              <Pressable
-                key={p.id}
-                onPress={() => setMotm(motm === p.name ? null : p.name)}
-                style={[styles.chip, motm === p.name && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
-                <Text style={[styles.chipText, motm === p.name && { color: C.gold }]}>{short(p.name)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      )}
-      <Button title="Publier le résultat" icon="flag" variant="ghost" disabled={!ok} onPress={publish} />
-    </View>
+    <Button
+      title={isLive(c) ? `🔴 Match en cours · FIFAC ${c.our_score ?? 0} – ${c.their_score ?? 0}` : '⚽ Match'}
+      variant={isLive(c) ? 'gold' : 'ghost'}
+      onPress={() => router.push(`/admin/match-selection/${c.id}`)}
+      style={{ marginTop: S.sm }}
+    />
   );
 }
 

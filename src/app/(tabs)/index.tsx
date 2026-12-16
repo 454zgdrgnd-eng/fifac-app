@@ -16,7 +16,7 @@ import { useNames } from '@/hooks/use-names';
 import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import type { WeeklyTeam } from '@/lib/types';
-import { getFeaturedCallup } from '@/lib/callups';
+import { getFeaturedCallup, isLive, scorersLine } from '@/lib/callups';
 import { normName } from '@/lib/names';
 
 export default function Home() {
@@ -24,7 +24,7 @@ export default function Home() {
   const five = useLoad(getNextFive, [], 30_000);
   const champs = useLoad(() => getChampions(1, /coupe du monde/i));
   const me = useLoad(getMe);
-  const featured = useLoad(getFeaturedCallup, [], 60_000);
+  const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
 
   if (loading && !data) return <Loading />;
 
@@ -223,11 +223,25 @@ function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFea
   const comp = f.tournament.name.split(/\s+[—–-]\s+/)[0];
   return (
     <Card gold onPress={() => router.push(`/convocations/${f.tournament.id}`)} style={{ gap: S.sm, borderWidth: 2 }}>
-      <Text style={styles.heroKicker}>📣 LA FIFAC CONVOQUE SES JOUEURS</Text>
-      <T variant="h2">
-        {c.opponent ? `Match contre ${c.opponent}` : c.final ? `Liste finale · ${comp}` : `Convocation n°${c.number} · ${comp}`}
-      </T>
-      {(!!when || !!c.location) && (
+      {isLive(c) ? (
+        <Text style={[styles.heroKicker, { color: C.live }]}>🔴 EN DIRECT</Text>
+      ) : (
+        <Text style={styles.heroKicker}>📣 LA FIFAC CONVOQUE SES JOUEURS</Text>
+      )}
+      {isLive(c) && (
+        <>
+          <Text style={{ color: C.text, fontSize: 26, fontWeight: '900' }}>
+            FIFAC {c.our_score ?? 0} – {c.their_score ?? 0} {c.opponent || 'Adversaire'}
+          </Text>
+          {!!scorersLine(c) && <T style={{ color: C.text }}>⚽ {scorersLine(c)}</T>}
+        </>
+      )}
+      {!isLive(c) && (
+        <T variant="h2">
+          {c.opponent ? `Match contre ${c.opponent}` : c.final ? `Liste finale · ${comp}` : `Convocation n°${c.number} · ${comp}`}
+        </T>
+      )}
+      {!isLive(c) && (!!when || !!c.location) && (
         <Row style={{ flexWrap: 'wrap' }}>
           {!!when && (
             <Row style={{ gap: 4 }}>
@@ -249,8 +263,16 @@ function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFea
         {c.reserves.length ? ` · ${c.reserves.length} réserviste${c.reserves.length > 1 ? 's' : ''}` : ''}
       </T>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T style={{ fontWeight: '800', color: mine ? C.green : C.text }}>
-          {mine ? (mine.role === 'reserviste' ? "🕐 T'es réserviste" : "✅ T'es convoqué !") : 'Ton nom y est ? 👀'}
+        <T style={{ fontWeight: '800', color: mine ? (mine.response === 'non' ? C.muted : C.green) : C.text }}>
+          {mine
+            ? mine.response === 'non'
+              ? '❌ Tu as décliné'
+              : !mine.response && !isLive(c)
+                ? '⏳ Réponds à ta convocation'
+                : mine.role === 'reserviste'
+                  ? "🕐 T'es réserviste"
+                  : "✅ T'es convoqué !"
+            : 'Ton nom y est ? 👀'}
         </T>
         <T style={{ color: C.gold, fontWeight: '800' }}>Voir la convocation ›</T>
       </Row>

@@ -1820,3 +1820,56 @@ begin
 end $$;
 drop trigger if exists callup_result on public.callups;
 create trigger callup_result before update on public.callups for each row execute function public.trg_callup_result();
+
+-- =====================================================================
+--  8 contre 8 : match en deux mi-temps de 45 minutes (16 déc. 2026)
+-- =====================================================================
+alter table public.matches add column if not exists half smallint check (half is null or half in (1, 2)); -- null = match d'une traite
+
+-- =====================================================================
+--  Convocations : réponse des joueurs (définitive), motif privé, réservistes
+-- =====================================================================
+alter table public.callup_players add column if not exists response text check (response is null or response in ('oui', 'non'));
+alter table public.callup_players add column if not exists responded_at timestamptz;
+
+-- Motif d'un refus : seul le Président le lit
+create table if not exists public.callup_reasons (
+  id uuid primary key references public.callup_players(id) on delete cascade,
+  reason text not null check (char_length(reason) <= 200)
+);
+alter table public.callup_reasons enable row level security;
+drop policy if exists "président lit les motifs" on public.callup_reasons;
+create policy "président lit les motifs" on public.callup_reasons for select using (public.is_admin());
+
+-- Le joueur répond une seule fois (✅ ou ❌), tant que le résultat du match n'est pas publié
+create or replace function public.respond_callup(player uuid, answer text, reason text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare p public.callup_players; c public.callups; t public.tournaments; pres uuid;
+begin
+  if answer not in ('oui', 'non') then raise exception 'Réponse invalide.'; end if;
+  select * into p from public.callup_players where id = player;
+  if p.id is null or p.profile_id is distinct from auth.uid() then raise exception 'Cette convocation ne te concerne pas.'; end if;
+  if p.response is not null then raise exception 'Tu as déjà répondu : ta réponse est définitive.'; end if;
+  select * into c from public.callups where id = p.callup_id;
+  if c.result_at is not null then raise exception 'Le match a déjà eu lieu.'; end if;
+  update public.callup_players set response = answer, responded_at = now() where id = player;
+  if answer = 'non' then
+    if nullif(trim(reason), '') is not null then
+      insert into public.callup_reasons(id, reason) values (player, left(trim(reason), 200))
+      on conflict (id) do update set reason = excluded.reason;
+    end if;
+    select * into t from public.tournaments where id = c.tournament_id;
+    select profile_id into pres from public.president where id = 1;
+    if pres is not null and not coalesce(t.test, false) then
+      perform public.send_push_to(array[pres],
+        '❌ ' || p.name || ' ne peut pas venir · ' || split_part(t.name, ' — ', 1),
+        coalesce(nullif(trim(reason), ''), 'Pense à appeler un réserviste.'),
+        jsonb_build_object('url', '/admin/convocations'));
+    end if;
+  end if;
+end $$;
+grant execute on function public.respond_callup(uuid, text, text) to authenticated;
+
+-- Match de sélection en direct : le Président saisit le score, nos buteurs et nos cartons
+alter table public.callups add column if not exists live_at timestamptz; -- coup d'envoi donné (score en direct sur l'Accueil)
+alter table public.callups add column if not exists cards jsonb not null default '[]'; -- [{name, profile_id, color: 'jaune'|'rouge'}]

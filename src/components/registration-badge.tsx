@@ -29,8 +29,9 @@ export function registrationState(t: Tournament, spots: Map<string, Spots> | nul
   if (t.selection || t.test) return null;
   const total = spots?.get(t.id)?.total ?? 0;
   const cap = t.capacity ?? null;
+  // Plein : « COMPLET », même une fois les inscriptions fermées
+  if (cap && total >= cap && (t.registrations_open || t.status === 'a_venir')) return { kind: 'full', waiting: total - cap } as const;
   if (!t.registrations_open) return t.status === 'a_venir' ? ({ kind: 'closed' } as const) : null;
-  if (cap && total >= cap) return { kind: 'full', waiting: total - cap } as const;
   return { kind: 'open', price: fmtPrice(t.price), left: cap ? cap - total : null } as const;
 }
 

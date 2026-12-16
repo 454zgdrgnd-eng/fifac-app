@@ -10,7 +10,7 @@ import { Button, Card, DateField, Chips, Field, Loading, Row, Screen, SectionTit
 import { C, R, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getTournamentBundle } from '@/lib/api';
+import { getTournamentBundle, isEightVsEight } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { AWARD_LABELS, POSITIONS, type AwardCategory, type Position, type TournamentStatus } from '@/lib/types';
 
@@ -43,7 +43,8 @@ export default function AdminTournoi() {
         options={[
           { value: 'equipes', label: 'Équipes' },
           { value: 'matchs', label: 'Matchs' },
-          { value: 'recompenses', label: 'Récompenses' },
+          // 8v8 : seulement l'homme du match, désigné sur chaque feuille de match
+          ...(isEightVsEight(b.tournament.name) ? [] : [{ value: 'recompenses' as Section, label: 'Récompenses' }]),
           { value: 'reglages', label: 'Réglages' },
         ]}
       />

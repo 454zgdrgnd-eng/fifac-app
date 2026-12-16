@@ -12,7 +12,7 @@ import { enablePush, pushStatus } from '@/lib/push';
 import { confirm, toast } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
 import { sessionChanged } from '@/lib/session';
-import { DONATION_URL, PRIVACY_URL, SLOGAN, TWITCH_URL } from '@/config';
+import { DONATION_URL, PRIVACY_URL, TWITCH_URL } from '@/config';
 import { C, S } from '@/constants/theme';
 
 export default function Plus() {
@@ -121,9 +121,6 @@ export default function Plus() {
       )}
       <View style={{ alignItems: 'center', gap: S.sm, marginTop: S.lg }}>
         <Logo width={110} />
-        <T variant="small" style={{ color: C.muted, fontWeight: '700', letterSpacing: 2 }}>
-          {SLOGAN.toUpperCase()}
-        </T>
         <T variant="small" style={{ color: C.faint }}>
           Association loi 1901 · v{Constants.expoConfig?.version ?? '1.0.0'}
         </T>

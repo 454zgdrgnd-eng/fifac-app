@@ -5,7 +5,7 @@ export interface LegalSection {
   paragraphs: string[];
 }
 
-export const LEGAL_UPDATED = '15 décembre 2026';
+export const LEGAL_UPDATED = '16 décembre 2026';
 
 export const RULES: LegalSection[] = [
   {
@@ -47,16 +47,17 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Qui sommes-nous ?',
     paragraphs: [
-      "L'appli FIFAC est éditée par l'association FIFAC – Football Associatif (loi 1901), 101 avenue de la République, 93150 Le Blanc-Mesnil, représentée par son président. Elle est réservée aux membres qui ont reçu un code d'invitation.",
+      "L'appli FIFAC est éditée par l'association FIFAC (loi 1901), 101 avenue de la République, 93150 Le Blanc-Mesnil, représentée par son président. Elle est réservée aux membres qui ont reçu un code d'invitation.",
     ],
   },
   {
     title: 'Les données que nous gardons',
     paragraphs: [
       'Ton adresse e-mail, pour te connecter avec un code (sans mot de passe).',
-      'Ton pseudo, ton poste, ta photo de profil, et ton prénom et nom. Ton prénom et nom servent à te relier à ton palmarès et peuvent apparaître sur ta carte de joueur et dans les classements de la communauté.',
+      "Ton pseudo, ton poste, ta photo de profil, ton prénom et nom, et ton numéro de téléphone (obligatoire, pour l'organisation des inscriptions et des paiements). Ton prénom et nom servent à te relier à ton palmarès et peuvent apparaître sur ta carte de joueur et dans les classements de la communauté.",
       "Ce que tu publies : photos, vidéos, commentaires, « j'aime », votes et pronos.",
       "Tes inscriptions aux tournois et aux fives : nom, téléphone (pour que l'organisation te joigne), message éventuel et statut du paiement. Le paiement lui-même se fait chez Revolut : nous ne voyons jamais tes coordonnées bancaires.",
+      "Tes réponses aux convocations de la sélection (présent ou non), et le motif éventuel d'un refus.",
       "Si tu les acceptes, un identifiant de notifications pour t'envoyer les alertes de l'appli.",
       "En cas de bug, un rapport technique (message d'erreur, écran, type de téléphone, version de l'appli), relié à ton compte, pour corriger le problème. Il ne contient ni tes photos ni tes messages.",
       "Si tu l'autorises, l'appli ajoute à ton calendrier les tournois et fives auxquels tu t'inscris. Elle ne lit pas ton calendrier.",
@@ -71,7 +72,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Qui peut les voir',
     paragraphs: [
-      'Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone et le statut de tes paiements ne sont visibles que par toi et par les organisateurs de la FIFAC. Les rapports de bugs ne sont lus que par le président.',
+      "Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone, le statut de tes paiements et le motif d'un refus de convocation ne sont visibles que par toi et par le président de la FIFAC. Les autres membres voient seulement si tu as confirmé ou décliné une convocation. Les rapports de bugs ne sont lus que par le président.",
       "Tes pronos restent cachés jusqu'au début du match ou à la fermeture du pari.",
     ],
   },

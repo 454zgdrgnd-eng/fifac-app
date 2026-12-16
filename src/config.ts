@@ -22,7 +22,6 @@ export const PAYMENT_URL = process.env.EXPO_PUBLIC_PAYMENT_URL || 'https://revol
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 
 /** Nom complet de l'association (affiché sous le logo). */
-export const SLOGAN = 'Football Associatif';
 
 /** Page de dons de la FIFAC (HelloAsso…), ouverte dans Safari. Laisser vide pour masquer le bouton « Soutenir la FIFAC ». */
 export const DONATION_URL = process.env.EXPO_PUBLIC_DONATION_URL ?? '';
@@ -37,7 +36,7 @@ export const HALL_OF_FAME = {
 /** Mots refusés dans les commentaires (filtre simple, à compléter). */
 export const BANNED_WORDS = ['connard', 'connasse', 'pute', 'salope', 'enculé', 'encule', 'fdp', 'ntm', 'nique', 'batard', 'bâtard', 'pd'];
 
-/** Saison en cours (pour le Ballon d'Or, le Trophée Yashin et le Soulier d'or). */
+/** Saison en cours (pour le Ballon d'Or, la Main d'or et le Soulier d'or). */
 export const SEASON = { label: '2026-2027', start: '2026-09-01', end: '2027-08-31' };
 
 /** Barème des points de la course au Ballon d'Or (modifiable). */
@@ -63,9 +62,14 @@ export const BALLON_DOR_POINTS = {
   groupWinner: 3, // 1er de poule (qualifié direct)
   weekly: 3, // sélection dans l'équipe de la semaine (fives)
   monthly: 4, // joueur du mois ou gardien du mois
+  // Sélection FIFAC (Euro 2027…) : les buts n'y comptent pas, la convocation oui
+  selected: 4, // convoqué (équipe A ou B) et présence confirmée
+  reserve: 1, // réserviste qui a confirmé
+  selectionWin: 2, // victoire de la sélection (joueurs convoqués)
+  selectionMotm: 3, // homme du match en sélection
 };
 
-/** Trophée Yashin : classement des gardiens de la saison (points jamais affichés). */
+/** Main d'or : classement des gardiens de la saison (points jamais affichés). */
 export const MAIN_DOR_POINTS = {
   keeperCleanSheet: 3, // clean sheet en tant que gardien
   keeperMotm: 2, // gardien du match (privé)
@@ -73,6 +77,11 @@ export const MAIN_DOR_POINTS = {
   weeklyKeeper: 2, // gardien de l'équipe de la semaine
   keeperOfMonth: 5, // gardien du mois
   champion: 2, // titre
+  // Sélection FIFAC, pour les gardiens (mêmes valeurs que le Ballon d'Or)
+  selected: 4,
+  reserve: 1,
+  selectionWin: 2,
+  selectionMotm: 3,
 };
 
 /** Classement général toutes saisons, barème du site FIFAC (points jamais affichés). */

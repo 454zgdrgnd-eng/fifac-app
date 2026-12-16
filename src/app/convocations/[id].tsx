@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { MemberName } from '@/components/member-name';
-import { Button, Card, Empty, Loading, Pill, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Empty, Field, Loading, Pill, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { getCallups, resultLine, scorersLine, type CallupView } from '@/lib/callups';
+import { cardsLine, getCallups, isLive, respondCallup, resultLine, scorersLine, type CallupView } from '@/lib/callups';
+import { confirm, toast } from '@/hooks/use-admin';
 import { normName } from '@/lib/names';
 import type { CallupPlayer } from '@/lib/types';
 
@@ -49,7 +51,7 @@ export default function Convocations() {
                   Convocations précédentes
                 </T>
               )}
-              <CallupCard c={c} latest={i === 0} isMe={isMe} />
+              <CallupCard c={c} latest={i === 0} isMe={isMe} myId={myId} onChange={refresh} />
             </View>
           ))}
         </>
@@ -58,51 +60,88 @@ export default function Convocations() {
   );
 }
 
-function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe: (p: CallupPlayer) => boolean }) {
+function CallupCard({
+  c,
+  latest,
+  isMe,
+  myId,
+  onChange,
+}: {
+  c: CallupView;
+  latest: boolean;
+  isMe: (p: CallupPlayer) => boolean;
+  myId: string | null;
+  onChange: () => void;
+}) {
   const mine = c.players.find(isMe);
   const two = c.teamB.length > 0;
+  const live = isLive(c);
+  const open = latest && !c.result_at; // on peut encore répondre
+  const count = (ps: CallupPlayer[]) => ps.filter((p) => p.response !== 'non').length;
   return (
     <Card gold={latest} style={{ gap: S.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="h2">{c.final ? 'Liste finale' : `Convocation n°${c.number}`}</T>
         {c.final ? <Pill label="Officielle" color={C.gold} /> : latest ? <Pill label="Dernière" color={C.green} /> : null}
       </Row>
-      {!!c.opponent && <T style={{ fontWeight: '800', color: C.text }}>⚔️ Match contre {c.opponent}</T>}
+
+      {/* Fiche du match : contre qui, quand, où */}
+      {(!!c.opponent || !!c.event_date || !!c.location) && (
+        <View style={styles.matchCard}>
+          {!!c.opponent && <Text style={styles.vs}>⚔️ FIFAC vs {c.opponent}</Text>}
+          {!!c.event_date && (
+            <Row style={{ gap: 6 }}>
+              <Ionicons name="calendar" size={16} color={C.gold} />
+              <T style={{ fontWeight: '800', textTransform: 'capitalize' }}>
+                {new Date(c.event_date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </T>
+              <Ionicons name="time" size={16} color={C.gold} style={{ marginLeft: 6 }} />
+              <T style={{ fontWeight: '800' }}>
+                {new Date(c.event_date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}
+              </T>
+            </Row>
+          )}
+          {!!c.location && (
+            <Pressable
+              onPress={() => Linking.openURL(`https://maps.apple.com/?q=${encodeURIComponent(c.location!)}`).catch(() => {})}
+              accessibilityLabel={`Itinéraire vers ${c.location}`}>
+              <Row style={{ gap: 6 }}>
+                <Ionicons name="location" size={16} color={C.gold} />
+                <T style={{ fontWeight: '700', textDecorationLine: 'underline' }}>{c.location}</T>
+              </Row>
+            </Pressable>
+          )}
+          {!!c.message && <T style={{ color: C.text }}>📝 {c.message}</T>}
+        </View>
+      )}
+
+      {/* Match en direct (le Président saisit le score) */}
+      {live && (
+        <View style={[styles.matchCard, { borderColor: C.live }]}>
+          <Text style={{ color: C.live, fontWeight: '900', letterSpacing: 1 }}>🔴 EN DIRECT</Text>
+          <Text style={styles.liveScore}>
+            FIFAC {c.our_score ?? 0} – {c.their_score ?? 0} {c.opponent || 'Adversaire'}
+          </Text>
+          {!!scorersLine(c) && <T style={{ color: C.text }}>⚽ {scorersLine(c)}</T>}
+          {!!cardsLine(c) && <T style={{ color: C.text }}>{cardsLine(c)}</T>}
+        </View>
+      )}
+
       {!!resultLine(c) && (
         <View style={{ backgroundColor: C.cardAlt, borderRadius: 10, padding: S.sm }}>
           <T style={{ fontWeight: '900', textAlign: 'center', color: C.gold }}>🏁 {resultLine(c)}</T>
           {!!scorersLine(c) && <T style={{ textAlign: 'center', color: C.text, marginTop: 4 }}>⚽ {scorersLine(c)}</T>}
+          {!!cardsLine(c) && <T style={{ textAlign: 'center', color: C.text }}>{cardsLine(c)}</T>}
           {!!c.motm_name && <T style={{ textAlign: 'center', color: C.text }}>⭐ Homme du match : {c.motm_name}</T>}
         </View>
       )}
       <T variant="small" style={{ color: C.muted }}>
         Publiée le {new Date(c.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
       </T>
-      {!!c.event_date && (
-        <Row>
-          <Ionicons name="calendar-outline" size={16} color={C.gold} />
-          <T style={{ fontWeight: '700' }}>
-            {new Date(c.event_date).toLocaleString('fr-FR', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </T>
-        </Row>
-      )}
-      {!!c.location && (
-        <Row>
-          <Ionicons name="location-outline" size={16} color={C.gold} />
-          <T>{c.location}</T>
-        </Row>
-      )}
-      {!!c.message && <T style={{ color: C.text }}>{c.message}</T>}
 
-      {/* Le membre voit tout de suite s'il est convoqué */}
+      {/* Le membre voit tout de suite s'il est convoqué, et répond (une seule fois) */}
       {!!mine && (
-        <View style={{ backgroundColor: C.goldSoft, borderRadius: 10, padding: S.sm }}>
+        <View style={{ backgroundColor: C.goldSoft, borderRadius: 10, padding: S.sm, gap: S.sm }}>
           <T style={{ color: C.gold, fontWeight: '800', textAlign: 'center' }}>
             {mine.role === 'reserviste'
               ? '🕐 Tu es réserviste'
@@ -110,33 +149,39 @@ function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe:
                 ? `✅ Tu es convoqué en équipe ${mine.role === 'equipe_b' ? 'B' : 'A'} !`
                 : '✅ Tu es convoqué !'}
           </T>
+          {open && mine.profile_id === myId && !mine.response && <AnswerBox p={mine} onDone={onChange} />}
+          {!!mine.response && (
+            <T style={{ textAlign: 'center', fontWeight: '700', color: mine.response === 'oui' ? C.green : C.live }}>
+              {mine.response === 'oui' ? '✅ Tu as confirmé ta présence' : '❌ Tu as décliné cette convocation'}
+            </T>
+          )}
         </View>
       )}
 
       {/* Une ou deux équipes selon les matchs prévus */}
       <T variant="label" style={{ color: C.gold, marginTop: S.xs }}>
-        {two ? 'Équipe A' : 'Convoqués'} ({c.teamA.length})
+        {two ? 'Équipe A' : 'Convoqués'} ({count(c.teamA)})
       </T>
       {c.teamA.map((p, i) => (
-        <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} />
+        <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} pending={open} />
       ))}
       {two && (
         <>
           <T variant="label" style={{ color: C.gold, marginTop: S.xs }}>
-            Équipe B ({c.teamB.length})
+            Équipe B ({count(c.teamB)})
           </T>
           {c.teamB.map((p, i) => (
-            <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} />
+            <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} pending={open} />
           ))}
         </>
       )}
       {!!c.reserves.length && (
         <>
           <T variant="label" style={{ color: C.muted, marginTop: S.xs }}>
-            Réservistes ({c.reserves.length})
+            Réservistes ({count(c.reserves)})
           </T>
           {c.reserves.map((p, i) => (
-            <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} />
+            <PlayerLine key={p.id} p={p} i={i} me={isMe(p)} pending={open} />
           ))}
         </>
       )}
@@ -144,15 +189,88 @@ function CallupCard({ c, latest, isMe }: { c: CallupView; latest: boolean; isMe:
   );
 }
 
-function PlayerLine({ p, i, me }: { p: CallupPlayer; i: number; me: boolean }) {
+/** ✅ confirmé · ❌ a décliné · ⏳ pas encore répondu (seulement tant qu'on peut répondre) */
+function PlayerLine({ p, i, me, pending }: { p: CallupPlayer; i: number; me: boolean; pending: boolean }) {
   const open = () => router.push({ pathname: '/joueur/[id]', params: { id: p.profile_id ?? `n:${normName(p.name)}` } });
   return (
     <Pressable onPress={open}>
       <Row style={{ paddingVertical: 2 }}>
         <Text style={{ color: C.faint, width: 22, fontWeight: '700' }}>{i + 1}</Text>
         <Face name={p.name} id={p.profile_id ?? undefined} size={30} />
-        <MemberName userId={p.profile_id} name={p.name} style={{ color: C.text, fontSize: 15, fontWeight: me ? '900' : '600', flex: 1 }} />
+        <View style={{ flex: 1, opacity: p.response === 'non' ? 0.45 : 1 }}>
+          <MemberName
+            userId={p.profile_id}
+            name={p.name}
+            style={{
+              color: C.text,
+              fontSize: 15,
+              fontWeight: me ? '900' : '600',
+              textDecorationLine: p.response === 'non' ? 'line-through' : 'none',
+            }}
+          />
+        </View>
+        <Text style={{ fontSize: 15 }}>{p.response === 'oui' ? '✅' : p.response === 'non' ? '❌' : pending ? '⏳' : ''}</Text>
       </Row>
     </Pressable>
   );
 }
+
+/** ✅ Je serai là / ❌ Je ne peux pas (+ motif). Réponse définitive. */
+function AnswerBox({ p, onDone }: { p: CallupPlayer; onDone: () => void }) {
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = (answer: 'oui' | 'non') =>
+    confirm(
+      answer === 'oui' ? 'Tu confirmes ta présence ?' : 'Tu déclines la convocation ?',
+      answer === 'oui' ? 'Ta réponse est définitive.' : 'Ta réponse est définitive : le Président fera appel à un réserviste.',
+      async () => {
+        setBusy(true);
+        try {
+          await respondCallup(p.id, answer, reason);
+          toast(answer === 'oui' ? 'Présence confirmée ✅' : 'Réponse envoyée au Président');
+          onDone();
+        } catch (e) {
+          toast('Erreur', e instanceof Error ? e.message : String(e));
+        } finally {
+          setBusy(false);
+        }
+      },
+    );
+  if (declining)
+    return (
+      <View style={{ gap: S.sm }}>
+        <Field
+          label="Motif (vu seulement par le Président)"
+          value={reason}
+          onChangeText={setReason}
+          placeholder="Blessure, travail…"
+          maxLength={200}
+        />
+        <Row style={{ gap: S.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button title="Annuler" variant="ghost" onPress={() => setDeclining(false)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Je ne peux pas" variant="danger" loading={busy} onPress={() => send('non')} />
+          </View>
+        </Row>
+      </View>
+    );
+  return (
+    <Row style={{ gap: S.sm }}>
+      <View style={{ flex: 1 }}>
+        <Button title="✅ Je serai là" loading={busy} onPress={() => send('oui')} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Button title="❌ Je ne peux pas" variant="ghost" onPress={() => setDeclining(true)} />
+      </View>
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  matchCard: { gap: 6, padding: S.md, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.cardAlt },
+  vs: { color: C.text, fontSize: 19, fontWeight: '900' },
+  liveScore: { color: C.text, fontSize: 22, fontWeight: '900' },
+});

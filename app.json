@@ -77,6 +77,12 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#0A0F1A"
+    "backgroundColor": "#0A0F1A",
+    "extra": {
+      "eas": {
+        "projectId": "06e21657-8231-41cd-af0e-4868cf473ae4"
+      }
+    },
+    "owner": "lafifacs-team"
   }
 }

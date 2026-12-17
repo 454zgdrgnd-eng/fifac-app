@@ -124,6 +124,9 @@ export default function RootLayout() {
           <Stack.Screen name="admin/journal" options={{ title: 'Journal' }} />
           <Stack.Screen name="admin/tournois" options={{ title: 'Tournois' }} />
           <Stack.Screen name="admin/invitation" options={{ title: "Code d'invitation" }} />
+          <Stack.Screen name="admin/paiement" options={{ title: 'Moyens de paiement' }} />
+          <Stack.Screen name="admin/saison" options={{ title: 'Récompenses de la saison' }} />
+          <Stack.Screen name="toty" options={{ title: 'Team of the Year' }} />
           <Stack.Screen name="admin/test-arbitre" options={{ title: 'Tester le mode arbitre' }} />
           <Stack.Screen name="admin/carte/[key]" options={{ title: 'Carte du joueur' }} />
           <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Donner des cartes' }} />

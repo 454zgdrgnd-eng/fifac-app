@@ -3,9 +3,14 @@ import { backend } from './backend';
 import { displayName, normName } from './names';
 import { cardDataMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
+import { CARDS_SINCE, kindOfType, type CardKind, type EarnedCard } from './cards';
+import { dataVersion } from './data-version';
 import { withoutTest } from './test-competition';
 import type {
   Award,
+  Callup,
+  CallupPlayer,
+  SeasonTeam,
   CardType,
   Goal,
   Identity,
@@ -46,10 +51,8 @@ export interface Career {
   realName: string | null;
   /** Photo de la carte : posée par le président seul. */
   photo: string | null;
-  /** Cartes spéciales données par le président, de la plus récente à la plus ancienne. */
-  specials: (SpecialCard & { type: CardType | null })[];
-  /** Tous les types de cartes spéciales (pour montrer celles à débloquer). */
-  cardTypes: CardType[];
+  /** Cartes spéciales gagnées (automatiques + exceptionnelles), de la plus prestigieuse à la moins rare. */
+  cards: EarnedCard[];
 }
 
 export { normName };
@@ -71,6 +74,9 @@ export async function getCareers(): Promise<Career[]> {
     avatars,
     cardTypes,
     specialCards,
+    callups,
+    callupPlayers,
+    seasonTeams,
   ] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Player>('players'),
@@ -86,6 +92,9 @@ export async function getCareers(): Promise<Career[]> {
     cardDataMap(),
     backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]),
     backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SpecialCard[]),
+    backend.list<Callup>('callups').catch(() => [] as Callup[]),
+    backend.list<CallupPlayer>('callup_players').catch(() => [] as CallupPlayer[]),
+    backend.list<SeasonTeam>('season_teams').catch(() => [] as SeasonTeam[]),
   ]);
   // La compétition de test (mode arbitre) ne compte jamais
   const { players, teams, tournaments, matches, goals, awards } = withoutTest({
@@ -124,6 +133,34 @@ export async function getCareers(): Promise<Career[]> {
       const max = Math.max(0, ...count.values());
       if (max > 0) souliers.set(t.id, new Set([...count.entries()].filter(([, n]) => n === max).map(([id]) => id)));
     });
+
+  // Cartes : seulement depuis le lancement de l'appli (pas l'historique), sauf les récompenses de saison
+  const recent = (iso: string | null | undefined) => !!iso && iso.slice(0, 10) >= CARDS_SINCE;
+  const tourOf = (id: string) => tournaments.find((t) => t.id === id);
+  const tDate = (id: string) => tourOf(id)?.date ?? null;
+  const shortT = (id: string) => {
+    const t = tourOf(id);
+    if (!t) return 'Tournoi';
+    const name = t.name.split(/\s+[—–-]\s+/)[0].trim();
+    const year = t.date ? new Date(t.date).getFullYear() : null;
+    return year && !name.includes(String(year)) ? `${name} ${year}` : name;
+  };
+  const weekLabel = (iso: string) =>
+    `Semaine du ${new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')}`;
+  const AWARD_KIND: Partial<Record<Award['category'], CardKind>> = {
+    soulier_or: 'soulier_or',
+    meilleur_gardien: 'meilleur_gardien',
+    meilleur_defenseur: 'meilleur_defenseur',
+    meilleur_passeur: 'meilleur_passeur',
+    mvp_finale: 'mvp_finale',
+  };
+  const seasonKind = (s: SeasonAward): CardKind | null => {
+    if (/ballon/i.test(s.title))
+      return s.rank === 2 ? 'ballon_argent' : s.rank === 3 ? 'ballon_bronze' : s.rank && s.rank > 3 ? null : 'ballon_or';
+    if (/main d.or|gardien/i.test(s.title)) return 'main_or';
+    if (/soulier/i.test(s.title)) return 'soulier_saison';
+    return null;
+  };
 
   // Regroupement : compte du joueur, sinon nom
   const keyOfProfile = (id: string) => id;
@@ -234,6 +271,89 @@ export async function getCareers(): Promise<Career[]> {
       Math.round(60 + Math.min(goalsN, 40) * 0.4 + titles.length * 3 + awardsList.length * 2 + weeklyN + motm * 0.5),
     );
 
+    // Cartes spéciales gagnées automatiquement
+    const cards: EarnedCard[] = [];
+    const add = (c: EarnedCard) => cards.push(c);
+    players
+      .filter((p) => ids.has(p.id))
+      .forEach((p) => {
+        const team = teamById.get(p.team_id);
+        if (!team || !recent(tDate(team.tournament_id))) return;
+        if (champions.get(team.tournament_id) === team.id) {
+          const world = /coupe du monde/i.test(tourOf(team.tournament_id)?.name ?? '');
+          add({
+            id: `ch-${team.tournament_id}`,
+            kind: world ? 'champion_monde' : 'champion',
+            period: shortT(team.tournament_id),
+            at: tDate(team.tournament_id)!,
+          });
+        }
+        if (souliers.get(team.tournament_id)?.has(p.id))
+          add({ id: `so-${team.tournament_id}`, kind: 'soulier_or', period: shortT(team.tournament_id), at: tDate(team.tournament_id)! });
+      });
+    awards
+      .filter((a) => ids.has(a.player_id) && AWARD_KIND[a.category] && recent(tDate(a.tournament_id)))
+      .forEach((a) =>
+        add({ id: `aw-${a.id}`, kind: AWARD_KIND[a.category]!, period: shortT(a.tournament_id), at: tDate(a.tournament_id)! }),
+      );
+    weekly
+      .filter((w) => recent(w.date) && w.players.some((p) => p.name && p.name !== '—' && weeklyKey(p) === key))
+      .forEach((w) => add({ id: `tw-${w.id}`, kind: 'totw', period: weekLabel(w.date), at: w.date }));
+    monthlyRows
+      .filter((m) => m.month >= CARDS_SINCE.slice(0, 7) && (m.profile_id ? keyOfProfile(m.profile_id) : keyOfName(m.name)) === key)
+      .forEach((m) =>
+        add({
+          id: `mo-${m.id}`,
+          kind: m.category === 'joueur' ? 'potm' : 'gotm',
+          period: monthLabel(m.month),
+          at: `${m.month}-01`,
+          photo: m.photo_url,
+        }),
+      );
+    callups
+      .filter((cu) => cu.final && recent(cu.published_at))
+      .forEach((cu) => {
+        const mine = callupPlayers.find(
+          (cp) =>
+            cp.callup_id === cu.id &&
+            cp.role !== 'reserviste' &&
+            cp.response !== 'non' &&
+            (cp.profile_id ? keyOfProfile(cp.profile_id) : keyOfName(cp.name)) === key,
+        );
+        if (mine) add({ id: `se-${cu.id}`, kind: 'selection', period: shortT(cu.tournament_id), at: cu.published_at });
+      });
+    seasonAwards
+      .filter((sa) => (sa.profile_id ? keyOfProfile(sa.profile_id) : keyOfName(sa.player_name)) === key)
+      .forEach((sa) => {
+        const kind = seasonKind(sa);
+        if (kind) add({ id: `sa-${sa.id}`, kind, period: `Saison ${sa.season}`, at: `${sa.season.slice(0, 4)}-08-31`, rank: sa.rank ?? 1 });
+      });
+    seasonTeams
+      .filter((st) => st.players.some((p) => p.name && (p.profile_id ? keyOfProfile(p.profile_id) : keyOfName(p.name)) === key))
+      .forEach((st) => add({ id: `ty-${st.id}`, kind: 'toty', period: `Saison ${st.season}`, at: st.created_at }));
+    // Cartes exceptionnelles données à la main par le Président
+    specialCards
+      .filter((sc) => sc.player_key === key || (!!e.profile.player_key && sc.player_key === `n:${e.profile.player_key}`))
+      .forEach((sc) => {
+        const kind = kindOfType(sc.type_id);
+        add({
+          id: `sp-${sc.id}`,
+          kind,
+          period: sc.period,
+          at: sc.created_at,
+          photo: sc.photo_url,
+          custom: kind === 'custom' ? (cardTypes.find((t) => t.id === sc.type_id) ?? null) : null,
+        });
+      });
+    // Une même carte n'est comptée qu'une fois (ex. TOTW donnée aussi à la main)
+    const seen = new Set<string>();
+    const unique = cards.filter((c) => {
+      const k = `${c.kind}|${c.period}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
     return {
       profile: e.profile,
       hasAccount: e.hasAccount,
@@ -261,10 +381,7 @@ export async function getCareers(): Promise<Career[]> {
       realName: realNameOf.get(key) || null,
       photo: avatars.get(key)?.url ?? null,
       stats: avatars.get(key)?.stats ?? null,
-      specials: specialCards
-        .filter((s) => s.player_key === key || (!!e.profile.player_key && s.player_key === `n:${e.profile.player_key}`))
-        .map((s) => ({ ...s, type: cardTypes.find((t) => t.id === s.type_id) ?? null })),
-      cardTypes,
+      cards: unique,
     };
   });
 }
@@ -280,10 +397,11 @@ export async function getAllTime() {
   return careers.filter((c) => c.allTime > 0).sort((a, b) => b.allTime - a.allTime || b.titles.length - a.titles.length);
 }
 
-let careersCache: { at: number; p: Promise<Career[]> } | null = null;
+let careersCache: { at: number; v: number; p: Promise<Career[]> } | null = null;
 /** getCareers partagé entre les cartes d'un même écran (rechargé toutes les 20 s). */
 export function getCareersCached() {
-  if (!careersCache || Date.now() - careersCache.at > 20_000) careersCache = { at: Date.now(), p: getCareers() };
+  if (!careersCache || careersCache.v !== dataVersion() || Date.now() - careersCache.at > 20_000)
+    careersCache = { at: Date.now(), v: dataVersion(), p: getCareers() };
   return careersCache.p;
 }
 

@@ -4,16 +4,18 @@ import { useLoad } from '@/hooks/use-load';
 import { getCareersCached } from '@/lib/career';
 import { cardHeight } from './fut-card';
 import { PersonCard } from './person-card';
+import type { CardKind } from '@/lib/cards';
 
 import { C, R, S } from '@/constants/theme';
 import { SUB_INDEX, type WeeklyTeam } from '@/lib/types';
 
 /** Terrain de five : les cartes TOTW des 5 joueurs de l'équipe de la semaine (1-2-2), et le remplaçant sur le banc. */
-export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
+export function WeeklyPitch({ team, kind = 'totw', period: periodLabel }: { team: WeeklyTeam; kind?: CardKind; period?: string }) {
   const careers = useLoad(getCareersCached);
   const { width } = useWindowDimensions();
   const cardW = Math.min(140, Math.floor((Math.min(width, 520) - 2 * S.lg - 3 * S.md) / 2));
-  const period = `Five du ${new Date(team.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+  const period =
+    periodLabel ?? `Semaine du ${new Date(team.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')}`;
   const p = (i: number) => {
     const pl = team.players[i];
     if (!pl?.name || pl.name === '—') return <View key={i} style={{ width: cardW, height: cardHeight(cardW) }} />;
@@ -24,8 +26,7 @@ export function WeeklyPitch({ team }: { team: WeeklyTeam }) {
         name={pl.name}
         profileId={pl.profile_id}
         photo={pl.photo_url}
-        typeId="semaine"
-        rating={pl.totw?.rating}
+        kind={kind}
         period={period}
         width={cardW}
       />

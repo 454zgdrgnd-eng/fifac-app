@@ -10,7 +10,6 @@ import type { MonthlyAward } from '@/lib/types';
 import { LockedCard } from './fut-card';
 import { PersonCard } from './person-card';
 
-const TYPE = { joueur: 'joueur_mois', gardien: 'gardien_mois' } as const;
 const LABEL = { joueur: 'Joueur du mois', gardien: 'Gardien du mois' } as const;
 const ICON = { joueur: 'star', gardien: 'hand-left' } as const;
 
@@ -52,7 +51,7 @@ export function MonthlyCard({ awards }: { awards: MonthlyAward[]; compact?: bool
                   name={a.name}
                   profileId={a.profile_id}
                   photo={a.photo_url}
-                  typeId={TYPE[a.category]}
+                  kind={a.category === 'joueur' ? 'potm' : 'gotm'}
                   period={period}
                   width={cardW}
                 />

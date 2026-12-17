@@ -197,6 +197,7 @@ function Dashboard() {
         <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
+        <ListRow icon="card" title="Moyens de paiement" value="Revolut, Wero, IBAN" onPress={go('/admin/paiement')} />
         <ListRow icon="people" title="Convocations" value="Euro 2027…" onPress={go('/admin/convocations')} />
         <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />
         <ListRow icon="flask" title="Tester le mode arbitre" value="Simulation" onPress={go('/admin/test-arbitre')} />
@@ -204,7 +205,7 @@ function Dashboard() {
 
       <ListGroup title="Récompenses et cartes">
         <ListRow icon="people" title="Équipe de la semaine et joueurs du mois" onPress={go('/admin/equipe-semaine')} />
-        <ListRow icon="sparkles" title="Donner des cartes spéciales" onPress={go('/admin/cartes-speciales')} />
+        <ListRow icon="trophy" title="Récompenses de la saison" value="Ballon d'Or, TOTY…" onPress={go('/admin/saison')} />
       </ListGroup>
 
       <ListGroup title="Jeux">
@@ -232,8 +233,12 @@ function Dashboard() {
       </ListGroup>
 
       <ListGroup title="Communauté">
-        <ListRow icon="people" title="Membres de l'appli" value={d?.members ? String(d.members) : null} onPress={go('/admin/membres')} />
-        <ListRow icon="person" title="Joueurs" value="carte, compte, droits" onPress={go('/admin/cartes')} />
+        <ListRow
+          icon="people"
+          title="Joueurs et membres"
+          value={d?.members ? `${d.members} comptes` : 'carte, compte, droits'}
+          onPress={go('/admin/cartes')}
+        />
         <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
         <ListRow icon="key" title="Code d'invitation" value={d?.code || null} onPress={go('/admin/invitation')} />
         <ListRow icon="bug" title="Rapports d'erreurs" value={d?.errors ? String(d.errors) : null} onPress={go('/admin/erreurs')} />

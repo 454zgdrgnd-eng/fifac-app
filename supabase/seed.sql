@@ -25,13 +25,13 @@ begin
   insert into public.awards (tournament_id, category, player_id) values (t, 'soulier_or', p) on conflict do nothing;
   p := null;
   if o is null then insert into public.teams (tournament_id, name, color) values (t, 'Autres joueurs récompensés', '#6B645A') returning id into o; end if;
-  select id into p from public.players where team_id = o and name = 'Ahmad Sbeyti' limit 1;
-  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeyti') returning id into p; end if;
+  select id into p from public.players where team_id = o and name = 'Ahmad Sbeity' limit 1;
+  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeity') returning id into p; end if;
   insert into public.awards (tournament_id, category, player_id) values (t, 'mvp_finale', p) on conflict do nothing;
   p := null;
   if o is null then insert into public.teams (tournament_id, name, color) values (t, 'Autres joueurs récompensés', '#6B645A') returning id into o; end if;
-  select id into p from public.players where team_id = o and name = 'Ahmad Sbeyti' limit 1;
-  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeyti') returning id into p; end if;
+  select id into p from public.players where team_id = o and name = 'Ahmad Sbeity' limit 1;
+  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeity') returning id into p; end if;
   insert into public.awards (tournament_id, category, player_id) values (t, 'meilleur_passeur', p) on conflict do nothing;
   p := null;
   if o is null then insert into public.teams (tournament_id, name, color) values (t, 'Autres joueurs récompensés', '#6B645A') returning id into o; end if;
@@ -70,7 +70,7 @@ begin
   insert into public.players (team_id, name) values (w, 'Ali Lajoie');
   insert into public.players (team_id, name) values (w, 'Mohamed Baiz');
   insert into public.players (team_id, name) values (w, 'Mohamed Ali Zreik');
-  insert into public.players (team_id, name) values (w, 'Ahmad Sbeyti');
+  insert into public.players (team_id, name) values (w, 'Ahmad Sbeity');
   o := null;
   select id into p from public.players where team_id = w and name = 'Hady Halaoui' limit 1;
   insert into public.awards (tournament_id, category, player_id) values (t, 'meilleur_gardien', p) on conflict do nothing;
@@ -149,8 +149,8 @@ begin
   insert into public.awards (tournament_id, category, player_id) values (t, 'mvp_finale', p) on conflict do nothing;
   p := null;
   if o is null then insert into public.teams (tournament_id, name, color) values (t, 'Autres joueurs récompensés', '#6B645A') returning id into o; end if;
-  select id into p from public.players where team_id = o and name = 'Ahmad Sbeyti' limit 1;
-  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeyti') returning id into p; end if;
+  select id into p from public.players where team_id = o and name = 'Ahmad Sbeity' limit 1;
+  if p is null then insert into public.players (team_id, name) values (o, 'Ahmad Sbeity') returning id into p; end if;
   insert into public.awards (tournament_id, category, player_id) values (t, 'meilleur_defenseur', p) on conflict do nothing;
   p := null;
   -- 8 contre 8 1re édition
@@ -189,11 +189,11 @@ begin
   insert into public.teams (id, tournament_id, name, group_name, color) values ('532b13a3-70f3-451b-81b7-d8d2ba70b242', 'b2dd9e1c-9125-4125-985c-b105ac61944e', 'La DDT', 'Poule B', '#C9A24B');
   insert into public.teams (id, tournament_id, name, group_name, color) values ('07fb8d3f-6cc3-4366-ac3a-7925934dfac5', 'b2dd9e1c-9125-4125-985c-b105ac61944e', 'Sans Pitié FC', 'Poule A', '#E9E6DF');
   update public.tournaments set winner_team_id = '532b13a3-70f3-451b-81b7-d8d2ba70b242' where id = 'b2dd9e1c-9125-4125-985c-b105ac61944e';
-  insert into public.players (id, team_id, name, position) values ('097aa989-2663-4a0b-80c2-853e5e0344b7', '532b13a3-70f3-451b-81b7-d8d2ba70b242', 'Ahmad Sbeyti', null);
+  insert into public.players (id, team_id, name, position) values ('097aa989-2663-4a0b-80c2-853e5e0344b7', '532b13a3-70f3-451b-81b7-d8d2ba70b242', 'Ahmad Sbeity', null);
   insert into public.players (id, team_id, name, position) values ('78e491cf-e1bd-46ed-8a19-6f45d3c4c08a', 'd948fdfe-30a7-4fa0-8394-3965cc38fc90', 'Ali Fahda', null);
   insert into public.players (id, team_id, name, position) values ('359d8a74-0dca-4d15-aa73-30997faabd6f', '07fb8d3f-6cc3-4366-ac3a-7925934dfac5', 'Ali Lajoie', null);
   insert into public.players (id, team_id, name, position) values ('26ca1949-ea7d-4211-b8f5-be1168860da4', 'e29d079f-1960-4042-8695-2b7027801e6e', 'Ali Mohamadou', null);
-  insert into public.players (id, team_id, name, position) values ('1dc52058-d6f5-4900-9ac3-351296774804', '532b13a3-70f3-451b-81b7-d8d2ba70b242', 'Ali Sbeyti', null);
+  insert into public.players (id, team_id, name, position) values ('1dc52058-d6f5-4900-9ac3-351296774804', '532b13a3-70f3-451b-81b7-d8d2ba70b242', 'Ali Sbeity', null);
   insert into public.players (id, team_id, name, position) values ('b99541e7-9047-4f11-82a8-b8490b0e32ef', '532b13a3-70f3-451b-81b7-d8d2ba70b242', 'Ali Zaiter', null);
   insert into public.players (id, team_id, name, position) values ('4345a643-66c7-444b-9d42-bcbb04af05b0', 'd948fdfe-30a7-4fa0-8394-3965cc38fc90', 'Amer Zbib', null);
   insert into public.players (id, team_id, name, position) values ('19268aed-69fb-476a-bc31-66fe9a9ce2b8', '473848df-2def-420c-b4cc-800fce7c794c', 'Atef', null);
@@ -366,9 +366,9 @@ declare t uuid; e uuid;
 begin
   select id into t from public.tournaments where name = '8 vs 8 : La tactique du Coach';
   insert into public.teams (tournament_id, name, color) values (t, 'Équipe Coach Rami', '#E5484D') returning id into e;
-  insert into public.players (team_id, name, position) values (e, 'Zein Monheim', 'Gardien'), (e, 'Dany Assaf', 'Défenseur'), (e, 'Jawad Kataya', 'Défenseur'), (e, 'Mohamed Farhat', 'Défenseur'), (e, 'Ali Mohamadou', 'Milieu'), (e, 'Yacine Fer', 'Milieu'), (e, 'Haidar Charif', 'Milieu'), (e, 'Maxime Boutari', 'Attaquant'), (e, 'Ali Sbeyti', null), (e, 'Hady Darwish', null), (e, 'Rami Hamdan', null);
+  insert into public.players (team_id, name, position) values (e, 'Zein Monheim', 'Gardien'), (e, 'Dany Assaf', 'Défenseur'), (e, 'Jawad Kataya', 'Défenseur'), (e, 'Mohamed Farhat', 'Défenseur'), (e, 'Ali Mohamadou', 'Milieu'), (e, 'Yacine Fer', 'Milieu'), (e, 'Haidar Charif', 'Milieu'), (e, 'Maxime Boutari', 'Attaquant'), (e, 'Ali Sbeity', null), (e, 'Hady Darwish', null), (e, 'Rami Hamdan', null);
   insert into public.teams (tournament_id, name, color) values (t, 'Équipe Coach Imad', '#3E63DD') returning id into e;
-  insert into public.players (team_id, name, position) values (e, 'Brayan Mortada', 'Gardien'), (e, 'Jad Fahda', 'Défenseur'), (e, 'Atef', 'Défenseur'), (e, 'Ali Fahda', 'Défenseur'), (e, 'Mido Brahim', 'Milieu'), (e, 'Mehdi Neffati', 'Milieu'), (e, 'Ahmad Sbeyti', 'Milieu'), (e, 'Hady Halaoui', 'Attaquant'), (e, 'Nadir Lajoie', null), (e, 'Rida Nassar', null), (e, 'Mohamed Baiz', null);
+  insert into public.players (team_id, name, position) values (e, 'Brayan Mortada', 'Gardien'), (e, 'Jad Fahda', 'Défenseur'), (e, 'Atef', 'Défenseur'), (e, 'Ali Fahda', 'Défenseur'), (e, 'Mido Brahim', 'Milieu'), (e, 'Mehdi Neffati', 'Milieu'), (e, 'Ahmad Sbeity', 'Milieu'), (e, 'Hady Halaoui', 'Attaquant'), (e, 'Nadir Lajoie', null), (e, 'Rida Nassar', null), (e, 'Mohamed Baiz', null);
 end $$;
 
 -- ---------- Copa Karim : inscrits (sans téléphone ; le président les complète dans l'appli) ----------
@@ -398,7 +398,7 @@ select t.id, x.n, 'à compléter', x.pos, false from public.tournaments t,
         ('Mahdi Charif', null),
         ('Ali Fahda', 'Attaquant'),
         ('Rayan Zaiter', 'Attaquant'),
-        ('Ahmad Sbeyti', null),
+        ('Ahmad Sbeity', null),
         ('Yacine Fer', 'Attaquant')) as x(n, pos)
 where t.name = 'Copa Karim';
 

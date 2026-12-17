@@ -418,6 +418,14 @@ export interface ManagerLineup {
 }
 
 /** Récompense de fin de saison (Ballon d'Or, Soulier d'or de la saison…). */
+/** Team of the Year : 6 joueurs choisis par le Président en fin de saison. */
+export interface SeasonTeam {
+  id: string;
+  season: string; // « 2026-27 »
+  players: WeeklyPlayer[];
+  created_at: string;
+}
+
 export interface SeasonAward {
   id: string;
   season: string; // ex. « 2025 »

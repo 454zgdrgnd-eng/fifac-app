@@ -146,7 +146,7 @@ function TournamentForm({
         </T>
         {!!selected?.price && !wasFull && (
           <View style={{ alignSelf: 'stretch', gap: S.sm }}>
-            <PayButton label="Payer mon inscription" price={selected.price} reference={`${name.trim()} – ${selected.name}`} />
+            <PayButton label="Payer mon inscription" price={selected.price} what={selected.name.split(/\s+[—–-]\s+/)[0]} />
           </View>
         )}
         <Button
@@ -266,7 +266,7 @@ function TournamentForm({
           {/* Pas encore payé : on repropose de payer tout de suite */}
           {!!selected?.price && !myReg?.paid && (
             <View style={{ alignSelf: 'stretch', gap: S.sm }}>
-              <PayButton label="Payer maintenant" price={selected.price} reference={`${myReg?.full_name ?? ''} – ${selected.name}`} />
+              <PayButton label="Payer maintenant" price={selected.price} what={selected.name.split(/\s+[—–-]\s+/)[0]} />
             </View>
           )}
           {/* Le tournoi dans le calendrier du téléphone, avec rappels */}

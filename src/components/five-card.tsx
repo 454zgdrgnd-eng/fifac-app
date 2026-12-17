@@ -61,7 +61,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
           {!!five.location && <T style={{ color: C.muted }}>{five.location}</T>}
           {compact && (
             <T variant="small" style={{ color: C.five }}>
-              {"Ballon d'Or · Équipe de la semaine"}
+              {'Équipe de la semaine'}
             </T>
           )}
         </View>
@@ -96,7 +96,11 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
 
       {/* Pas encore payé : on repropose de payer tout de suite */}
       {mine && !myRank && !!five.price && !mine.paid && !compact && (
-        <PayButton label="Payer maintenant" price={five.price} reference="five" />
+        <PayButton
+          label="Payer maintenant"
+          price={five.price}
+          what={`Five ${new Date(five.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`}
+        />
       )}
 
       {/* Inscrit : le five dans le calendrier du téléphone, avec rappels */}
@@ -106,7 +110,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
 
       {!closed && locked && (
         <View style={styles.sheet}>
-          <Text style={styles.sheetText}>📋 T&apos;es sur la feuille de match. Un empêchement ? Préviens le Président.</Text>
+          <Text style={styles.sheetText}>{'📋 T’es sur la feuille de match.\nUn empêchement ? Préviens le Président.'}</Text>
         </View>
       )}
       {!closed && !locked && (

@@ -4,9 +4,10 @@ import { useState } from 'react';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
+import { CARD_KINDS, cardRating } from '@/lib/cards';
 import type { Career } from '@/lib/career';
 import { boostStats, CARD_W, FutCard, LockedCard } from './fut-card';
-import { Card, MAX_WIDTH, Row, T, type IconName } from './ui';
+import { Card, MAX_WIDTH, Row, Segmented, T, type IconName } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
@@ -18,67 +19,83 @@ export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolea
 
       <HallOfFameProgress c={c} own={own} />
 
-      {(c.titles.length > 0 || c.awards.length > 0 || c.podiums.length > 0 || c.monthly.length > 0) && (
-        <Card style={{ gap: S.sm }}>
-          <T variant="label">Palmarès</T>
-          {[
-            ...c.titles.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'trophy' as const, past: false })),
-            ...c.awards.filter((x) => !x.past).map((x) => ({ label: x.label, icon: 'medal' as const, past: false })),
-            ...c.podiums.map((label) => ({ label, icon: 'podium' as const, past: false })),
-            ...c.monthly.map((label) => ({ label, icon: 'ribbon' as const, past: false })),
-            ...(c.titles.some((x) => x.past)
-              ? [{ label: plural(c.titles.filter((x) => x.past).length, 'titre') + ' avant l’appli', icon: 'trophy' as const, past: true }]
-              : []),
-            ...(c.awards.some((x) => x.past)
-              ? [
-                  {
-                    label: plural(c.awards.filter((x) => x.past).length, 'récompense') + ' avant l’appli',
-                    icon: 'medal' as const,
-                    past: true,
-                  },
-                ]
-              : []),
-          ].map((x, i) => (
-            <Row key={i}>
-              <Ionicons name={x.icon} size={16} color={x.past ? C.faint : C.gold} />
-              <T style={[{ flex: 1 }, x.past && { color: C.muted }]}>{x.label}</T>
-            </Row>
-          ))}
-        </Card>
-      )}
+      <Palmares c={c} />
     </>
+  );
+}
+
+type PalmaresItem = { label: string; icon: IconName; past: boolean };
+
+/** Palmarès en deux onglets : les trophées collectifs et les trophées individuels (le plus récent d'abord). */
+function Palmares({ c }: { c: Career }) {
+  const [tab, setTab] = useState<'equipe' | 'perso'>('equipe');
+  const past = (n: number, w: string) => ({ label: plural(n, w) + ' avant l’appli', past: true });
+  const team: PalmaresItem[] = [
+    ...c.titles
+      .filter((x) => !x.past)
+      .map((x) => ({ label: x.label, icon: 'trophy' as const, past: false }))
+      .reverse(),
+    ...(c.titles.some((x) => x.past) ? [{ ...past(c.titles.filter((x) => x.past).length, 'titre'), icon: 'trophy' as const }] : []),
+  ];
+  const solo: PalmaresItem[] = [
+    ...c.awards
+      .filter((x) => !x.past)
+      .map((x) => ({ label: x.label, icon: 'medal' as const, past: false }))
+      .reverse(),
+    ...c.podiums.map((label) => ({ label, icon: 'podium' as const, past: false })),
+    ...c.monthly.map((label) => ({ label, icon: 'ribbon' as const, past: false })),
+    ...(c.awards.some((x) => x.past) ? [{ ...past(c.awards.filter((x) => x.past).length, 'récompense'), icon: 'medal' as const }] : []),
+  ];
+  if (!team.length && !solo.length) return null;
+  const list = tab === 'equipe' ? team : solo;
+  return (
+    <Card style={{ gap: S.sm }}>
+      <T variant="label">Palmarès</T>
+      <Segmented<'equipe' | 'perso'>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'equipe', label: `Trophées (${team.length})` },
+          { value: 'perso', label: `Individuels (${solo.length})` },
+        ]}
+      />
+      {list.length ? (
+        list.map((x, i) => (
+          <Row key={i}>
+            <Ionicons name={x.icon} size={16} color={x.past ? C.faint : C.gold} />
+            <T style={[{ flex: 1 }, x.past && { color: C.muted }]}>{x.label}</T>
+          </Row>
+        ))
+      ) : (
+        <T variant="small" style={{ color: C.muted }}>
+          {tab === 'equipe' ? 'Pas encore de trophée.' : 'Pas encore de trophée individuel.'}
+        </T>
+      )}
+    </Card>
   );
 }
 
 const GAP = 16;
 
 /**
- * La collection du joueur, façon FUT : la carte ordinaire devant, puis ses cartes spéciales
- * (données par le président), puis celles qu'il n'a pas encore, à débloquer.
+ * La collection du joueur, façon FUT : la carte ordinaire devant, puis ses cartes spéciales, de la plus prestigieuse
+ * à la plus courante (la plus récente d'abord dans chaque type). Les types pas encore gagnés restent secrets :
+ * une seule carte mystère tant qu'il n'en a aucune.
  */
 function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onPhoto?: () => void }) {
   const { width } = useWindowDimensions();
   const inner = Math.min(width, MAX_WIDTH);
   const side = Math.max(S.lg, (inner - CARD_W) / 2);
   const [index, setIndex] = useState(0);
-  // Par rareté, comme sur FUT : la carte ordinaire, puis chaque type dans l'ordre (semaine, mois, MVP…).
-  // Un type gagné montre ses cartes (la plus récente d'abord), sinon son emplacement à débloquer.
-  const rank = (id: string) => c.cardTypes.find((t) => t.id === id)?.sort ?? 99;
-  const slots = [
-    ...c.cardTypes.map((t) => ({ sort: t.sort, type: t, cards: c.specials.filter((s) => s.type_id === t.id) })),
-    // Cartes d'un type supprimé depuis : à la fin
-    ...[...new Set(c.specials.filter((s) => rank(s.type_id) === 99).map((s) => s.type_id))].map((id) => ({
-      sort: 99,
-      type: null,
-      cards: c.specials.filter((s) => s.type_id === id),
-    })),
-  ].sort((x, y) => x.sort - y.sort);
-  const total = 1 + slots.reduce((n, sl) => n + Math.max(1, sl.cards.length), 0);
+  const cards = [...c.cards].sort((x, y) => CARD_KINDS[x.kind].sort - CARD_KINDS[y.kind].sort || y.at.localeCompare(x.at));
+  const total = 1 + Math.max(1, cards.length);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / (CARD_W + GAP));
     if (i !== index) setIndex(Math.max(0, Math.min(total - 1, i)));
   };
   const pos = c.profile.position;
+  const counts = new Map<string, number>();
+  cards.forEach((x) => counts.set(x.kind, (counts.get(x.kind) ?? 0) + 1));
   return (
     <View style={{ gap: S.sm }}>
       <ScrollView
@@ -99,22 +116,23 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
           hallOfFame={c.hof.inducted}
           onPhoto={onPhoto}
         />
-        {slots.map((sl) =>
-          sl.cards.length ? (
-            sl.cards.map((s) => (
+        {cards.length ? (
+          cards.map((x) => {
+            const r = cardRating(c.rating, x.kind);
+            return (
               <FutCard
-                key={s.id}
+                key={x.id}
                 name={c.cardName}
-                rating={s.rating}
+                rating={r}
                 position={pos}
-                photo={s.photo_url ?? photo}
-                stats={boostStats(c.stats, c.rating, s.rating)}
-                special={{ type: s.type, period: s.period }}
+                photo={(x.photo && /\.png($|\?)/i.test(x.photo) ? x.photo : null) ?? photo}
+                stats={boostStats(c.stats, c.rating, r)}
+                special={{ kind: x.kind, period: x.period, custom: x.custom }}
               />
-            ))
-          ) : sl.type ? (
-            <LockedCard key={sl.type.id} title={sl.type.name} icon={sl.type.icon as IconName} />
-          ) : null,
+            );
+          })
+        ) : (
+          <LockedCard title="D’autres cartes se cachent… 👀" icon="help" label="Secret" />
         )}
       </ScrollView>
       <View style={styles.dots}>
@@ -122,9 +140,9 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
           <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
         ))}
       </View>
-      {c.specials.length > 0 && (
+      {cards.length > 0 && (
         <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-          {c.specials.length + 1} cartes dans sa collection
+          {[...counts.entries()].map(([k, n]) => `${CARD_KINDS[k as keyof typeof CARD_KINDS].badge}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}
         </T>
       )}
     </View>

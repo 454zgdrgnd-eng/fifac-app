@@ -9,7 +9,8 @@ import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getCareers, nickOf, type Career } from '@/lib/career';
-import type { AdminRow, Legacy } from '@/lib/types';
+import type { AdminRow, CardType, Legacy } from '@/lib/types';
+import { CARD_KINDS, cardRating, kindOfType } from '@/lib/cards';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 import { loadAdminIds } from '@/lib/president';
 import { archivePlayers, getArchived, unarchivePlayers } from '@/lib/archive';
@@ -66,9 +67,10 @@ function Editor({
   phone: string;
 }) {
   const [phone, setPhone] = useState(savedPhone);
-  const [giveType, setGiveType] = useState<string | null>(c.cardTypes[0]?.id ?? null);
+  const { data: types } = useLoad(() => backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]));
+  const [giveOpen, setGiveOpen] = useState(false);
+  const [giveType, setGiveType] = useState<string | null>(null);
   const [givePeriod, setGivePeriod] = useState('');
-  const [giveRating, setGiveRating] = useState(String(Math.min(99, c.rating + 2)));
   const [titles, setTitles] = useState(String(past?.titles ?? 0));
   const [awards, setAwards] = useState(String(past?.awards ?? 0));
   const [rating, setRating] = useState(String(c.rating));
@@ -141,7 +143,7 @@ function Editor({
             icon="trash-outline"
             variant="danger"
             onPress={() =>
-              confirm('Retirer la photo ?', 'La carte reprend les initiales du joueur.', async () => {
+              confirm('Retirer la photo ?', 'La carte reprend la silhouette.', async () => {
                 await removeCardPhoto(c.profile.id);
                 reload();
               })
@@ -151,66 +153,77 @@ function Editor({
       </Card>
 
       <Card style={{ gap: S.sm }}>
-        <T variant="label">Ses cartes spéciales · {c.specials.length}</T>
-        {!c.specials.length && (
+        <T variant="label">Ses cartes spéciales · {c.cards.length}</T>
+        <T variant="small" style={{ color: C.muted }}>
+          Données automatiquement (équipe de la semaine, joueur du mois, titres, récompenses, sélection, saison). Leur note suit celle de sa
+          carte.
+        </T>
+        {!c.cards.length && (
           <T variant="small" style={{ color: C.muted }}>
             Aucune pour l&apos;instant.
           </T>
         )}
-        {c.specials.map((s) => (
-          <Row key={s.id} style={{ justifyContent: 'space-between' }}>
+        {c.cards.map((x) => (
+          <Row key={x.id} style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <T style={{ fontWeight: '700' }}>
-                {s.type?.name ?? 'Carte'} · {s.rating}
+                {x.custom?.name ?? CARD_KINDS[x.kind].name} · {cardRating(c.rating, x.kind)}
               </T>
               <T variant="small" style={{ color: C.muted }}>
-                {s.period}
+                {x.period}
               </T>
             </View>
-            <Text
-              style={{ color: C.live, fontSize: 13 }}
-              onPress={() =>
-                confirm('Retirer cette carte ?', `${s.type?.name ?? 'Carte'} · ${s.period}`, async () => {
-                  await backend.remove('special_cards', s.id);
-                  reload();
-                })
-              }>
-              Retirer
-            </Text>
+            {x.id.startsWith('sp-') && (
+              <Text
+                style={{ color: C.live, fontSize: 13 }}
+                onPress={() =>
+                  confirm('Retirer cette carte ?', `${x.custom?.name ?? CARD_KINDS[x.kind].name} · ${x.period}`, async () => {
+                    await backend.remove('special_cards', x.id.slice(3));
+                    reload();
+                  })
+                }>
+                Retirer
+              </Text>
+            )}
           </Row>
         ))}
       </Card>
 
-      {/* Donner une carte spéciale à ce joueur, sans changer de page */}
-      <Card style={{ gap: S.md }}>
-        <T variant="label">Lui donner une carte spéciale</T>
-        <Chips value={giveType} onChange={setGiveType} options={c.cardTypes.map((t) => ({ value: t.id, label: t.name }))} />
-        <Field label="Période" value={givePeriod} onChangeText={setGivePeriod} placeholder="Semaine du 17 déc., Décembre 2026…" />
-        <Field label="Note de la carte" value={giveRating} onChangeText={setGiveRating} keyboardType="number-pad" maxLength={2} />
-        <Button
-          title="Donner la carte"
-          icon="sparkles-outline"
-          disabled={!giveType || !givePeriod.trim()}
-          onPress={async () => {
-            try {
-              await backend.insert('special_cards', {
-                type_id: giveType,
-                player_key: c.profile.id,
-                player_name: c.cardName,
-                period: givePeriod.trim(),
-                rating: clamp(giveRating) ?? c.rating,
-                photo_url: null,
-                created_at: new Date().toISOString(),
-              });
-              toast('Carte donnée', `${c.cardTypes.find((t) => t.id === giveType)?.name} · ${givePeriod.trim()}`);
-              setGivePeriod('');
-              reload();
-            } catch (e) {
-              toast('Erreur', e instanceof Error ? e.message : String(e));
-            }
-          }}
-        />
-      </Card>
+      {/* Cas exceptionnel : une carte donnée à la main (la note suit toujours celle de sa carte) */}
+      {!giveOpen ? (
+        <Button title="Donner une carte exceptionnelle" icon="sparkles-outline" variant="ghost" onPress={() => setGiveOpen(true)} />
+      ) : (
+        <Card style={{ gap: S.md }}>
+          <T variant="label">Carte exceptionnelle</T>
+          <Chips value={giveType} onChange={setGiveType} options={(types ?? []).map((t) => ({ value: t.id, label: t.name }))} />
+          <Field label="Période" value={givePeriod} onChangeText={setGivePeriod} placeholder="Décembre 2026, Copa Karim 2027…" />
+          <Button
+            title="Donner la carte"
+            icon="sparkles-outline"
+            disabled={!giveType || !givePeriod.trim()}
+            onPress={async () => {
+              try {
+                const kind = kindOfType(giveType!);
+                await backend.insert('special_cards', {
+                  type_id: giveType,
+                  player_key: c.profile.id,
+                  player_name: c.cardName,
+                  period: givePeriod.trim(),
+                  rating: cardRating(c.rating, kind),
+                  photo_url: null,
+                  created_at: new Date().toISOString(),
+                });
+                toast('Carte donnée', `${types?.find((t) => t.id === giveType)?.name} · ${givePeriod.trim()}`);
+                setGivePeriod('');
+                setGiveOpen(false);
+                reload();
+              } catch (e) {
+                toast('Erreur', e instanceof Error ? e.message : String(e));
+              }
+            }}
+          />
+        </Card>
+      )}
 
       {c.hasAccount && (
         <Card style={{ gap: S.md }}>

@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
+import { createUploadTask, FileSystemUploadType } from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
 import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
 import { createRealDb } from './real-data';
 import { setBusy } from './busy';
+import { bumpData } from './data-version';
 import { prepareUpload } from './media';
 import { secureSessionStorage } from './secure-session';
 
@@ -60,7 +62,10 @@ export type TableName =
   | 'callups'
   | 'callup_players'
   | 'callup_reasons'
-  | 'archived_players';
+  | 'archived_players'
+  | 'pay_settings'
+  | 'payment_claims'
+  | 'season_teams';
 
 type Row = Record<string, unknown>;
 
@@ -196,9 +201,16 @@ function supabaseBackend(): Backend {
       // Photo ou vidéo compressée juste avant l'envoi (moins de place sur le serveur, envoi plus rapide)
       const { path, uri, contentType, busy } = await prepareUpload(bucket, rawPath, rawUri, rawType);
       try {
-        const body = await (await fetch(uri)).arrayBuffer();
-        const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
-        if (error) throw new FriendlyError(`Envoi impossible : ${error.message}`);
+        if (Platform.OS !== 'web' && uri.startsWith('file:')) {
+          // Envoi natif par iOS / Android (le fichier n'est pas chargé en mémoire) : bien plus solide en 4G/5G,
+          // avec la progression en % pour les vidéos et 3 essais si la connexion saute.
+          const { data } = await sb.auth.getSession();
+          await nativeUpload(bucket, path, uri, contentType, data.session?.access_token ?? SUPABASE_ANON_KEY);
+        } else {
+          const body = await (await fetch(uri)).arrayBuffer();
+          const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
+          if (error) throw new FriendlyError(`Envoi impossible : ${error.message}`);
+        }
         return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
       } finally {
         if (busy) setBusy(null);
@@ -214,6 +226,52 @@ function supabaseBackend(): Backend {
       return !error && data === true;
     },
   };
+}
+
+/** Envoi d'un fichier vers Supabase Storage par le téléphone lui-même, avec progression et nouveaux essais. */
+async function nativeUpload(bucket: string, path: string, uri: string, contentType: string, token: string) {
+  const video = contentType.startsWith('video/');
+  const url = `${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  let lastError = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const task = createUploadTask(
+        url,
+        uri,
+        {
+          httpMethod: 'POST',
+          uploadType: FileSystemUploadType.BINARY_CONTENT,
+          headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': contentType, 'x-upsert': 'false' },
+        },
+        (p) => {
+          if (!video || !p.totalBytesExpectedToSend) return;
+          const pct = Math.min(99, Math.round((p.totalBytesSent / p.totalBytesExpectedToSend) * 100));
+          setBusy(`Envoi de la vidéo… ${pct} %${attempt > 1 ? ` (essai ${attempt}/3)` : ''}`);
+        },
+      );
+      const res = await task.uploadAsync();
+      if (!res) throw new Error('Envoi annulé');
+      if (res.status >= 200 && res.status < 300) return;
+      // Déjà arrivé (la réponse d'un essai précédent s'est perdue) : c'est bon.
+      if (res.status === 409 || /already exists|Duplicate/i.test(res.body)) return;
+      let msg = `erreur ${res.status}`;
+      try {
+        msg = (JSON.parse(res.body) as { message?: string }).message ?? msg;
+      } catch {}
+      if (res.status === 413 || /exceeded the maximum/i.test(msg))
+        throw new FriendlyError('Fichier trop lourd : choisis un passage plus court.');
+      if (res.status < 500) throw new FriendlyError(`Envoi impossible : ${msg}`);
+      lastError = msg;
+    } catch (e) {
+      if (e instanceof FriendlyError) throw e;
+      lastError = e instanceof Error ? e.message : String(e);
+    }
+    if (attempt < 3) {
+      if (video) setBusy(`Connexion perdue, nouvel essai (${attempt + 1}/3)…`);
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+  throw new FriendlyError(`Connexion perdue pendant l’envoi. Réessaie en Wi-Fi. (${lastError})`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -436,6 +494,7 @@ function demoBackend(): Backend {
         if (code !== db.app_settings[0].invite_code.trim().toUpperCase()) throw new FriendlyError("Code d'invitation incorrect.");
         await run({ k: 'member', id: u, at: new Date().toISOString() });
       }
+      if (name === 'claim_payment') return; // démo : pas de Président à prévenir
       if (name === 'respond_callup') {
         // Démo : même règle que le serveur (une seule réponse)
         const row = db.callup_players.find((p) => p.id === args?.player);
@@ -527,4 +586,20 @@ function demoBackend(): Backend {
   };
 }
 
-export const backend: Backend = DEMO_MODE ? demoBackend() : supabaseBackend();
+const raw: Backend = DEMO_MODE ? demoBackend() : supabaseBackend();
+
+/** Chaque écriture rafraîchit les caches (cartes, photos) : une note changée se voit partout tout de suite. */
+const WRITES = new Set(['insert', 'update', 'upsert', 'remove', 'rpc']);
+export const backend: Backend = new Proxy(raw, {
+  get(target, prop, receiver) {
+    const value = Reflect.get(target, prop, receiver);
+    if (typeof value !== 'function' || !WRITES.has(String(prop))) return value;
+    return async (...args: unknown[]) => {
+      try {
+        return await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+      } finally {
+        bumpData();
+      }
+    };
+  },
+});

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -10,6 +10,8 @@ import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
 import { findCareer, getCareersCached } from '@/lib/career';
 import { normName } from '@/lib/names';
+import { backend } from '@/lib/backend';
+import type { SeasonTeam } from '@/lib/types';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -21,6 +23,9 @@ export default function EquipeSemaine() {
   const [picked, setPicked] = useState<string | null>(params.id ?? null);
   const [view, setView] = useState<'terrain' | 'selections'>('terrain');
   const careers = useLoad(getCareersCached);
+  const toty = useLoad(() =>
+    backend.list<SeasonTeam>('season_teams', { order: { column: 'created_at', ascending: false } }).catch(() => [] as SeasonTeam[]),
+  );
 
   if (loading && !data) return <Loading />;
   if (!data?.length)
@@ -55,6 +60,11 @@ export default function EquipeSemaine() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
+      {!!toty.data?.length && (
+        <Card gold onPress={() => router.push('/toty')} style={{ alignItems: 'center' }}>
+          <T style={{ color: C.gold, fontWeight: '800' }}>🌍 Team of the Year {toty.data[0].season} ›</T>
+        </Card>
+      )}
       <Segmented<'terrain' | 'selections'>
         value={view}
         onChange={setView}

@@ -23,6 +23,13 @@ export const TWITCH_URL = process.env.EXPO_PUBLIC_TWITCH_URL || 'https://www.twi
 
 /** Lien de paiement de la FIFAC (Revolut). */
 export const PAYMENT_URL = process.env.EXPO_PUBLIC_PAYMENT_URL || 'https://revolut.me/rayanwyyw';
+/** Coordonnées de paiement par défaut (le Président peut les changer dans son espace). */
+export const PAY_DEFAULTS = {
+  holder: 'Rayan Wehbi',
+  iban: 'FR7628233000015175411330578',
+  wero_url: 'https://share.wero-wallet.eu/p/1/c/3qkBf7TpTA',
+  revolut_url: PAYMENT_URL,
+};
 
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';

@@ -175,12 +175,12 @@ export default function AdminCallups() {
             value={final ? 'oui' : 'non'}
             onChange={(v) => setFinal(v === 'oui')}
             options={[
-              { value: 'non', label: 'Convocation' },
+              { value: 'non', label: '⚽ Match de sélection' },
               { value: 'oui', label: '🏆 Liste finale' },
             ]}
           />
           <Field
-            label="Match contre (facultatif)"
+            label={final ? 'Premier match contre (facultatif)' : 'Match contre'}
             value={opponent}
             onChangeText={setOpponent}
             placeholder="Ex. Sélection de Lyon"
@@ -274,7 +274,9 @@ export default function AdminCallups() {
       {list.map((c) => (
         <Card key={c.id} style={{ gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T style={{ fontWeight: '800' }}>{c.final ? '🏆 Liste finale' : `Convocation n°${c.number}`}</T>
+            <T style={{ fontWeight: '800' }}>
+              {c.final ? '🏆 Liste finale' : c.opponent ? `⚽ Match vs ${c.opponent}` : `Convocation n°${c.number}`}
+            </T>
             <Row>
               <Pressable hitSlop={8} onPress={() => startEdit(c)} accessibilityLabel="Corriger">
                 <Ionicons name="create-outline" size={20} color={C.gold} />

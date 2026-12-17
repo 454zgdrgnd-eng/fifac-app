@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 
 import { C } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
+import { CARD_KINDS, type CardKind } from '@/lib/cards';
 import type { CardType, Position } from '@/lib/types';
-import { initialsOf } from './avatar';
 import type { IconName } from './ui';
 
 /** Taille des cartes du profil (proportions d'une carte de collection : 300 × 420). */
@@ -66,30 +67,54 @@ export function tierOf(rating: number): Look & { tier: string } {
     label: ink,
     line,
   });
-  if (rating >= 75) return base('Or', ['#FFEFB0', '#E8C25C', '#B5852A'], '#1E1505', 'rgba(30,21,5,0.35)');
-  if (rating >= 65) return base('Argent', ['#F4F6F8', '#CDD3D9', '#A3ACB5'], '#1F2328', 'rgba(31,35,40,0.3)');
-  return base('Bronze', ['#F0CDAE', '#CF9468', '#A96A42'], '#2E1708', 'rgba(46,23,8,0.3)');
+  // Design A : toutes les cartes de base sont en or classique
+  void rating;
+  return base('Or', ['#FFEFB0', '#E8C25C', '#B5852A'], '#1E1505', 'rgba(30,21,5,0.35)');
 }
 
-/**
- * Cartes spéciales : fond aux couleurs du type avec des éclats.
- * Type très sombre (équipe de la semaine) : cadre et écritures or. Type coloré (joueur du mois en bleu…) : cadre argent, écritures blanches.
- */
-function specialLook(color: string): Look {
-  const dark = luminance(color) < 0.02;
-  if (dark)
+const rgba = (hex: string, a: number) => {
+  const [r, g, b] = rgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+};
+
+/** Apparence d'une carte spéciale selon son type (voir CARD_KINDS). Carte exceptionnelle : la couleur de son type. */
+function specialLook(kind: CardKind, custom?: CardType | null): Look {
+  const base = CARD_KINDS[kind].look;
+  const look = custom ? { style: luminance(custom.color) < 0.02 ? ('dark' as const) : ('color' as const), color: custom.color } : base;
+  const color = look.color;
+  const ink = 'ink' in look ? look.ink : undefined;
+  const frame = 'frame' in look ? look.frame : undefined;
+  if (look.style === 'dark') {
+    const gold = ink ?? '#F2CF76';
     return {
       kind: 'gold',
-      bg: ['#2A2723', '#141312', '#050505'],
-      frame: ['#FFF0B5', '#B8862B', '#F7D77A', '#7A5714'],
-      rim: '#2E2005',
-      streak: '#E8C36A',
-      rating: '#F2CF76',
-      name: '#F2CF76',
-      num: '#F2CF76',
-      label: '#EEE5CC',
-      line: 'rgba(242,207,118,0.45)',
+      bg: [lighten(color, 0.14), color, darken(color, 0.65)],
+      frame: frame ?? ['#FFF0B5', '#B8862B', '#F7D77A', '#7A5714'],
+      rim: darken(color, 0.7),
+      streak: gold,
+      rating: gold,
+      name: gold,
+      num: gold,
+      label: lighten(gold, 0.45),
+      line: rgba(gold, 0.45),
     };
+  }
+  if (look.style === 'light') {
+    const dark = ink ?? '#1E1505';
+    const fr = frame ?? (['#FFFFFF', '#A9B4C2', '#F3F6FA', '#6E7A8C'] as [string, string, string, string]);
+    return {
+      kind: 'base',
+      bg: [lighten(color, 0.6), color, darken(color, 0.28)],
+      frame: fr,
+      rim: darken(fr[3], 0.45),
+      streak: '#FFFFFF',
+      rating: dark,
+      name: dark,
+      num: dark,
+      label: dark,
+      line: rgba(dark, 0.32),
+    };
+  }
   return {
     kind: 'silver',
     bg: [lighten(color, 0.22), color, darken(color, 0.62)],
@@ -103,14 +128,6 @@ function specialLook(color: string): Look {
     line: 'rgba(255,255,255,0.45)',
   };
 }
-
-/** Sigle affiché en haut à droite des cartes spéciales, comme sur FUT. */
-const BADGES: Record<string, [string, string]> = {
-  semaine: ['TOTW', 'TEAM OF\nTHE WEEK'],
-  joueur_mois: ['POTM', 'PLAYER OF\nTHE MONTH'],
-  gardien_mois: ['GOTM', 'GOALKEEPER\nOF THE MONTH'],
-  mvp_finale: ['MVP', 'FINALE'],
-};
 
 /** Stats d'une carte spéciale : celles de la carte ordinaire, montées d'autant que la note. */
 export const boostStats = (stats: number[] | null, base: number, rating: number) =>
@@ -145,12 +162,13 @@ export function FutCard({
   position: Position | null;
   photo?: string | null;
   stats?: number[] | null;
-  special?: { type: CardType | null; period: string };
+  special?: { kind: CardKind; period: string; custom?: CardType | null };
   hallOfFame?: boolean;
   onPhoto?: () => void;
   width?: number;
 }) {
-  const look: Look = special ? specialLook(special.type?.color ?? '#111111') : tierOf(rating);
+  const look: Look = special ? specialLook(special.kind, special.custom) : tierOf(rating);
+  const info = special ? CARD_KINDS[special.kind] : null;
   const labels = position === 'Gardien' ? KEEPER_STAT_LABELS : STAT_LABELS;
   const values = stats && stats.length === 6 ? stats : defaultStats(rating, position);
   const H = cardHeight(width);
@@ -159,10 +177,13 @@ export function FutCard({
   const shape = special ? SHAPE_SPECIAL : SHAPE_BASE;
   const inner = inset(shape, special ? 0.93 : 0.965);
   const uid = `${name}-${rating}-${special?.period ?? 'base'}-${width}`.replace(/[^\w-]/g, '');
-  const badge = special ? (BADGES[special.type?.id ?? ''] ?? [(special.type?.name ?? 'Spéciale').toUpperCase(), '']) : null;
+  const badge = info ? (special?.custom ? [special.custom.name.toUpperCase(), ''] : [info.badge, info.sub]) : null;
+  const badgeIcon = (special?.custom?.icon ?? info?.icon ?? 'star') as IconName;
   // Petite carte (sur le terrain) : note, poste, photo et nom seulement
   const mini = width < 150;
+  // Seules les photos détourées (PNG sans fond) vont sur une carte ; sinon, une silhouette
   const cutout = !!photo && /\.png($|\?)/i.test(photo);
+  const shown = cutout ? photo : null;
   const leaves = [115, 140, 165, 190, 215, 65, 40, 15, -10, -35];
 
   return (
@@ -232,37 +253,30 @@ export function FutCard({
           )}
         </G>
 
-        {/* Photo du joueur, fondue sur la gauche et vers le bandeau */}
-        {!!photo && (
-          <G clipPath={`url(#clip-${uid})`}>
-            {cutout ? (
-              // Joueur détouré : posé directement sur la carte, fondu juste avant le bandeau du nom
-              <SvgImage
-                href={{ uri: photo }}
-                x="84"
-                y="44"
-                width="200"
-                height="218"
-                preserveAspectRatio="xMidYMax meet"
-                mask={`url(#maskv-${uid})`}
+        {/* Joueur détouré posé sur la carte (fondu juste avant le bandeau du nom), sinon une silhouette */}
+        <G clipPath={`url(#clip-${uid})`}>
+          {shown ? (
+            <SvgImage
+              href={{ uri: shown }}
+              x="84"
+              y="44"
+              width="200"
+              height="218"
+              preserveAspectRatio="xMidYMax meet"
+              mask={`url(#maskv-${uid})`}
+            />
+          ) : (
+            <G opacity={look.kind === 'gold' ? 0.5 : 0.35}>
+              <Circle cx={190} cy={124} r={38} fill={look.kind === 'silver' ? '#FFFFFF' : look.rating} />
+              <Path
+                d="M116,252 C116,196 148,172 190,172 C232,172 264,196 264,252 Z"
+                fill={look.kind === 'silver' ? '#FFFFFF' : look.rating}
               />
-            ) : (
-              // Photo avec son fond : dans un cadre net, sans effet de fumée
-              <>
-                <SvgImage
-                  href={{ uri: photo }}
-                  x="96"
-                  y="36"
-                  width="184"
-                  height="216"
-                  preserveAspectRatio="xMidYMin slice"
-                  clipPath={`url(#photo-${uid})`}
-                />
-                <Rect x="96" y="36" width="184" height="216" rx="12" fill="none" stroke={look.line} strokeWidth={2} />
-              </>
-            )}
-          </G>
-        )}
+            </G>
+          )}
+        </G>
+
+        {info?.shine && <Shine uid={uid} />}
 
         {/* Bandeau du nom */}
         {look.kind === 'silver' ? (
@@ -293,14 +307,6 @@ export function FutCard({
         {hallOfFame && <Path d={shape} fill="none" stroke="#FFF2C4" strokeWidth="5" />}
       </Svg>
 
-      {!photo && (
-        <Text
-          allowFontScaling={false}
-          style={[styles.initials, { color: look.rating, fontFamily: CONDENSED, fontSize: 70 * f, top: 130 * k, right: 46 * k }]}>
-          {initialsOf(name)}
-        </Text>
-      )}
-
       {/* Colonne de gauche : note, poste, logo FIFAC */}
       <View style={[styles.left, { top: (special ? 72 : 60) * k, left: (special ? 28 : 22) * k, width: 80 * k }]}>
         <Text
@@ -309,7 +315,7 @@ export function FutCard({
           {rating}
         </Text>
         <Text allowFontScaling={false} style={[styles.pos, { color: look.rating, fontFamily: CONDENSED_MED, fontSize: 18 * f }]}>
-          {position ? POS_SHORT[position] : '—'}
+          {position ? POS_SHORT[position] : ''}
         </Text>
         <View style={[styles.miniRule, { backgroundColor: look.line, width: 34 * f, marginVertical: 6 * f }]} />
         <Image
@@ -322,11 +328,14 @@ export function FutCard({
       {/* Sigle de la carte spéciale (TOTW, POTM…) */}
       {badge && (
         <View style={[styles.badge, { top: 60 * k, right: 24 * k, width: 76 * k }]}>
-          <Ionicons name={(special?.type?.icon as IconName) ?? 'star'} size={13 * f} color={look.rating} />
+          <Ionicons name={badgeIcon} size={13 * f} color={look.rating} />
           <Text
             allowFontScaling={false}
-            style={[styles.badgeCode, { color: look.rating, fontFamily: CONDENSED, fontSize: 15 * f }]}
-            numberOfLines={1}
+            style={[
+              styles.badgeCode,
+              { color: look.rating, fontFamily: CONDENSED, fontSize: (badge[0].length > 6 ? 11 : 15) * f, textAlign: 'center' },
+            ]}
+            numberOfLines={badge[0].length > 6 ? 2 : 1}
             adjustsFontSizeToFit>
             {badge[0]}
           </Text>
@@ -394,6 +403,43 @@ export function FutCard({
         </View>
       )}
     </View>
+  );
+}
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const SPARKS = [
+  [60, 120, 9],
+  [250, 70, 7],
+  [240, 230, 6],
+  [70, 230, 5],
+];
+
+/** Reflet lumineux qui traverse la carte en boucle, et quelques étincelles (Ballon d'Or). */
+function Shine({ uid }: { uid: string }) {
+  const [x] = useState(() => new Animated.Value(-220));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(x, { toValue: 420, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+        Animated.delay(1400),
+        Animated.timing(x, { toValue: -220, duration: 0, useNativeDriver: false }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [x]);
+  return (
+    <G clipPath={`url(#clip-${uid})`}>
+      <AnimatedRect x={x} y={-60} width={70} height={560} fill="#FFFFFF" opacity={0.32} transform="rotate(22 150 210)" />
+      {SPARKS.map(([cx, cy, r]) => (
+        <Path
+          key={`${cx}-${cy}`}
+          d={`M${cx},${cy - r} L${cx + r * 0.25},${cy - r * 0.25} L${cx + r},${cy} L${cx + r * 0.25},${cy + r * 0.25} L${cx},${cy + r} L${cx - r * 0.25},${cy + r * 0.25} L${cx - r},${cy} L${cx - r * 0.25},${cy - r * 0.25} Z`}
+          fill="#FFFFFF"
+          opacity={0.9}
+        />
+      ))}
+    </G>
   );
 }
 

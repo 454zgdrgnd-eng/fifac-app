@@ -83,7 +83,7 @@ export async function saveCallup(d: CallupDraft, tournamentName: string, existin
     }
   }
   unarchiveNames(players); // convoqués : ils sortent des archives
-  if (!d.id) await announce(d, number, tournamentName, players).catch(() => {});
+  if (!d.id) await announce(d, number, tournamentName).catch(() => {});
 }
 
 export const deleteCallup = async (c: CallupView) => {
@@ -107,45 +107,22 @@ const withArticle = (name: string, prep: 'pour' | 'à') => {
 };
 
 /**
- * Nouvelle convocation : l'annonce pour tous, puis un message personnel à chaque convoqué
- * (« LE PRÉSIDENT T'A CONVOQUÉ ») et à chaque réserviste (« T'ES DANS LE GROUPE »).
+ * Nouvelle convocation : une seule annonce pour tous, sans dire qui est pris.
+ * Chacun ouvre l'appli pour découvrir s'il est convoqué (la hype 👀).
  */
-async function announce(d: CallupDraft, number: number, tournamentName: string, players: CallupDraft['players']) {
+async function announce(d: CallupDraft, number: number, tournamentName: string) {
   const name = shortName(tournamentName);
   const url = `/convocations/${d.tournament_id}`;
-  if (d.final) {
-    await notifyAll(
-      "🏆 C'EST OFFICIEL. LA LISTE FINALE.",
-      `Ils vont défendre l'honneur de la FIFAC ${withArticle(name, 'à')}. Découvre les élus 🔥`,
-      url,
-    );
-  } else {
+  const opp = d.opponent.trim();
+  const when = d.event_date ? ` le ${dayHour(d.event_date)}` : '';
+  if (d.final)
+    await notifyAll("🏆 C'EST OFFICIEL. LA LISTE FINALE.", `Le groupe ${withArticle(name, 'pour')} est connu. T'en fais partie ? 👀`, url);
+  else
     await notifyAll(
       '🚨 LA LISTE EST TOMBÉE',
-      `Convocation n°${number} ${withArticle(name, 'pour')}. Ton nom y est ? Vérifie maintenant 👀`,
+      `${opp ? `Match contre ${opp}${when}.` : `Convocation n°${number} ${withArticle(name, 'pour')}.`} Ton nom y est ? Vérifie maintenant 👀`,
       url,
     );
-  }
-  const two = players.some((p) => p.role === 'equipe_b');
-  const when = d.event_date
-    ? ` Rassemblement le ${new Date(d.event_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${new Date(
-        d.event_date,
-      )
-        .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-        .replace(':00', 'h')
-        .replace(':', 'h')}.`
-    : '';
-  const ids = (role: CallupPlayer['role']) => players.filter((p) => p.role === role && p.profile_id).map((p) => p.profile_id!);
-  for (const role of ['liste', 'equipe_b'] as const) {
-    const team = two ? `Équipe ${role === 'liste' ? 'A' : 'B'} ${withArticle(name, 'pour')}.` : `Convoqué ${withArticle(name, 'pour')}.`;
-    await notifyUsers(ids(role), "🎖️ LE PRÉSIDENT T'A CONVOQUÉ", `${team}${when} Ne nous déçois pas 😤`, url);
-  }
-  await notifyUsers(
-    ids('reserviste'),
-    "🕐 T'ES DANS LE GROUPE",
-    `Réserviste ${withArticle(name, 'pour')}. Reste prêt : un appel et tu entres 🔥`,
-    url,
-  );
 }
 
 /** La dernière convocation publiée il y a moins de 4 jours (bandeau de l'Actu), ou null. */
@@ -163,7 +140,8 @@ export async function getRecentCallup(): Promise<{ callup: Callup; tournament: T
 /** « 🚨 Convocation n°2 pour l'Euro 2027 » / « 🏆 Liste finale pour l'Euro 2027 ». */
 export function callupHeadline(c: Callup, tournamentName: string) {
   const name = shortName(tournamentName);
-  return c.final ? `🏆 Liste finale ${withArticle(name, 'pour')}` : `🚨 Convocation n°${c.number} ${withArticle(name, 'pour')}`;
+  if (c.final) return `🏆 Liste finale – ${name}`;
+  return c.opponent ? `🚨 Convocation – Match vs ${c.opponent}` : `🚨 Convocation n°${c.number} ${withArticle(name, 'pour')}`;
 }
 
 /** Le Président publie le score du match : la convocation quitte la une de l'Accueil. */
@@ -255,19 +233,19 @@ export const getDeclineReasons = () =>
 export const setResponse = (playerRowId: string, response: 'oui' | 'non' | null) =>
   backend.update('callup_players', playerRowId, { response, responded_at: response ? new Date().toISOString() : null });
 
-/** Un réserviste prend la place d'un joueur qui a décliné : il est prévenu comme un convoqué. */
+/** Un réserviste prend la place d'un joueur qui a décliné : il est prévenu que ça bouge, sans spoiler. */
 export async function promoteReserve(c: CallupView, declined: CallupPlayer, reserve: CallupPlayer, tournamentName: string) {
   await backend.update('callup_players', reserve.id, { role: declined.role, position: declined.position });
   if (!reserve.profile_id) return;
-  const name = shortName(tournamentName);
-  const team = c.teamB.length
-    ? `Équipe ${declined.role === 'liste' ? 'A' : 'B'} ${withArticle(name, 'pour')}.`
-    : `Convoqué ${withArticle(name, 'pour')}.`;
-  const when = c.event_date ? ` Coup d'envoi le ${dayHour(c.event_date)}.` : '';
+  const what = c.final
+    ? `La liste finale ${withArticle(shortName(tournamentName), 'pour')}`
+    : c.opponent
+      ? `La convocation pour le match contre ${c.opponent}`
+      : 'La convocation';
   await notifyUsers(
     [reserve.profile_id],
-    "🎖️ LE PRÉSIDENT T'A CONVOQUÉ",
-    `${team}${when} Ne nous déçois pas 😤`,
+    '👀 ÇA BOUGE DANS LA CONVOCATION',
+    `${what} vient de changer. Va vite voir 🔥`,
     `/convocations/${c.tournament_id}`,
   ).catch(() => {});
 }

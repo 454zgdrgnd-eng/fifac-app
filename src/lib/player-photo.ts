@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 
 import { backend, FriendlyError } from './backend';
+import { dataVersion } from './data-version';
 import { setBusy } from './busy';
 import { normName } from './names';
 import { liftSubject, trimCutout } from './subject-lift';
@@ -84,10 +85,11 @@ export async function getFaces() {
   return map;
 }
 
-let facesCache: { at: number; p: Promise<Map<string, string>> } | null = null;
+let facesCache: { at: number; v: number; p: Promise<Map<string, string>> } | null = null;
 /** getFaces partagé entre toutes les petites photos d'un écran (rechargé toutes les 20 s). */
 export function getFacesCached() {
-  if (!facesCache || Date.now() - facesCache.at > 20_000) facesCache = { at: Date.now(), p: getFaces() };
+  if (!facesCache || facesCache.v !== dataVersion() || Date.now() - facesCache.at > 20_000)
+    facesCache = { at: Date.now(), v: dataVersion(), p: getFaces() };
   return facesCache.p;
 }
 
@@ -99,18 +101,15 @@ export const setCardStats = (key: string, rating: number | null, stats: number[]
   backend.upsert('player_cards', { id: key, rating, stats });
 
 /**
- * Photos pour l'équipe de la semaine et les joueurs du mois : la photo de carte (président),
- * sinon la photo de profil du joueur.
+ * Photos pour l'équipe de la semaine et les joueurs du mois : la photo de carte détourée (président) seulement.
+ * Jamais la photo de profil (selfie, photo de groupe…) : sans photo détourée, la carte montre une silhouette.
  */
 export async function avatarMap() {
-  const [profiles, cards] = await Promise.all([backend.list<Profile>('profiles').catch(() => [] as Profile[]), cardPhotoMap()]);
+  const cards = await cardPhotoMap();
   const map = new Map<string, string>();
-  profiles.forEach((p) => {
-    if (!p.avatar_url) return;
-    map.set(p.id, p.avatar_url);
-    if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
+  cards.forEach((url, key) => {
+    if (/\.png($|\?)/i.test(url)) map.set(key, url);
   });
-  cards.forEach((url, key) => map.set(key, url));
   return map;
 }
 

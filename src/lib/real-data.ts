@@ -33,8 +33,8 @@ export const EDITIONS: Edition[] = [
     players: ['Ali Mada', 'Momo El Motaleb', 'Abdelghani Sbai', 'Yous Ismael', 'Hussein Taleb', 'Jad Fahda', 'Ali Fahda'],
     awards: [
       ['soulier_or', 'Rayan Wehbi'],
-      ['mvp_finale', 'Ahmad Sbeyti'],
-      ['meilleur_passeur', 'Ahmad Sbeyti'],
+      ['mvp_finale', 'Ahmad Sbeity'],
+      ['meilleur_passeur', 'Ahmad Sbeity'],
       ['meilleur_gardien', 'Brayan Mortada'],
     ],
   },
@@ -57,7 +57,7 @@ export const EDITIONS: Edition[] = [
     edition: '3e édition',
     date: '2024-06-02',
     winner: 'Les Invincibles',
-    players: ['Hady Halaoui', 'Ali Lajoie', 'Mohamed Baiz', 'Ahmad Sbeyti', 'Mohamed Ali Zreik'],
+    players: ['Hady Halaoui', 'Ali Lajoie', 'Mohamed Baiz', 'Ahmad Sbeity', 'Mohamed Ali Zreik'],
     awards: [
       ['meilleur_gardien', 'Hady Halaoui'],
       ['mvp_finale', 'Hady Halaoui'],
@@ -98,7 +98,7 @@ export const EDITIONS: Edition[] = [
       ['soulier_or', 'Hossein Koaik'],
       ['meilleur_gardien', 'Brayan Mortada'],
       ['mvp_finale', 'Rayan Wehbi'],
-      ['meilleur_defenseur', 'Ahmad Sbeyti'],
+      ['meilleur_defenseur', 'Ahmad Sbeity'],
     ],
   },
   {
@@ -136,9 +136,9 @@ export const EDITIONS: Edition[] = [
     winner: 'La DDT',
     finalist: 'FIFAC Corrompue FC',
     final: { home: 2, away: 2, penalties: '3–1 aux tirs au but' },
-    players: ['Ahmad Sbeyti', 'Ali Sbeyti', 'Ali Zaiter', 'Nadir Lajoie', 'Rayan Zaiter', 'Zein Monheim'],
+    players: ['Ahmad Sbeity', 'Ali Sbeity', 'Ali Zaiter', 'Nadir Lajoie', 'Rayan Zaiter', 'Zein Monheim'],
     awards: [
-      ['soulier_or', 'Ahmad Sbeyti'],
+      ['soulier_or', 'Ahmad Sbeity'],
       ['meilleur_defenseur', 'Jawad Kataya'],
       ['meilleur_gardien', 'Hady Halaoui'],
       ['mvp_finale', 'Zein Monheim'],
@@ -233,7 +233,7 @@ const COPA_REGISTRATIONS: Registration[] = [
   {
     id: 'copa-r8',
     tournament_id: 't-copa1',
-    full_name: 'Ahmad Sbeyti',
+    full_name: 'Ahmad Sbeity',
     phone: '',
     position: null,
     message: null,
@@ -581,7 +581,7 @@ export function createRealDb(): DemoDb {
         ['Yacine Fer', 5],
         ['Haidar Charif', 6],
         ['Maxime Boutari', 7],
-        ['Ali Sbeyti', -1],
+        ['Ali Sbeity', -1],
         ['Hady Darwish', -1],
         ['Rami Hamdan', -1],
       ],
@@ -597,7 +597,7 @@ export function createRealDb(): DemoDb {
         ['Ali Fahda', 3],
         ['Mido Brahim', 4],
         ['Mehdi Neffati', 5],
-        ['Ahmad Sbeyti', 6],
+        ['Ahmad Sbeity', 6],
         ['Hady Halaoui', 7],
         ['Nadir Lajoie', -1],
         ['Rida Nassar', -1],
@@ -777,6 +777,9 @@ export function createRealDb(): DemoDb {
     callups: [],
     callup_reasons: [],
     archived_players: [],
+    pay_settings: [],
+    payment_claims: [],
+    season_teams: [],
     callup_players: [],
   };
 }

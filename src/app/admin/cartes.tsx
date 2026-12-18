@@ -55,7 +55,7 @@ export default function AdminCartes() {
 
   const avatar = (c: Career) => (
     <View>
-      <Avatar name={c.cardName} url={c.photo} size={40} gold={!!c.photo} />
+      <Avatar name={c.cardName} url={c.profile.avatar_url ?? c.photo} size={40} gold={!!c.photo} />
       <View style={styles.badge}>
         <Text style={styles.badgeText}>{c.rating}</Text>
       </View>

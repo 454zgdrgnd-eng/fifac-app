@@ -92,14 +92,16 @@ export function T({
   style,
   variant = 'body',
   numberOfLines,
+  onPress,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
   variant?: 'h1' | 'h2' | 'h3' | 'body' | 'small' | 'label' | 'serif';
   numberOfLines?: number;
+  onPress?: () => void;
 }) {
   return (
-    <Text numberOfLines={numberOfLines} style={[styles.t, styles[variant], style]}>
+    <Text numberOfLines={numberOfLines} onPress={onPress} suppressHighlighting style={[styles.t, styles[variant], style]}>
       {children}
     </Text>
   );

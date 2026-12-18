@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { CARD_KINDS, cardRating } from '@/lib/cards';
+import { CardPack } from './card-pack';
 import type { Career } from '@/lib/career';
 import { boostStats, CARD_W, FutCard, LockedCard } from './fut-card';
 import { Card, MAX_WIDTH, Row, Segmented, T, type IconName } from './ui';
@@ -15,6 +16,7 @@ export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 export function CareerView({ c, own, photo, onPhoto }: { c: Career; own?: boolean; photo?: string | null; onPhoto?: () => void }) {
   return (
     <>
+      {own && <CardPack c={c} />}
       <CardDeck c={c} photo={photo ?? c.photo} onPhoto={onPhoto} />
 
       <HallOfFameProgress c={c} own={own} />

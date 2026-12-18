@@ -11,7 +11,8 @@ import { backend } from '@/lib/backend';
 import { getPhotoReports } from '@/lib/photos';
 import { notifyAll } from '@/lib/push';
 import { getReports } from '@/lib/social';
-import type { AppSettings, Five, FivePayment, FiveRating, FiveSignup, Registration } from '@/lib/types';
+import type { AppSettings, Five, FivePayment, FiveRating, FiveSignup, Registration, WeeklyTeam } from '@/lib/types';
+import { getCareersCached } from '@/lib/career';
 import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
@@ -89,19 +90,23 @@ function StaffDashboard() {
 function Dashboard() {
   // Ce qui attend le président : signalements, inscriptions pas payées, prochain five
   const todo = useLoad(async () => {
-    const [comments, photos, regs, fives, tournaments, settings, profiles, errors, signups, payments, ratings] = await Promise.all([
-      getReports().catch(() => []),
-      getPhotoReports().catch(() => []),
-      backend.list<Registration>('registrations').catch(() => [] as Registration[]),
-      backend.list<Five>('fives').catch(() => [] as Five[]),
-      getTournaments().catch(() => []),
-      backend.get<AppSettings>('app_settings', '1').catch(() => null),
-      backend.list<{ id: string }>('profiles', { columns: 'id' }).catch(() => []),
-      backend.list<{ id: string }>('app_errors', { columns: 'id' }).catch(() => []),
-      backend.list<FiveSignup>('five_signups').catch(() => [] as FiveSignup[]),
-      backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]),
-      backend.list<FiveRating>('five_ratings', { columns: 'five_id' }).catch(() => [] as FiveRating[]),
-    ]);
+    const [comments, photos, regs, fives, tournaments, settings, profiles, errors, signups, payments, ratings, weekly, careers, claims] =
+      await Promise.all([
+        getReports().catch(() => []),
+        getPhotoReports().catch(() => []),
+        backend.list<Registration>('registrations').catch(() => [] as Registration[]),
+        backend.list<Five>('fives').catch(() => [] as Five[]),
+        getTournaments().catch(() => []),
+        backend.get<AppSettings>('app_settings', '1').catch(() => null),
+        backend.list<{ id: string }>('profiles', { columns: 'id' }).catch(() => []),
+        backend.list<{ id: string }>('app_errors', { columns: 'id' }).catch(() => []),
+        backend.list<FiveSignup>('five_signups').catch(() => [] as FiveSignup[]),
+        backend.list<FivePayment>('five_payments').catch(() => [] as FivePayment[]),
+        backend.list<FiveRating>('five_ratings', { columns: 'five_id' }).catch(() => [] as FiveRating[]),
+        backend.list<WeeklyTeam>('weekly_teams').catch(() => [] as WeeklyTeam[]),
+        getCareersCached().catch(() => []),
+        backend.list<{ id: string; status: string | null }>('payment_claims').catch(() => []),
+      ]);
     const now = Date.now();
     // Fives joués ces 2 dernières semaines, avec des membres inscrits, pas encore notés
     const toRate = fives
@@ -111,6 +116,16 @@ function Dashboard() {
       })
       .filter((f) => signups.some((x) => x.five_id === f.id && x.user_id) && !ratings.some((r) => r.five_id === f.id))
       .sort((x, y) => y.date.localeCompare(x.date));
+    // Five noté mais pas encore d'équipe de la semaine publiée depuis
+    const toTotw = fives
+      .filter((f) => {
+        const t = new Date(f.date).getTime();
+        return t < now && t > now - 14 * 86400_000 && ratings.some((r) => r.five_id === f.id);
+      })
+      .filter((f) => !weekly.some((w) => new Date(w.date).getTime() >= new Date(f.date).getTime() - 86400_000))
+      .sort((x, y) => y.date.localeCompare(x.date))
+      .slice(0, 1);
+    const pendingCards = careers.reduce((n, c) => n + c.pendingCards.length, 0);
     const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
     // Pas encore payé : compétitions et fives payants à venir, sans la liste d'attente
     const byDate = <X extends { created_at: string }>(a: X, b: X) => a.created_at.localeCompare(b.created_at);
@@ -148,6 +163,9 @@ function Dashboard() {
       code: settings?.invite_code ?? '',
       members: profiles.length,
       errors: errors.length,
+      toTotw,
+      pendingCards,
+      claims: claims.filter((c) => !c.status).length,
     };
   });
   const d = todo.data;
@@ -157,41 +175,72 @@ function Dashboard() {
     <Screen refreshing={todo.refreshing} onRefresh={todo.refresh}>
       <DemoBanner />
 
-      {!!d && (d.reports > 0 || d.unpaid > 0 || !d.nextFive || d.toRate.length > 0) && (
-        <ListGroup title="À faire">
-          {d.reports > 0 && (
-            <ListRow
-              icon="flag"
-              iconBg="rgba(255,90,82,0.16)"
-              iconColor={C.live}
-              title="Signalements à traiter"
-              value={String(d.reports)}
-              onPress={go('/admin/moderation')}
-            />
-          )}
-          {d.toRate.map((f) => (
-            <ListRow
-              key={f.id}
-              icon="star"
-              iconBg={C.goldSoft}
-              iconColor={C.gold}
-              title={`Noter le five du ${shortDate(f.date)}`}
-              value="Notes sur 10"
-              onPress={go(`/admin/notes/${f.id}`)}
-            />
-          ))}
-          {d.unpaidByEvent.map((e) => (
-            <ListRow
-              key={e.key}
-              icon="card"
-              title={`Pas encore payé · ${e.label}`}
-              value={String(e.n)}
-              onPress={go('/admin/inscriptions')}
-            />
-          ))}
-          {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" value="Créer" onPress={go('/admin/fives')} />}
-        </ListGroup>
-      )}
+      {!!d &&
+        (d.reports > 0 ||
+          d.unpaid > 0 ||
+          !d.nextFive ||
+          d.toRate.length > 0 ||
+          d.toTotw.length > 0 ||
+          d.pendingCards > 0 ||
+          d.claims > 0) && (
+          <ListGroup title="À faire">
+            {d.reports > 0 && (
+              <ListRow
+                icon="flag"
+                iconBg="rgba(255,90,82,0.16)"
+                iconColor={C.live}
+                title="Signalements à traiter"
+                value={String(d.reports)}
+                onPress={go('/admin/moderation')}
+              />
+            )}
+            {d.toRate.map((f) => (
+              <ListRow
+                key={f.id}
+                icon="star"
+                iconBg={C.goldSoft}
+                iconColor={C.gold}
+                title={`Noter le five du ${shortDate(f.date)}`}
+                value="Notes sur 10"
+                onPress={go(`/admin/notes/${f.id}`)}
+              />
+            ))}
+            {d.toTotw.map((f) => (
+              <ListRow
+                key={`totw-${f.id}`}
+                icon="people"
+                iconBg={C.goldSoft}
+                iconColor={C.gold}
+                title="Valider l'équipe de la semaine"
+                value={`Five du ${shortDate(f.date)}`}
+                onPress={go(`/admin/equipe-semaine?five=${f.id}`)}
+              />
+            ))}
+            {d.pendingCards > 0 && (
+              <ListRow
+                icon="sparkles"
+                iconBg={C.goldSoft}
+                iconColor={C.gold}
+                title="Cartes à révéler"
+                value={String(d.pendingCards)}
+                onPress={go('/admin/cartes-a-reveler')}
+              />
+            )}
+            {d.claims > 0 && (
+              <ListRow icon="cash" title="Paiements annoncés" value={String(d.claims)} onPress={go('/admin/inscriptions')} />
+            )}
+            {d.unpaidByEvent.map((e) => (
+              <ListRow
+                key={e.key}
+                icon="card"
+                title={`Pas encore payé · ${e.label}`}
+                value={String(e.n)}
+                onPress={go('/admin/inscriptions')}
+              />
+            ))}
+            {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" value="Créer" onPress={go('/admin/fives')} />}
+          </ListGroup>
+        )}
 
       <ListGroup title="Événements">
         <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />

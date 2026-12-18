@@ -1,3 +1,4 @@
+import { BirthdayCard } from '@/components/birthday-card';
 import { RegistrationBadge } from '@/components/registration-badge';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -76,6 +77,7 @@ export default function Home() {
 
       {/* Convocation à la une : jusqu'à ce que le Président publie le résultat du match */}
       {!!featured.data && <CallupHero f={featured.data} me={me.data ?? null} />}
+      <BirthdayCard />
 
       {!!refT && (
         <Card onPress={() => router.push('/arbitre')} style={{ borderColor: C.muted }}>

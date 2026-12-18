@@ -256,12 +256,13 @@ export function FutCard({
         {/* Joueur détouré posé sur la carte (fondu juste avant le bandeau du nom), sinon une silhouette */}
         <G clipPath={`url(#clip-${uid})`}>
           {shown ? (
+            // Carte spéciale : le joueur un peu plus bas et à gauche, pour laisser le sigle (TOTW, Ballon d'Or…) dégagé
             <SvgImage
               href={{ uri: shown }}
-              x="84"
-              y="44"
-              width="200"
-              height="218"
+              x={special ? 56 : 84}
+              y={special ? 78 : 44}
+              width={special ? 196 : 200}
+              height={special ? 184 : 218}
               preserveAspectRatio="xMidYMax meet"
               mask={`url(#maskv-${uid})`}
             />

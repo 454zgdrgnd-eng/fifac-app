@@ -48,4 +48,16 @@ export function isValidIban(v: string) {
 }
 
 /** Le joueur prévient le Président qu'il a payé (une notif, le Président vérifie et valide). */
-export const claimPayment = (what: string, how: 'revolut' | 'wero' | 'virement') => backend.rpc('claim_payment', { what, how });
+export const claimPayment = (what: string, how: 'revolut' | 'wero' | 'virement', target?: { kind: 'five' | 'tournoi'; id: string }) =>
+  backend.rpc('claim_payment', { what, how, kind: target?.kind ?? null, ref: target?.id ?? null });
+
+export interface PaymentClaim {
+  id: string;
+  user_id: string;
+  label: string;
+  method: 'revolut' | 'wero' | 'virement';
+  kind: 'five' | 'tournoi' | null;
+  ref_id: string | null;
+  status: 'validated' | 'refused' | null;
+  created_at: string;
+}

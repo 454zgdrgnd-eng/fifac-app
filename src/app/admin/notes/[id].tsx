@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AfterFiveSteps } from '@/components/after-five-steps';
 import { Button, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
@@ -18,7 +19,6 @@ export default function NotesFive() {
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [absent, setAbsent] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
   const me = useLoad(getMe);
 
   if (!ok || !data?.b) return <Loading />;
@@ -37,8 +37,8 @@ export default function NotesFive() {
       });
       await saveRatings(id, notes);
       toast('Notes enregistrées ✅', 'Elles comptent pour FIFAC Manager.');
-      // Le Président enchaîne sur l'équipe de la semaine (préparée avec les meilleures notes) ; un admin a fini
-      if (me.data?.isAdmin) setSaved(true);
+      // Le Président enchaîne directement sur l'équipe de la semaine (préparée avec les meilleures notes) ; un admin a fini
+      if (me.data?.isAdmin) router.replace(`/admin/equipe-semaine?five=${id}`);
       else router.back();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -49,6 +49,7 @@ export default function NotesFive() {
 
   return (
     <Screen>
+      {!!me.data?.isAdmin && <AfterFiveSteps step={1} />}
       <T style={{ color: C.muted, textTransform: 'capitalize' }}>{fmtFiveDate(b.five.date)}</T>
       <T variant="small" style={{ color: C.muted }}>
         Note de 0 à 10. Touche « absent ? » pour un inscrit qui n&apos;est pas venu : il aura 0 dans FIFAC Manager.
@@ -83,16 +84,6 @@ export default function NotesFive() {
         })}
       </Card>
       <Button title="Enregistrer les notes" icon="checkmark" onPress={save} loading={busy} disabled={!b.confirmed.length} />
-      {saved && (
-        <Card gold style={{ gap: S.sm }}>
-          <T style={{ fontWeight: '800' }}>⭐ Et maintenant, la TOTW ?</T>
-          <T variant="small" style={{ color: C.muted }}>
-            L&apos;équipe de la semaine est préparée avec les 6 meilleures notes (5 titulaires + 1 remplaçant). Tu pourras tout changer
-            avant de publier.
-          </T>
-          <Button title="Créer l'équipe de la semaine" icon="star" onPress={() => router.replace(`/admin/equipe-semaine?five=${id}`)} />
-        </Card>
-      )}
     </Screen>
   );
 }

@@ -23,6 +23,15 @@ export async function liftSubject(uri: string): Promise<string | null> {
   }
 }
 
+/** Le détourage est possible sur ce téléphone (iPhone récent, appli installée avec le module natif). */
+export function canLift() {
+  try {
+    return !!native?.isAvailable();
+  } catch {
+    return false;
+  }
+}
+
 /** Retire les marges transparentes d'une photo déjà détourée. Null si ce n'est pas possible. */
 export async function trimCutout(uri: string): Promise<string | null> {
   try {

@@ -3,14 +3,15 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { FutCard, KEEPER_STAT_LABELS, STAT_LABELS } from '@/components/fut-card';
-import { Button, Card, Chips, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getCareers, nickOf, type Career } from '@/lib/career';
-import type { AdminRow, CardType, Legacy } from '@/lib/types';
-import { CARD_KINDS, cardRating, kindOfType } from '@/lib/cards';
+import type { AdminRow, Legacy } from '@/lib/types';
+import { CARD_KINDS, cardRating } from '@/lib/cards';
+import { revealCard, setRevealPhoto } from '@/lib/reveals';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 import { loadAdminIds } from '@/lib/president';
 import { archivePlayers, getArchived, unarchivePlayers } from '@/lib/archive';
@@ -67,10 +68,6 @@ function Editor({
   phone: string;
 }) {
   const [phone, setPhone] = useState(savedPhone);
-  const { data: types } = useLoad(() => backend.list<CardType>('card_types', { order: { column: 'sort' } }).catch(() => [] as CardType[]));
-  const [giveOpen, setGiveOpen] = useState(false);
-  const [giveType, setGiveType] = useState<string | null>(null);
-  const [givePeriod, setGivePeriod] = useState('');
   const [titles, setTitles] = useState(String(past?.titles ?? 0));
   const [awards, setAwards] = useState(String(past?.awards ?? 0));
   const [rating, setRating] = useState(String(c.rating));
@@ -155,75 +152,51 @@ function Editor({
       <Card style={{ gap: S.sm }}>
         <T variant="label">Ses cartes spéciales · {c.cards.length}</T>
         <T variant="small" style={{ color: C.muted }}>
-          Données automatiquement (équipe de la semaine, joueur du mois, titres, récompenses, sélection, saison). Leur note suit celle de sa
-          carte.
+          Préparées à chaque publication (équipe de la semaine, joueur du mois, titres, récompenses, sélection, saison). Tu les révèles dans
+          « Cartes à révéler ». Leur note suit celle de sa carte.
         </T>
-        {!c.cards.length && (
+        {!c.cards.length && !c.pendingCards.length && (
           <T variant="small" style={{ color: C.muted }}>
             Aucune pour l&apos;instant.
           </T>
         )}
-        {c.cards.map((x) => (
-          <Row key={x.id} style={{ justifyContent: 'space-between' }}>
+        {[...c.pendingCards, ...c.cards].map((x) => (
+          <Row key={x.id} style={{ justifyContent: 'space-between', gap: S.sm }}>
             <View style={{ flex: 1 }}>
               <T style={{ fontWeight: '700' }}>
-                {x.custom?.name ?? CARD_KINDS[x.kind].name} · {cardRating(c.rating, x.kind)}
+                {CARD_KINDS[x.kind].name} · {cardRating(c.rating, x.kind)}
+                {x.status === 'pending' ? ' · à révéler' : ''}
               </T>
               <T variant="small" style={{ color: C.muted }}>
                 {x.period}
+                {x.photo && /\.png($|\?)/i.test(x.photo) ? ' · photo propre' : ''}
               </T>
             </View>
-            {x.id.startsWith('sp-') && (
+            <Text
+              style={{ color: C.gold, fontSize: 13 }}
+              onPress={async () => {
+                try {
+                  if (await setRevealPhoto(x.revealKey!)) reload();
+                } catch (e) {
+                  toast('Photo', e instanceof Error ? e.message : String(e));
+                }
+              }}>
+              📷 Photo
+            </Text>
+            {x.status === 'pending' && (
               <Text
-                style={{ color: C.live, fontSize: 13 }}
-                onPress={() =>
-                  confirm('Retirer cette carte ?', `${x.custom?.name ?? CARD_KINDS[x.kind].name} · ${x.period}`, async () => {
-                    await backend.remove('special_cards', x.id.slice(3));
-                    reload();
-                  })
-                }>
-                Retirer
+                style={{ color: C.gold, fontSize: 13, fontWeight: '800' }}
+                onPress={async () => {
+                  await revealCard(x.revealKey!);
+                  toast('Carte révélée 🃏');
+                  reload();
+                }}>
+                Révéler
               </Text>
             )}
           </Row>
         ))}
       </Card>
-
-      {/* Cas exceptionnel : une carte donnée à la main (la note suit toujours celle de sa carte) */}
-      {!giveOpen ? (
-        <Button title="Donner une carte exceptionnelle" icon="sparkles-outline" variant="ghost" onPress={() => setGiveOpen(true)} />
-      ) : (
-        <Card style={{ gap: S.md }}>
-          <T variant="label">Carte exceptionnelle</T>
-          <Chips value={giveType} onChange={setGiveType} options={(types ?? []).map((t) => ({ value: t.id, label: t.name }))} />
-          <Field label="Période" value={givePeriod} onChangeText={setGivePeriod} placeholder="Décembre 2026, Copa Karim 2027…" />
-          <Button
-            title="Donner la carte"
-            icon="sparkles-outline"
-            disabled={!giveType || !givePeriod.trim()}
-            onPress={async () => {
-              try {
-                const kind = kindOfType(giveType!);
-                await backend.insert('special_cards', {
-                  type_id: giveType,
-                  player_key: c.profile.id,
-                  player_name: c.cardName,
-                  period: givePeriod.trim(),
-                  rating: cardRating(c.rating, kind),
-                  photo_url: null,
-                  created_at: new Date().toISOString(),
-                });
-                toast('Carte donnée', `${types?.find((t) => t.id === giveType)?.name} · ${givePeriod.trim()}`);
-                setGivePeriod('');
-                setGiveOpen(false);
-                reload();
-              } catch (e) {
-                toast('Erreur', e instanceof Error ? e.message : String(e));
-              }
-            }}
-          />
-        </Card>
-      )}
 
       {c.hasAccount && (
         <Card style={{ gap: S.md }}>

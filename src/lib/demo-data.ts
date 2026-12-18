@@ -106,6 +106,7 @@ export interface DemoDb {
   pay_settings: Record<string, unknown>[];
   payment_claims: Record<string, unknown>[];
   season_teams: import('./types').SeasonTeam[];
+  card_reveals: import('./cards').CardReveal[];
   callup_players: CallupPlayer[];
 }
 
@@ -567,6 +568,7 @@ export function createDemoDb(): DemoDb {
     pay_settings: [],
     payment_claims: [],
     season_teams: [],
+    card_reveals: [],
     callup_players: [],
     monthly_awards: [
       {

@@ -780,6 +780,7 @@ export function createRealDb(): DemoDb {
     pay_settings: [],
     payment_claims: [],
     season_teams: [],
+    card_reveals: [],
     callup_players: [],
   };
 }

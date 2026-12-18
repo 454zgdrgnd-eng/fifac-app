@@ -65,7 +65,8 @@ export type TableName =
   | 'archived_players'
   | 'pay_settings'
   | 'payment_claims'
-  | 'season_teams';
+  | 'season_teams'
+  | 'card_reveals';
 
 type Row = Record<string, unknown>;
 

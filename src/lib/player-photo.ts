@@ -4,7 +4,7 @@ import { backend, FriendlyError } from './backend';
 import { dataVersion } from './data-version';
 import { setBusy } from './busy';
 import { normName } from './names';
-import { liftSubject, trimCutout } from './subject-lift';
+import { canLift, liftSubject, trimCutout } from './subject-lift';
 import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
 let picking = false;
@@ -35,6 +35,11 @@ export async function pickPlayerCardData(kind: 'avatar' | 'joueur'): Promise<str
     setBusy(kind === 'joueur' ? 'Détourage du joueur…' : 'Envoi de la photo…');
     const lifted = kind === 'joueur' ? await liftSubject(a.uri) : null;
     if (lifted) return await backend.upload('photos', `${me}/${kind}-${Date.now()}-trim.png`, lifted, 'image/png');
+    // Sur iPhone, une carte ne prend que des photos détourées : on le dit au lieu d'enregistrer une photo qui ne s'afficherait pas
+    if (kind === 'joueur' && canLift())
+      throw new FriendlyError(
+        'Détourage impossible. Choisis une photo où le joueur est seul, bien visible, en entier ou jusqu’à la taille.',
+      );
     const mime = a.mimeType ?? 'image/jpeg';
     const ext = mime.includes('png') ? 'png' : mime.includes('heic') ? 'heic' : 'jpg';
     return await backend.upload('photos', `${me}/${kind}-${Date.now()}.${ext}`, a.uri, mime);
@@ -101,14 +106,16 @@ export const setCardStats = (key: string, rating: number | null, stats: number[]
   backend.upsert('player_cards', { id: key, rating, stats });
 
 /**
- * Photos pour l'équipe de la semaine et les joueurs du mois : la photo de carte détourée (président) seulement.
- * Jamais la photo de profil (selfie, photo de groupe…) : sans photo détourée, la carte montre une silhouette.
+ * Photos des petites bulles rondes (équipe de la semaine, joueurs du mois) : la photo de profil du joueur,
+ * sinon sa photo de carte. Les cartes FUT, elles, n'affichent que les photos détourées.
  */
 export async function avatarMap() {
-  const cards = await cardPhotoMap();
-  const map = new Map<string, string>();
-  cards.forEach((url, key) => {
-    if (/\.png($|\?)/i.test(url)) map.set(key, url);
+  const [profiles, cards] = await Promise.all([backend.list<Profile>('profiles').catch(() => [] as Profile[]), cardPhotoMap()]);
+  const map = new Map<string, string>(cards);
+  profiles.forEach((p) => {
+    if (!p.avatar_url) return;
+    map.set(p.id, p.avatar_url);
+    if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
   });
   return map;
 }

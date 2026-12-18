@@ -100,6 +100,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
           label="Payer maintenant"
           price={five.price}
           what={`Five ${new Date(five.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`}
+          target={{ kind: 'five', id: five.id }}
         />
       )}
 

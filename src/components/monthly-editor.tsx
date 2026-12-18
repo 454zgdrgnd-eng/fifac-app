@@ -8,7 +8,8 @@ import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { monthLabel, pickPlayerCardData } from '@/lib/player-photo';
-import type { MonthlyAward } from '@/lib/types';
+import type { Five, FiveRating, MonthlyAward } from '@/lib/types';
+import { getCareersCached } from '@/lib/career';
 import { Avatar } from './avatar';
 import { PlayerNameInput } from './profile-picker';
 import { Button, Card, Chips, Field, Row, SectionTitle, T } from './ui';
@@ -23,6 +24,14 @@ const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 export function MonthlyEditor() {
   const rows = useLoad(() => backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }));
   const weekly = useLoad(getWeeklyTeams);
+  const notes = useLoad(async () => {
+    const [ratings, fives, careers] = await Promise.all([
+      backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
+      backend.list<Five>('fives').catch(() => [] as Five[]),
+      getCareersCached().catch(() => []),
+    ]);
+    return { ratings, fives, careers };
+  });
   const now = new Date();
   const months = [monthOf(now), monthOf(new Date(now.getFullYear(), now.getMonth() - 1, 1))];
   const [month, setMonth] = useState(months[0]);
@@ -37,7 +46,22 @@ export function MonthlyEditor() {
   };
   const set = (c: Cat, patch: Partial<Pick>) => setPicks((ps) => ({ ...ps, [c]: { ...current(c), ...patch } }));
 
-  // Suggestions : les plus sélectionnés dans l'équipe de la semaine ce mois-ci (gardien : au poste de gardien)
+  // Suggestion : la meilleure moyenne des notes des fives du mois (au moins 2 fives ; gardien : poste de gardien)
+  const best = (c: Cat) => {
+    if (!notes.data) return null;
+    const { ratings, fives, careers } = notes.data;
+    const ids = new Set(fives.filter((f) => f.date.slice(0, 7) === month).map((f) => f.id));
+    const by = new Map<string, number[]>();
+    ratings.filter((r) => ids.has(r.five_id)).forEach((r) => by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.rating]));
+    const list = [...by.entries()]
+      .map(([uid, rs]) => ({ c: careers.find((x) => x.profile.id === uid), avg: rs.reduce((a, b) => a + b, 0) / rs.length, n: rs.length }))
+      .filter((x) => x.c && x.n >= 2 && (c === 'joueur' ? x.c.profile.position !== 'Gardien' : x.c.profile.position === 'Gardien'))
+      .sort((a, b) => b.avg - a.avg || b.n - a.n);
+    const top = list[0];
+    return top?.c ? { name: top.c.cardName, profile_id: top.c.profile.id, avg: top.avg, n: top.n } : null;
+  };
+
+  // Sinon : les plus sélectionnés dans l'équipe de la semaine ce mois-ci (gardien : au poste de gardien)
   const suggest = (c: Cat) => {
     const n = new Map<string, number>();
     (weekly.data ?? [])
@@ -101,6 +125,7 @@ export function MonthlyEditor() {
         {(['joueur', 'gardien'] as Cat[]).map((c) => {
           const p = current(c);
           const sug = suggest(c);
+          const top = best(c);
           return (
             <View key={c} style={{ gap: 6 }}>
               <PlayerNameInput
@@ -109,7 +134,14 @@ export function MonthlyEditor() {
                 profileId={p.profile_id}
                 onChange={(name, pid) => set(c, { name, profile_id: pid })}
               />
-              {!!sug.length && !p.name && (
+              {!!top && !p.name && (
+                <Pressable onPress={() => set(c, { name: top.name, profile_id: top.profile_id })}>
+                  <T variant="small" style={{ color: C.gold }}>
+                    💡 Suggestion : {top.name} · moyenne {top.avg.toFixed(1).replace('.', ',')}/10 sur {top.n} fives — touche pour choisir
+                  </T>
+                </Pressable>
+              )}
+              {!top && !!sug.length && !p.name && (
                 <T variant="small" style={{ color: C.muted }}>
                   Les plus sélectionnés ce mois-ci : {sug.map(([n, k]) => `${n} (${k})`).join(', ')}
                 </T>

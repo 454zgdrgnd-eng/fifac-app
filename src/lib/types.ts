@@ -186,6 +186,7 @@ export interface Profile {
   pseudo: string;
   position: Position | null;
   avatar_url?: string | null; // photo de profil
+  birthday?: string | null; // « JJ-MM » (sans l'année)
   /** Nom du joueur dans l'historique (forme normalisée) : relie le compte à son palmarès d'avant l'appli. */
   player_key?: string | null;
   /** Date d'acceptation des règles de la communauté (obligatoire pour publier). */

@@ -116,6 +116,26 @@ export default function AdminSaison() {
     });
   };
 
+  const cancelAwards = () =>
+    confirm(
+      'Annuler la publication ?',
+      `Les récompenses de la saison ${season} sont retirées, et les cartes disparaissent des profils. La notif déjà envoyée ne peut pas être rappelée.`,
+      async () => {
+        for (const a of data.awards.filter((x) => x.season === season && AWARDS.some((w) => w.title === x.title)))
+          await backend.remove('season_awards', a.id);
+        setEdits({});
+        toast('Publication annulée');
+        reload();
+      },
+    );
+  const cancelToty = () =>
+    confirm('Annuler la TOTY ?', `La Team of the Year ${season} est retirée, avec ses cartes.`, async () => {
+      if (totyDone) await backend.remove('season_teams', totyDone.id);
+      setTotyEdits({});
+      toast('TOTY annulée');
+      reload();
+    });
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
@@ -138,6 +158,9 @@ export default function AdminSaison() {
             />
           ))}
           <Button title="Publier les récompenses" icon="trophy" onPress={saveAwards} loading={busy} />
+          {AWARDS.some((_, i) => published(i)) && (
+            <Button title="Annuler la publication" icon="arrow-undo" variant="danger" onPress={cancelAwards} />
+          )}
         </Card>
 
         <Card style={{ gap: S.md }}>
@@ -152,6 +175,7 @@ export default function AdminSaison() {
             />
           ))}
           <Button title={totyDone ? 'Corriger la TOTY' : 'Publier la TOTY'} icon="planet" onPress={saveToty} loading={busy} />
+          {!!totyDone && <Button title="Annuler la TOTY" icon="arrow-undo" variant="danger" onPress={cancelToty} />}
         </Card>
       </Screen>
     </KeyboardAvoidingView>

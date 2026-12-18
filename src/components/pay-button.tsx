@@ -22,7 +22,18 @@ const copy = async (value: string, what: string) => {
  * Bouton « Payer » : trois façons de payer la FIFAC (Revolut, Wero, virement),
  * puis « J'ai payé » qui prévient le Président (c'est lui qui valide).
  */
-export function PayButton({ label, price, what }: { label: string; price?: string | null; what: string }) {
+export function PayButton({
+  label,
+  price,
+  what,
+  target,
+}: {
+  label: string;
+  price?: string | null;
+  what: string;
+  /** Ce qu'il paie : le Président valide alors en un geste. */
+  target?: { kind: 'five' | 'tournoi'; id: string };
+}) {
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<Method | null>(null);
   const [sent, setSent] = useState(false);
@@ -40,7 +51,7 @@ export function PayButton({ label, price, what }: { label: string; price?: strin
 
   const claim = async () => {
     try {
-      await claimPayment(reference, method ?? 'revolut');
+      await claimPayment(reference, method ?? 'revolut', target);
       setSent(true);
       toast('Le Président est prévenu ✅', 'Il vérifie et te passe en « Payé ».');
     } catch (e) {

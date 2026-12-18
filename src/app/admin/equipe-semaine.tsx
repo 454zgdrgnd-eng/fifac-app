@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AfterFiveSteps } from '@/components/after-five-steps';
 import { Avatar } from '@/components/avatar';
 import { MonthlyEditor } from '@/components/monthly-editor';
 import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
@@ -115,6 +116,11 @@ export default function AdminEquipeSemaine() {
       else await backend.insert('weekly_teams', row);
       unarchiveNames(draft.players.filter((p) => p.name !== '—')); // dans la TOTW : ils sortent des archives
       toast(editing ? 'Équipe modifiée ✅' : 'Équipe de la semaine publiée 🔥');
+      // Parcours « Après le five » : on enchaîne sur les cartes TOTW à révéler
+      if (!editing && five) {
+        router.replace(`/admin/cartes-a-reveler?five=${five}`);
+        return;
+      }
       reset();
       reload();
       rawLoad.reload();
@@ -128,6 +134,7 @@ export default function AdminEquipeSemaine() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
+        {!!five && !editing && <AfterFiveSteps step={2} />}
         <Card gold style={{ gap: S.md }}>
           <T variant="label" style={{ color: C.gold }}>
             {editing ? 'Modifier l’équipe' : 'Nouvelle équipe de la semaine'}

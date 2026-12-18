@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } fro
 import { Avatar } from '@/components/avatar';
 
 import { CareerView } from '@/components/career-view';
+import { MySeason } from '@/components/my-season';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { DEMO_MODE, REVIEW_EMAIL } from '@/config';
 import { C, S } from '@/constants/theme';
@@ -20,6 +21,7 @@ import { getCareers } from '@/lib/career';
 import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
 import { isValidPhone, savePhone } from '@/lib/phone';
+import { cleanBirthday, showBirthday } from '@/lib/birthday';
 
 export default function ProfilTab() {
   const me = useLoad(getMe);
@@ -149,6 +151,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   const [last, setLast] = useState('');
   const [pseudo, setPseudo] = useState('');
   const [phone, setPhone] = useState('');
+  const [birthday, setBirthday] = useState('');
   const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +163,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
     last.trim().length >= 2 &&
     pseudo.trim().length >= 2 &&
     isValidPhone(phone) &&
+    (!birthday.trim() || !!cleanBirthday(birthday)) &&
     (!needCode || invite.trim().length > 0) &&
     rules;
 
@@ -170,7 +174,13 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
     try {
       if (needCode) await backend.rpc('redeem_invite', { code: invite.trim() });
       const p = await checkPseudo(pseudo, me.userId);
-      await backend.upsert('profiles', { id: me.userId, pseudo: p, position, rules_accepted_at: new Date().toISOString() });
+      await backend.upsert('profiles', {
+        id: me.userId,
+        pseudo: p,
+        position,
+        birthday: cleanBirthday(birthday),
+        rules_accepted_at: new Date().toISOString(),
+      });
       await backend.upsert('profile_identities', { id: me.userId, first_name: first.trim(), last_name: last.trim() });
       await savePhone(me.userId, phone);
       await linkHistory(me.userId, first.trim(), last.trim()).catch(() => null);
@@ -226,6 +236,17 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
         <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
           Privé : seuls toi et le Président le voyez. Il sert à l&apos;organisation (inscriptions, paiements).
         </T>
+        <Field
+          label="Anniversaire (jour/mois, facultatif)"
+          value={birthday}
+          onChangeText={setBirthday}
+          placeholder="07/03"
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+        />
+        <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+          Juste le jour et le mois, sans l&apos;année : la FIFAC te le souhaitera 🎂
+        </T>
         <Field label="Pseudo (visible par tous)" value={pseudo} onChangeText={setPseudo} maxLength={20} placeholder="Ex. ElMago" />
         <View style={{ gap: S.sm }}>
           <T variant="small" style={{ color: C.muted }}>
@@ -266,6 +287,8 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
   const [editing, setEditing] = useState(false);
   const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
   const [phone, setPhone] = useState(me.phone ?? '');
+  const [bday, setBday] = useState(showBirthday(me.profile?.birthday));
+  const [bdaySaved, setBdaySaved] = useState(false);
   const [position, setPosition] = useState<Position | null>(me.profile?.position ?? null);
   const c = careers.data?.find((x) => x.profile.id === me.userId);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -285,7 +308,8 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
   const save = async () => {
     try {
       const p = await checkPseudo(pseudo, me.userId!);
-      await backend.update('profiles', me.userId!, { pseudo: p, position });
+      if (bday.trim() && !cleanBirthday(bday)) return toast('Anniversaire', 'Écris le jour et le mois, par exemple 07/03.');
+      await backend.update('profiles', me.userId!, { pseudo: p, position, birthday: cleanBirthday(bday) });
       if (phone.trim() !== (me.phone ?? '')) await savePhone(me.userId!, phone);
       setEditing(false);
       onChange();
@@ -329,6 +353,38 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         </View>
       </Row>
 
+      {/* Demandé une fois : l'anniversaire (jour et mois) */}
+      {!editing && !me.profile?.birthday && !bdaySaved && (
+        <Card gold style={{ gap: S.sm }}>
+          <T style={{ fontWeight: '800' }}>🎂 C&apos;est quand ton anniversaire ?</T>
+          <T variant="small" style={{ color: C.muted }}>
+            Juste le jour et le mois. Ce jour-là, toute la FIFAC te le souhaitera.
+          </T>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="Jour/mois"
+                value={bday}
+                onChangeText={setBday}
+                placeholder="07/03"
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+              />
+            </View>
+            <Button
+              title="OK"
+              disabled={!cleanBirthday(bday)}
+              onPress={async () => {
+                await backend.update('profiles', me.userId!, { birthday: cleanBirthday(bday) });
+                setBdaySaved(true);
+                toast('Noté 🎂', 'La FIFAC ne l’oubliera pas.');
+                onChange();
+              }}
+            />
+          </Row>
+        </Card>
+      )}
+
       {editing && (
         <Card style={{ gap: S.md }}>
           <Field label="Pseudo" value={pseudo} onChangeText={setPseudo} maxLength={20} />
@@ -339,6 +395,14 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
             placeholder="06 12 34 56 78"
             keyboardType="phone-pad"
             autoComplete="tel"
+          />
+          <Field
+            label="Anniversaire (jour/mois)"
+            value={bday}
+            onChangeText={setBday}
+            placeholder="07/03"
+            keyboardType="numbers-and-punctuation"
+            maxLength={5}
           />
           <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
           <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2 || !isValidPhone(phone)} />
@@ -372,6 +436,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
       )}
 
       {c ? <CareerView c={c} own /> : <Loading />}
+      {!!c && !!me.userId && <MySeason c={c} userId={me.userId} />}
 
       <Button title="Voir le Hall of Fame" icon="star-outline" variant="ghost" onPress={() => router.push('/hall-of-fame')} />
     </Screen>

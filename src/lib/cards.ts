@@ -26,6 +26,8 @@ export type CardKind =
 
 /** Les cartes ne remontent pas l'historique : seulement ce qui se passe depuis le lancement de l'appli. */
 export const CARDS_SINCE = '2026-12-15';
+/** Cartes gagnées avant cette date : déjà visibles. Après : le Président les révèle (ou les ignore). */
+export const REVEAL_SINCE = '2026-12-18';
 
 /**
  * Apparence d'une carte spéciale :
@@ -228,7 +230,22 @@ export interface EarnedCard {
   /** Carte exceptionnelle donnée à la main : son type (nom, couleur, icône). */
   custom?: CardType | null;
   photo?: string | null;
+  /** Identifiant de la révélation : « clé du joueur|id de la carte ». */
+  revealKey?: string;
+  /** visible (révélée), en attente (le Président doit la révéler) ou ignorée. */
+  status?: 'revealed' | 'pending' | 'ignored';
 }
+
+/** Ligne de révélation d'une carte (président). */
+export interface CardReveal {
+  id: string;
+  status: 'revealed' | 'ignored' | null;
+  photo_url: string | null;
+  revealed_at: string | null;
+}
+
+/** Une carte est-elle visible sans révélation ? (cartes d'avant les révélations, et saison 2025) */
+export const autoRevealed = (c: EarnedCard) => c.kind !== 'potm' && c.kind !== 'gotm' && c.at.slice(0, 10) < REVEAL_SINCE;
 
 /** Note d'une carte spéciale : la note de base du joueur + le bonus du type (99 maximum). */
 export const cardRating = (base: number, kind: CardKind) => Math.min(99, base + CARD_KINDS[kind].bonus);

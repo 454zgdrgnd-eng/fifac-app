@@ -12,6 +12,7 @@ import { normName } from '@/lib/names';
 import { getPhones, isValidPhone, openWhatsApp, relanceMessage, withArticle } from '@/lib/phone';
 import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import { ClaimsBox } from '@/components/claims-box';
 import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
 import type { Five, Identity, Registration, Tournament } from '@/lib/types';
 
@@ -190,6 +191,7 @@ export default function AdminInscriptions() {
 
   return (
     <Screen refreshing={base.refreshing} onRefresh={reload}>
+      <ClaimsBox onChange={reload} />
       <Chips value={ev?.key ?? null} onChange={setPicked} options={base.data.evs.map((e) => ({ value: e.key, label: e.label }))} />
 
       <Row style={{ gap: S.md }}>

@@ -3,7 +3,7 @@ import { backend } from './backend';
 import { displayName, normName } from './names';
 import { cardDataMap, monthLabel } from './player-photo';
 import { isEightVsEight as isEight, isFinal } from './api';
-import { CARDS_SINCE, kindOfType, type CardKind, type EarnedCard } from './cards';
+import { autoRevealed, CARDS_SINCE, kindOfType, type CardKind, type CardReveal, type EarnedCard } from './cards';
 import { dataVersion } from './data-version';
 import { withoutTest } from './test-competition';
 import type {
@@ -51,8 +51,10 @@ export interface Career {
   realName: string | null;
   /** Photo de la carte : posée par le président seul. */
   photo: string | null;
-  /** Cartes spéciales gagnées (automatiques + exceptionnelles), de la plus prestigieuse à la moins rare. */
+  /** Cartes spéciales visibles (révélées par le Président, ou d'avant les révélations). */
   cards: EarnedCard[];
+  /** Cartes préparées, pas encore révélées ni ignorées (visibles par le Président seulement). */
+  pendingCards: EarnedCard[];
 }
 
 export { normName };
@@ -77,6 +79,7 @@ export async function getCareers(): Promise<Career[]> {
     callups,
     callupPlayers,
     seasonTeams,
+    reveals,
   ] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Player>('players'),
@@ -95,7 +98,9 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<Callup>('callups').catch(() => [] as Callup[]),
     backend.list<CallupPlayer>('callup_players').catch(() => [] as CallupPlayer[]),
     backend.list<SeasonTeam>('season_teams').catch(() => [] as SeasonTeam[]),
+    backend.list<CardReveal>('card_reveals').catch(() => [] as CardReveal[]),
   ]);
+  const revealOf = new Map(reveals.map((r) => [r.id, r]));
   // La compétition de test (mode arbitre) ne compte jamais
   const { players, teams, tournaments, matches, goals, awards } = withoutTest({
     tournaments: allTournaments,
@@ -347,12 +352,19 @@ export async function getCareers(): Promise<Career[]> {
       });
     // Une même carte n'est comptée qu'une fois (ex. TOTW donnée aussi à la main)
     const seen = new Set<string>();
-    const unique = cards.filter((c) => {
-      const k = `${c.kind}|${c.period}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
+    const unique = cards
+      .filter((c) => {
+        const k = `${c.kind}|${c.period}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map((c): EarnedCard => {
+        const revealKey = `${key}|${c.id}`;
+        const r = revealOf.get(revealKey);
+        const status = r?.status === 'ignored' ? 'ignored' : r?.status === 'revealed' || autoRevealed(c) ? 'revealed' : 'pending';
+        return { ...c, revealKey, status, photo: r?.photo_url ?? c.photo };
+      });
 
     return {
       profile: e.profile,
@@ -381,7 +393,8 @@ export async function getCareers(): Promise<Career[]> {
       realName: realNameOf.get(key) || null,
       photo: avatars.get(key)?.url ?? null,
       stats: avatars.get(key)?.stats ?? null,
-      cards: unique,
+      cards: unique.filter((c) => c.status === 'revealed'),
+      pendingCards: unique.filter((c) => c.status === 'pending'),
     };
   });
 }

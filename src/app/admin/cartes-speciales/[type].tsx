@@ -1,76 +1,77 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { CardValuesEditor, fromValues, toValues, type CardValues } from '@/components/card-values';
+import { CareerCard } from '@/components/fut-card';
 import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { backend } from '@/lib/backend';
+import { giveCards, removeEarned } from '@/lib/card-admin';
 import { getCareers, nickOf, type Career } from '@/lib/career';
+import { CARD_KINDS, type CardKind, type EarnedCard } from '@/lib/cards';
 import { success, tap } from '@/lib/haptics';
-import type { CardType, SpecialCard } from '@/lib/types';
+import { monthLabel } from '@/lib/player-photo';
 
-/** Donner une carte spéciale : la période, les joueurs cochés, et la note de chacun. */
+/**
+ * Donner une carte : on coche un ou plusieurs joueurs (le GOAT : un seul).
+ * Chaque carte a sa propre note et ses stats, reprises de la carte or et modifiables.
+ */
 export default function DonnerCarte() {
   const ok = useAdminGuard();
   const { type } = useLocalSearchParams<{ type: string }>();
-  const { data, reload } = useLoad(async () => {
-    const [types, cards, careers] = await Promise.all([
-      backend.list<CardType>('card_types'),
-      backend.list<SpecialCard>('special_cards', { order: { column: 'created_at', ascending: false } }),
-      getCareers(),
-    ]);
-    return { t: types.find((x) => x.id === type) ?? null, cards: cards.filter((c) => c.type_id === type), careers };
-  }, [type]);
-  const [period, setPeriod] = useState('');
+  const kind = type as CardKind;
+  const info = CARD_KINDS[kind];
+  const { data, reload } = useLoad(getCareers);
+  const [period, setPeriod] = useState(() => monthLabel(new Date().toISOString().slice(0, 7)));
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Record<string, string>>({}); // clé joueur -> note
+  const [picked, setPicked] = useState<Record<string, CardValues>>({});
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!ok || !data) return <Loading />;
-  const t = data.t;
-  if (!t) return <Loading />;
+  if (!ok || !data || !info) return <Loading />;
 
+  const single = kind === 'goat';
   const n = q.trim().toLowerCase();
   const hay = (c: Career) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase();
-  const list = data.careers
-    .filter((c) => !n || hay(c).includes(n))
+  const list = data
+    .filter((c) => c.profile.id in picked || (!!n && hay(c).includes(n)) || !n)
     .sort((a, b) => Number(!(a.profile.id in picked)) - Number(!(b.profile.id in picked)) || a.cardName.localeCompare(b.cardName, 'fr'));
-  const count = Object.keys(picked).length;
+  const chosen = data.filter((c) => c.profile.id in picked);
+  const first = chosen[0];
 
-  const toggle = (key: string, rating: number) => {
+  const toggle = (c: Career) => {
     tap();
     setPicked((p) => {
-      const next = { ...p };
-      if (key in next) delete next[key];
-      else next[key] = String(Math.min(99, rating + 2));
-      return next;
+      if (c.profile.id in p) {
+        const next = { ...p };
+        delete next[c.profile.id];
+        return next;
+      }
+      const v = toValues(c.rating, c.stats);
+      return single ? { [c.profile.id]: v } : { ...p, [c.profile.id]: v };
     });
+    setOpen(c.profile.id);
   };
 
   const give = async () => {
-    if (!period.trim() || !count) return;
+    if (!chosen.length) return;
     setBusy(true);
     try {
-      for (const [key, r] of Object.entries(picked)) {
-        const c = data.careers.find((x) => x.profile.id === key);
-        const rating = Math.max(1, Math.min(99, parseInt(r, 10) || c?.rating || 60));
-        await backend.insert('special_cards', {
-          type_id: t.id,
-          player_key: key,
-          player_name: c?.cardName ?? key,
-          period: period.trim(),
-          rating,
-          photo_url: null,
-          created_at: new Date().toISOString(),
-        });
-      }
+      await giveCards(
+        kind,
+        chosen.map((c) => {
+          const v = fromValues(picked[c.profile.id]);
+          return { key: c.profile.id, name: c.cardName, rating: v.rating ?? c.rating, stats: v.stats };
+        }),
+        info.monthly ? period : null,
+      );
       success();
-      toast('Cartes données', `${count} carte${count > 1 ? 's' : ''} « ${t.name} » · ${period.trim()}`);
+      toast('Cartes prêtes 🃏', `${chosen.length} carte${chosen.length > 1 ? 's' : ''} ${info.name} à révéler`);
       setPicked({});
-      reload();
+      router.push('/admin/cartes-a-reveler');
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
     } finally {
@@ -78,78 +79,116 @@ export default function DonnerCarte() {
     }
   };
 
-  const periods = [...new Set(data.cards.map((c) => c.period))];
+  // Cartes de ce type déjà données (à la main)
+  const given: { c: Career; card: EarnedCard }[] = data.flatMap((c) =>
+    [...c.pendingCards, ...c.allCards].filter((x) => x.kind === kind && x.source === 'manual').map((card) => ({ c, card })),
+  );
+  const preview = first ? fromValues(picked[first.profile.id]) : null;
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: t.name }} />
+      <Stack.Screen options={{ title: info.name }} />
+      {first && preview && (
+        <View style={{ alignItems: 'center' }}>
+          <CareerCard
+            c={first}
+            width={200}
+            card={{
+              uid: 'apercu',
+              kind,
+              period: info.monthly ? period : null,
+              label: '',
+              at: new Date().toISOString(),
+              revealedAt: null,
+              rating: preview.rating ?? first.rating,
+              stats: preview.stats,
+              status: 'pending',
+              source: 'manual',
+              season: null,
+            }}
+          />
+        </View>
+      )}
       <Card style={{ gap: S.md }}>
-        <Field label="Période" value={period} onChangeText={setPeriod} placeholder="Ex. Semaine du 10 déc., Novembre 2026, CDM 6" />
+        {info.monthly && <Field label="Mois sur la carte" value={period} onChangeText={setPeriod} placeholder="Décembre 2026" />}
+        {single && (
+          <T variant="small" style={{ color: C.gold }}>
+            Une seule personne peut être GOAT : à la révélation, l&apos;ancien GOAT perd la carte (elle reste dans l&apos;Album).
+          </T>
+        )}
         <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
         <T variant="small" style={{ color: C.muted }}>
-          Coche les joueurs. La note proposée est leur note +2 : tu peux la changer.
+          Coche {single ? 'le joueur' : 'les joueurs'}. Note et stats reprises de leur carte or : touche un joueur coché pour les changer.
         </T>
       </Card>
 
       <Card style={{ gap: 2, paddingVertical: S.sm }}>
         {list.map((c) => {
           const on = c.profile.id in picked;
+          const v = picked[c.profile.id];
           return (
-            <Pressable key={c.profile.id} onPress={() => toggle(c.profile.id, c.rating)} style={styles.row}>
-              <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? C.gold : C.faint} />
-              <Avatar name={c.cardName} url={c.photo} size={32} />
-              <Text style={[styles.name, on && { color: C.gold }]} numberOfLines={1}>
-                {c.cardName}
-                {!!nickOf(c) && <Text style={styles.nick}> · {nickOf(c)}</Text>}
-              </Text>
-              {on ? (
-                <TextInput
-                  value={picked[c.profile.id]}
-                  onChangeText={(v) => setPicked((p) => ({ ...p, [c.profile.id]: v }))}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  style={styles.note}
-                />
-              ) : (
-                <Text style={styles.base}>{c.rating}</Text>
+            <View key={c.profile.id}>
+              <Pressable onPress={() => (on ? setOpen(open === c.profile.id ? null : c.profile.id) : toggle(c))} style={styles.row}>
+                <Pressable onPress={() => toggle(c)} hitSlop={8}>
+                  <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? C.gold : C.faint} />
+                </Pressable>
+                <Avatar name={c.cardName} url={c.photo} size={32} />
+                <Text style={[styles.name, on && { color: C.gold }]} numberOfLines={1}>
+                  {c.cardName}
+                  {!!nickOf(c) && <Text style={styles.nick}> · {nickOf(c)}</Text>}
+                </Text>
+                <Text style={[styles.note, on && { color: C.gold }]}>{on ? (fromValues(v).rating ?? c.rating) : c.rating}</Text>
+              </Pressable>
+              {on && open === c.profile.id && (
+                <View style={styles.editor}>
+                  <CardValuesEditor
+                    value={v}
+                    onChange={(nv) => setPicked((p) => ({ ...p, [c.profile.id]: nv }))}
+                    position={c.position}
+                    kind={kind}
+                    ratingLabel={`Note de la carte ${info.short} (carte or : ${c.rating})`}
+                  />
+                </View>
               )}
-            </Pressable>
+            </View>
           );
         })}
       </Card>
 
       <Button
-        title={count ? `Donner ${count} carte${count > 1 ? 's' : ''}` : 'Coche des joueurs'}
+        title={chosen.length ? `Préparer ${chosen.length} carte${chosen.length > 1 ? 's' : ''}` : 'Coche des joueurs'}
         icon="gift-outline"
         onPress={give}
         loading={busy}
-        disabled={!count || !period.trim()}
+        disabled={!chosen.length || (!!info.monthly && !period.trim())}
       />
 
-      {periods.map((p) => (
-        <Card key={p} style={{ gap: 6 }}>
-          <T variant="label">{p}</T>
-          {data.cards
-            .filter((c) => c.period === p)
-            .map((c) => (
-              <Row key={c.id} style={{ justifyContent: 'space-between' }}>
-                <T>
-                  {c.player_name} · <Text style={{ color: C.gold, fontWeight: '900' }}>{c.rating}</Text>
-                </T>
-                <Text
-                  style={{ color: C.live, fontSize: 13 }}
-                  onPress={() =>
-                    confirm('Retirer cette carte ?', `${c.player_name} · ${p}`, async () => {
-                      await backend.remove('special_cards', c.id);
-                      reload();
-                    })
-                  }>
-                  Retirer
+      {given.length > 0 && (
+        <Card style={{ gap: 6 }}>
+          <T variant="label">Déjà données · {given.length}</T>
+          {given.map(({ c, card }) => (
+            <Row key={card.uid} style={{ justifyContent: 'space-between' }}>
+              <T style={{ flex: 1 }}>
+                {c.cardName} · <Text style={{ color: C.gold, fontWeight: '900' }}>{card.rating ?? c.rating}</Text>
+                <Text style={{ color: C.muted }}>
+                  {card.status === 'pending' ? ' · à révéler' : card.endedAt ? ' · ancienne' : ''}
+                  {card.period ? ` · ${card.period}` : ''}
                 </Text>
-              </Row>
-            ))}
+              </T>
+              <Text
+                style={{ color: C.live, fontSize: 13 }}
+                onPress={() =>
+                  confirm('Retirer cette carte ?', `${info.name} de ${c.cardName}`, async () => {
+                    await removeEarned(card);
+                    reload();
+                  })
+                }>
+                Retirer
+              </Text>
+            </Row>
+          ))}
         </Card>
-      ))}
+      )}
     </Screen>
   );
 }
@@ -158,16 +197,6 @@ const styles = StyleSheet.create({
   nick: { color: C.muted, fontWeight: '500', fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 6 },
   name: { flex: 1, color: C.text, fontSize: 15, fontWeight: '600' },
-  base: { color: C.faint, fontWeight: '800', width: 44, textAlign: 'center' },
-  note: {
-    width: 44,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.gold,
-    color: C.gold,
-    fontWeight: '900',
-    textAlign: 'center',
-    fontSize: 16,
-  },
+  note: { color: C.faint, fontWeight: '900', width: 36, textAlign: 'center', fontSize: 16 },
+  editor: { paddingLeft: 30, paddingBottom: S.md },
 });

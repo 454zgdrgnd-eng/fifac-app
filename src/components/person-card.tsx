@@ -1,11 +1,11 @@
 import type { Career } from '@/lib/career';
 import { findCareer } from '@/lib/career';
-import { cardRating, type CardKind } from '@/lib/cards';
-import { boostStats, FutCard } from './fut-card';
+import type { CardKind } from '@/lib/cards';
+import { TemplateCard } from './template-card';
 
 /**
  * Carte FUT d'un joueur cité dans l'équipe de la semaine ou les joueurs du mois.
- * Habillage du type demandé (TOTW, POTM…) ; la note = celle de sa carte + le bonus du type. Photo détourée seulement.
+ * Modèle du type demandé (TOTW, POTM…), avec la note et les stats de sa carte or. Photo détourée seulement.
  */
 export function PersonCard({
   careers,
@@ -21,21 +21,22 @@ export function PersonCard({
   profileId?: string | null;
   photo?: string | null;
   kind: CardKind;
-  period: string;
+  period?: string | null;
   width: number;
 }) {
   const c = findCareer(careers, { name, profile_id: profileId });
-  const base = c?.rating ?? 70;
-  const r = cardRating(base, kind);
+  const own = photo && /\.png($|\?)/i.test(photo) ? photo : null;
   return (
-    <FutCard
+    <TemplateCard
+      kind={kind}
       width={width}
       name={c?.cardName ?? name}
-      rating={r}
-      position={c?.profile.position ?? null}
-      photo={(photo && /\.png($|\?)/i.test(photo) ? photo : null) ?? c?.photo ?? null}
-      stats={boostStats(c?.stats ?? null, base, r)}
-      special={{ kind, period }}
+      rating={c?.rating ?? 70}
+      position={c?.position ?? null}
+      photo={own ?? c?.photo ?? null}
+      crop={own ? null : c?.crop}
+      stats={c?.stats ?? null}
+      period={period}
     />
   );
 }

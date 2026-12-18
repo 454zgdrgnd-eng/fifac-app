@@ -66,7 +66,13 @@ export type TableName =
   | 'pay_settings'
   | 'payment_claims'
   | 'season_teams'
-  | 'card_reveals';
+  | 'card_reveals'
+  | 'card_awards'
+  | 'card_seasons'
+  | 'manager_tx'
+  | 'manager_listings'
+  | 'manager_card_bids'
+  | 'manager_card_drops';
 
 type Row = Record<string, unknown>;
 
@@ -496,6 +502,98 @@ function demoBackend(): Backend {
         await run({ k: 'member', id: u, at: new Date().toISOString() });
       }
       if (name === 'claim_payment') return; // démo : pas de Président à prévenir
+      const now = new Date().toISOString();
+      if (name === 'close_card_season') {
+        // Démo : même chose que la fonction SQL
+        for (const s of db.card_seasons.filter((x) => !x.ended_at))
+          await run({ k: 'update', t: 'card_seasons', id: s.id as never, patch: { ended_at: now } });
+        const id = Math.max(0, ...db.card_seasons.map((x) => Number(x.id))) + 1;
+        await run({ k: 'insert', t: 'card_seasons', row: { id, label: String(args?.new_label ?? ''), started_at: now, ended_at: null } });
+      }
+      if (name === 'manager_settle_drop') {
+        const [league, player, card, ends] = [args?.league, args?.player, args?.card, String(args?.ends)];
+        const same = (x: { ends_at: string }) => new Date(x.ends_at).getTime() === new Date(ends).getTime();
+        if (db.manager_card_drops.some((d) => d.league_id === league && d.player_id === player && d.card_id === card && same(d))) return;
+        let winner: { user_id: string; amount: number } | null = null;
+        if (!db.manager_squads.some((s) => s.league_id === league && s.player_id === player && (s.card_id ?? 'base') === card)) {
+          const bids = db.manager_card_bids
+            .filter((x) => x.league_id === league && x.player_id === player && x.card_id === card && same(x))
+            .sort((a, b) => b.amount - a.amount || a.created_at.localeCompare(b.created_at));
+          for (const bd of bids) {
+            const mine = db.manager_squads.filter((s) => s.league_id === league && s.user_id === bd.user_id);
+            const old = mine.find((s) => s.player_id === player);
+            if (!old && mine.length >= 8) continue;
+            if (old) await run({ k: 'remove', t: 'manager_squads', id: old.id });
+            await run({
+              k: 'insert',
+              t: 'manager_squads',
+              row: { id: `demo-${n++}`, league_id: league, user_id: bd.user_id, player_id: player, price: bd.amount, card_id: card },
+            });
+            await run({
+              k: 'insert',
+              t: 'manager_tx',
+              row: {
+                id: `demo-${n++}`,
+                league_id: league,
+                user_id: bd.user_id,
+                amount: -bd.amount,
+                reason: 'Enchère gagnée',
+                created_at: now,
+              },
+            });
+            winner = bd;
+            break;
+          }
+        }
+        await run({
+          k: 'insert',
+          t: 'manager_card_drops',
+          row: {
+            id: `demo-${n++}`,
+            league_id: league,
+            player_id: player,
+            card_id: card,
+            ends_at: ends,
+            winner: winner?.user_id ?? null,
+            amount: winner?.amount ?? null,
+            settled_at: now,
+          },
+        });
+      }
+      if (name === 'manager_buy_listing') {
+        const me = await loadUser();
+        const l = db.manager_listings.find((x) => x.id === args?.listing);
+        if (!l) throw new FriendlyError("Cette carte n'est plus en vente.");
+        if (l.seller === me) throw new FriendlyError("C'est ta propre carte.");
+        const sq = db.manager_squads.find((s) => s.id === l.squad_id)!;
+        if (db.manager_squads.some((s) => s.league_id === l.league_id && s.user_id === me && s.player_id === sq.player_id))
+          throw new FriendlyError('Tu as déjà ce joueur dans ton équipe.');
+        await run({ k: 'remove', t: 'manager_listings', id: l.id });
+        await run({ k: 'update', t: 'manager_squads', id: sq.id, patch: { user_id: me, price: l.price } });
+        await run({
+          k: 'insert',
+          t: 'manager_tx',
+          row: { id: `demo-${n++}`, league_id: l.league_id, user_id: me, amount: -l.price, reason: 'Achat', created_at: now },
+        });
+        await run({
+          k: 'insert',
+          t: 'manager_tx',
+          row: { id: `demo-${n++}`, league_id: l.league_id, user_id: l.seller, amount: l.price, reason: 'Vente', created_at: now },
+        });
+      }
+      if (name === 'manager_bank_sell') {
+        const me = await loadUser();
+        const sq = db.manager_squads.find((s) => s.id === args?.squad && s.user_id === me);
+        if (!sq) throw new FriendlyError("Cette carte n'est pas dans ton équipe.");
+        await run({ k: 'remove', t: 'manager_squads', id: sq.id });
+        const refund = Math.floor(sq.price / 2);
+        if (refund > 0)
+          await run({
+            k: 'insert',
+            t: 'manager_tx',
+            row: { id: `demo-${n++}`, league_id: sq.league_id, user_id: me, amount: refund, reason: 'Banque', created_at: now },
+          });
+      }
       if (name === 'respond_callup') {
         // Démo : même règle que le serveur (une seule réponse)
         const row = db.callup_players.find((p) => p.id === args?.player);

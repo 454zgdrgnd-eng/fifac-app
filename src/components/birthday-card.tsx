@@ -8,7 +8,7 @@ import { todayBirthday } from '@/lib/birthday';
 import { findCareer, getCareersCached } from '@/lib/career';
 import type { Profile } from '@/lib/types';
 
-import { FutCard } from './fut-card';
+import { CareerCard } from './fut-card';
 import { plural } from './career-view';
 import { Card } from './ui';
 
@@ -37,7 +37,7 @@ export function BirthdayCard() {
         ].filter(Boolean);
         return (
           <Card key={p.id} gold onPress={() => router.push(`/joueur/${p.id}`)} style={styles.card}>
-            {c && <FutCard width={110} name={c.cardName} rating={c.rating} position={c.profile.position} photo={c.photo} stats={c.stats} />}
+            {c && <CareerCard c={c} width={110} />}
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.kicker}>🎂 C&apos;EST SON ANNIVERSAIRE</Text>
               <Text style={styles.name}>Joyeux anniversaire {first} !</Text>

@@ -223,7 +223,9 @@ export interface PlayerCardData {
   url?: string | null;
   rating?: number | null; // note choisie (sinon : note calculée)
   name?: string | null; // prénom et nom affichés sur la carte (choisis par le président)
-  stats?: number[] | null; // 6 stats : VIT TIR PAS DRI DÉF PHY (gardien : PLO JMA DÉG RÉF VIT PLA)
+  stats?: number[] | null; // 6 stats : PAC SHO PAS DRI DEF PHY (gardien : DIV HAN KIC REF SPD POS ; arbitre : DÉC AUT JAU ROU PHY ACH)
+  position?: Position | null; // poste choisi par le président (sinon celui du profil)
+  crop?: { scale: number; dx: number; dy: number } | null; // recadrage de la photo
 }
 
 /** Identité réelle : visible uniquement par le joueur lui-même et les admins. */
@@ -384,6 +386,8 @@ export interface ManagerLeague {
   budget: number;
   max_managers: number;
   started_at: string | null;
+  /** Mercato ouvert par le créateur jusqu'à cette date (sinon : 7 jours après la phase aller). */
+  transfer_until?: string | null;
 }
 
 export interface ManagerMember {
@@ -407,6 +411,52 @@ export interface ManagerSquad {
   user_id: string;
   player_id: string;
   price: number;
+  /** Version de la carte : 'base' (or) ou l'identifiant de la carte spéciale. */
+  card_id?: string | null;
+}
+
+/** Mouvement de pièces (achat, vente) ; les gains des duels se calculent à partir des résultats. */
+export interface ManagerTx {
+  id: string;
+  league_id: string;
+  user_id: string;
+  amount: number;
+  reason: string;
+  created_at: string;
+}
+
+/** Carte mise en vente au mercato, à prix fixe. */
+export interface ManagerListing {
+  id: string;
+  league_id: string;
+  squad_id: string;
+  seller: string;
+  price: number;
+  created_at: string;
+}
+
+/** Offre secrète sur une carte aux enchères (nouvelle carte révélée, ou joueur libre au mercato). */
+export interface ManagerCardBid {
+  id: string;
+  league_id: string;
+  user_id: string;
+  player_id: string;
+  card_id: string;
+  ends_at: string;
+  amount: number;
+  created_at: string;
+}
+
+/** Enchère terminée. */
+export interface ManagerCardDrop {
+  id?: string;
+  league_id: string;
+  player_id: string;
+  card_id: string;
+  ends_at: string;
+  winner: string | null;
+  amount: number | null;
+  settled_at: string;
 }
 
 /** Compo d'un manager pour un five : [gardien, déf, déf, att, att]. */
@@ -541,6 +591,7 @@ export interface PhotoLike {
   id: string;
   photo_id: string;
   user_id: string;
+  created_at?: string;
 }
 export interface PhotoComment {
   id: string;

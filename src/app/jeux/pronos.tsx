@@ -35,8 +35,8 @@ export default function Pronos() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
-      {me.data?.isAdmin && (
-        <Button title="Gérer les paris (président)" icon="settings-outline" variant="ghost" onPress={() => router.push('/admin/paris')} />
+      {me.data?.isStaff && (
+        <Button title="Gérer les paris (admins)" icon="settings-outline" variant="ghost" onPress={() => router.push('/admin/paris')} />
       )}
       <Chips<Tab>
         value={tab}

@@ -129,7 +129,7 @@ export async function togglePhotoLike(photoId: string) {
   if (!me) throw new FriendlyError('Connecte-toi pour liker.');
   const mine = await backend.list<PhotoLike>('photo_likes', { eq: { photo_id: photoId, user_id: me } });
   if (mine.length) await backend.remove('photo_likes', mine[0].id);
-  else await backend.insert('photo_likes', { photo_id: photoId, user_id: me });
+  else await backend.insert('photo_likes', { photo_id: photoId, user_id: me, created_at: new Date().toISOString() });
 }
 
 export async function addPhotoComment(photoId: string, body: string) {
@@ -167,4 +167,21 @@ export async function getPhotoReports() {
 export async function dismissPhotoReports(photoId: string) {
   const reports = await backend.list<PhotoReport>('photo_reports', { eq: { photo_id: photoId } });
   await Promise.all(reports.map((r) => backend.remove('photo_reports', r.id)));
+}
+
+/** Qui a liké une publication : pseudo et nom, le plus récent d'abord. */
+export async function getLikers(photoId: string) {
+  const [likes, profiles, hidden] = await Promise.all([
+    backend.list<PhotoLike>('photo_likes', { eq: { photo_id: photoId } }),
+    backend.list<Profile>('profiles'),
+    hiddenUsers(),
+  ]);
+  const nameOf = await namer();
+  return likes
+    .filter((l) => !hidden.includes(l.user_id))
+    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    .map((l) => {
+      const pseudo = profiles.find((x) => x.id === l.user_id)?.pseudo ?? 'Joueur';
+      return { id: l.user_id, pseudo, name: nameOf(pseudo, l.user_id) };
+    });
 }

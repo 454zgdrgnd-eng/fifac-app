@@ -97,7 +97,13 @@ export function PhotoPost({ p, onLike, onMenu, full }: { p: PhotoView; onLike: (
         </Pressable>
       </Row>
       <View style={styles.body}>
-        <Text style={styles.likes}>{p.likes} j&apos;aime</Text>
+        <Pressable
+          disabled={!p.likes}
+          hitSlop={6}
+          onPress={() => router.push({ pathname: '/photo/likes/[id]', params: { id: p.id } })}
+          accessibilityLabel="Voir qui a aimé">
+          <Text style={styles.likes}>{p.likes} j&apos;aime</Text>
+        </Pressable>
         {!!p.caption && (
           <Text style={styles.caption}>
             <MemberName userId={p.user_id} name={p.name} style={styles.pseudo} suffix=" " />

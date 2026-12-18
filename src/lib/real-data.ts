@@ -781,6 +781,12 @@ export function createRealDb(): DemoDb {
     payment_claims: [],
     season_teams: [],
     card_reveals: [],
+    card_awards: [],
+    card_seasons: [{ id: 1, label: '2026-2027', started_at: '2026-12-15T00:00:00Z', ended_at: null }],
+    manager_tx: [],
+    manager_listings: [],
+    manager_card_bids: [],
+    manager_card_drops: [],
     callup_players: [],
   };
 }

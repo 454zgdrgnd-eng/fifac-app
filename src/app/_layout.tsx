@@ -130,7 +130,10 @@ export default function RootLayout() {
           <Stack.Screen name="toty" options={{ title: 'Team of the Year' }} />
           <Stack.Screen name="admin/test-arbitre" options={{ title: 'Tester le mode arbitre' }} />
           <Stack.Screen name="admin/carte/[key]" options={{ title: 'Carte du joueur' }} />
-          <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Donner des cartes' }} />
+          <Stack.Screen name="admin/recadrer/[key]" options={{ title: 'Recadrer la photo' }} />
+          <Stack.Screen name="album" options={{ title: 'Album FIFAC' }} />
+          <Stack.Screen name="photo/likes/[id]" options={{ title: "J'aime" }} />
+          <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Cartes FIFAC' }} />
           <Stack.Screen name="admin/cartes-speciales/[type]" options={{ title: 'Donner une carte' }} />
           <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
           <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />

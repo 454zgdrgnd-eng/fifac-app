@@ -4,10 +4,10 @@ import { useState } from 'react';
 
 import { HALL_OF_FAME } from '@/config';
 import { C, R, S } from '@/constants/theme';
-import { CARD_KINDS, cardRating } from '@/lib/cards';
+import { CARD_KINDS, KIND_ORDER } from '@/lib/cards';
 import { CardPack } from './card-pack';
 import type { Career } from '@/lib/career';
-import { boostStats, CARD_W, FutCard, LockedCard } from './fut-card';
+import { CARD_W, CareerCard, LockedCard } from './fut-card';
 import { Card, MAX_WIDTH, Row, Segmented, T, type IconName } from './ui';
 
 export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -89,13 +89,12 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
   const inner = Math.min(width, MAX_WIDTH);
   const side = Math.max(S.lg, (inner - CARD_W) / 2);
   const [index, setIndex] = useState(0);
-  const cards = [...c.cards].sort((x, y) => CARD_KINDS[x.kind].sort - CARD_KINDS[y.kind].sort || y.at.localeCompare(x.at));
+  const cards = [...c.cards].sort((x, y) => KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind) || y.at.localeCompare(x.at));
   const total = 1 + Math.max(1, cards.length);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / (CARD_W + GAP));
     if (i !== index) setIndex(Math.max(0, Math.min(total - 1, i)));
   };
-  const pos = c.profile.position;
   const counts = new Map<string, number>();
   cards.forEach((x) => counts.set(x.kind, (counts.get(x.kind) ?? 0) + 1));
   return (
@@ -109,30 +108,9 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
         scrollEventThrottle={32}
         style={{ marginHorizontal: -S.lg, flexGrow: 0 }}
         contentContainerStyle={{ paddingHorizontal: side, gap: GAP }}>
-        <FutCard
-          name={c.cardName}
-          rating={c.rating}
-          position={pos}
-          photo={photo}
-          stats={c.stats}
-          hallOfFame={c.hof.inducted}
-          onPhoto={onPhoto}
-        />
+        <CareerCard c={c} photo={photo} onPhoto={onPhoto} />
         {cards.length ? (
-          cards.map((x) => {
-            const r = cardRating(c.rating, x.kind);
-            return (
-              <FutCard
-                key={x.id}
-                name={c.cardName}
-                rating={r}
-                position={pos}
-                photo={(x.photo && /\.png($|\?)/i.test(x.photo) ? x.photo : null) ?? photo}
-                stats={boostStats(c.stats, c.rating, r)}
-                special={{ kind: x.kind, period: x.period, custom: x.custom }}
-              />
-            );
-          })
+          cards.map((x) => <CareerCard key={x.uid} c={c} card={x} photo={photo} />)
         ) : (
           <LockedCard title="D’autres cartes se cachent… 👀" icon="help" label="Secret" />
         )}
@@ -144,7 +122,7 @@ function CardDeck({ c, photo, onPhoto }: { c: Career; photo?: string | null; onP
       </View>
       {cards.length > 0 && (
         <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-          {[...counts.entries()].map(([k, n]) => `${CARD_KINDS[k as keyof typeof CARD_KINDS].badge}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}
+          {[...counts.entries()].map(([k, n]) => `${CARD_KINDS[k as keyof typeof CARD_KINDS].short}${n > 1 ? ` ×${n}` : ''}`).join(' · ')}
         </T>
       )}
     </View>

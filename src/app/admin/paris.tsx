@@ -17,7 +17,7 @@ import type { BetCategory, Team, Tournament } from '@/lib/types';
 
 /** Président : créer les paris des Pronos FIFAC et les suivre (ouverts, à régler, terminés). */
 export default function AdminParis() {
-  const ok = useAdminGuard();
+  const ok = useAdminGuard('staff');
   const { data, reload, refresh, refreshing } = useLoad(getBets);
   const ctx = useLoad(getContexts);
   const [cat, setCat] = useState<BetCategory | null>(null);

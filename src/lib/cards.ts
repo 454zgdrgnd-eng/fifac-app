@@ -1,259 +1,324 @@
-import type { CardType } from './types';
+import type { TemplateId } from './card-templates';
 
 /**
- * Les cartes spéciales FIFAC. Elles sont données automatiquement (équipe de la semaine, joueur du mois,
- * champion, récompenses de tournoi, sélection, fin de saison) et leur note suit la note de base du joueur.
+ * Les cartes FIFAC : 24 modèles rangés en 7 familles.
+ * - Préparées toutes seules puis révélées par le Président : TOTW, POTM, GOTM, Première sélection.
+ * - Données à la main par le Président (à une ou plusieurs personnes) : toutes les autres.
+ * - Carte de base : or classique, ou Président / Orga / Arbitre pour ceux qui ont ce rôle.
  */
 export type CardKind =
+  | 'base'
+  | 'president'
+  | 'orga'
+  | 'arbitre'
+  | 'motm'
   | 'totw'
   | 'potm'
   | 'gotm'
-  | 'champion'
-  | 'champion_monde'
-  | 'soulier_or'
-  | 'meilleur_gardien'
-  | 'meilleur_defenseur'
-  | 'meilleur_passeur'
-  | 'mvp_finale'
-  | 'selection'
+  | 'coupe_du_monde'
+  | 'ligue_des_champions'
+  | 'euro'
+  | 'copa_karim'
   | 'toty'
-  | 'soulier_saison'
-  | 'main_or'
-  | 'ballon_bronze'
-  | 'ballon_argent'
   | 'ballon_or'
-  | 'custom';
+  | 'soulier_or'
+  | 'main_or'
+  | 'revelation'
+  | 'premiere_selection'
+  | 'flashback'
+  | 'end_of_era'
+  | 'icone'
+  | 'hall_of_fame'
+  | 'legende'
+  | 'goat';
+
+export type CardFamily = 'identite' | 'performance' | 'competition' | 'annuelle' | 'carriere' | 'heritage' | 'ultime';
+/** Mise en scène à l'ouverture du pack. */
+export type CardTier = 'classique' | 'rare' | 'legendaire';
+
+export const FAMILIES: { id: CardFamily; title: string; emoji: string; seasonal: boolean }[] = [
+  { id: 'ultime', title: 'Carte ultime', emoji: '🐐', seasonal: false },
+  { id: 'heritage', title: 'Héritage', emoji: '🏛️', seasonal: false },
+  { id: 'annuelle', title: 'Excellence annuelle', emoji: '💎', seasonal: true },
+  { id: 'competition', title: 'Compétition', emoji: '🏆', seasonal: true },
+  { id: 'performance', title: 'Performance', emoji: '⚡', seasonal: true },
+  { id: 'carriere', title: 'Carrière', emoji: '🇫🇷', seasonal: false },
+  { id: 'identite', title: 'Identité', emoji: '🪪', seasonal: false },
+];
+
+export interface CardKindInfo {
+  name: string; // « Équipe de la semaine »
+  short: string; // indice affiché à l'ouverture du pack : « TOTW »
+  family: CardFamily;
+  tier: CardTier;
+  template: TemplateId;
+  color: string; // couleur du pack et des faisceaux
+  /** Préparée toute seule (sinon donnée à la main). */
+  auto?: boolean;
+  /** Le mois est écrit sur la carte. */
+  monthly?: boolean;
+}
+
+export const CARD_KINDS: Record<CardKind, CardKindInfo> = {
+  goat: { name: 'GOAT', short: 'GOAT', family: 'ultime', tier: 'legendaire', template: 'goat', color: '#E8E8E8' },
+  icone: { name: 'Icône', short: 'ICÔNE', family: 'heritage', tier: 'legendaire', template: 'icone', color: '#F4E6B8' },
+  hall_of_fame: {
+    name: 'Hall of Fame',
+    short: 'HALL OF FAME',
+    family: 'heritage',
+    tier: 'legendaire',
+    template: 'hall-of-fame',
+    color: '#B36BFF',
+  },
+  legende: { name: 'Légende', short: 'LÉGENDE', family: 'heritage', tier: 'legendaire', template: 'legende', color: '#F5B935' },
+  ballon_or: {
+    name: "Ballon d'Or",
+    short: "BALLON D'OR",
+    family: 'annuelle',
+    tier: 'legendaire',
+    template: 'ballon-d-or',
+    color: '#F5C451',
+  },
+  toty: { name: 'Team of the Year', short: 'TOTY', family: 'annuelle', tier: 'legendaire', template: 'toty', color: '#4C7DFF' },
+  main_or: { name: "Main d'Or", short: "MAIN D'OR", family: 'annuelle', tier: 'legendaire', template: 'main-d-or', color: '#2FE0C8' },
+  soulier_or: {
+    name: "Soulier d'Or",
+    short: "SOULIER D'OR",
+    family: 'annuelle',
+    tier: 'legendaire',
+    template: 'soulier-d-or',
+    color: '#FF4D3D',
+  },
+  revelation: {
+    name: "Révélation de l'année",
+    short: 'RÉVÉLATION',
+    family: 'annuelle',
+    tier: 'rare',
+    template: 'revelation',
+    color: '#B86BFF',
+  },
+  coupe_du_monde: {
+    name: 'Coupe du Monde',
+    short: 'COUPE DU MONDE',
+    family: 'competition',
+    tier: 'rare',
+    template: 'coupe-du-monde',
+    color: '#2FBF6B',
+  },
+  ligue_des_champions: {
+    name: 'Ligue des Champions',
+    short: 'LIGUE DES CHAMPIONS',
+    family: 'competition',
+    tier: 'rare',
+    template: 'ligue-des-champions',
+    color: '#5C8DFF',
+  },
+  euro: { name: 'Euro', short: 'EURO', family: 'competition', tier: 'rare', template: 'euro', color: '#3D9BFF' },
+  copa_karim: { name: 'Copa Karim', short: 'COPA KARIM', family: 'competition', tier: 'rare', template: 'copa-karim', color: '#E0445E' },
+  potm: {
+    name: 'Joueur du mois',
+    short: 'POTM',
+    family: 'performance',
+    tier: 'rare',
+    template: 'potm',
+    color: '#3D8BFF',
+    auto: true,
+    monthly: true,
+  },
+  gotm: {
+    name: 'Gardien du mois',
+    short: 'GOTM',
+    family: 'performance',
+    tier: 'rare',
+    template: 'gotm',
+    color: '#B455FF',
+    auto: true,
+    monthly: true,
+  },
+  motm: { name: 'Homme du match', short: 'MOTM', family: 'performance', tier: 'rare', template: 'motm', color: '#FF7A2E' },
+  totw: {
+    name: 'Équipe de la semaine',
+    short: 'TOTW',
+    family: 'performance',
+    tier: 'classique',
+    template: 'totw',
+    color: '#E9B949',
+    auto: true,
+  },
+  premiere_selection: {
+    name: 'Première sélection',
+    short: 'PREMIÈRE SÉLECTION',
+    family: 'carriere',
+    tier: 'classique',
+    template: 'selection',
+    color: '#4F7BFF',
+    auto: true,
+  },
+  flashback: { name: 'Flashback', short: 'FLASHBACK', family: 'carriere', tier: 'rare', template: 'flashback', color: '#3FE0C0' },
+  end_of_era: {
+    name: 'End of an Era',
+    short: 'END OF AN ERA',
+    family: 'carriere',
+    tier: 'legendaire',
+    template: 'end-of-an-era',
+    color: '#E08A5C',
+  },
+  president: {
+    name: 'Président',
+    short: 'PRÉSIDENT',
+    family: 'identite',
+    tier: 'rare',
+    template: 'president',
+    color: '#D9A55A',
+    auto: true,
+  },
+  orga: { name: 'Orga FIFAC', short: 'ORGA FIFAC', family: 'identite', tier: 'rare', template: 'orga-fifac', color: '#C97B4F', auto: true },
+  arbitre: { name: 'Arbitre', short: 'ARBITRE', family: 'identite', tier: 'rare', template: 'arbitre', color: '#F2D23C' },
+  base: { name: 'Carte or', short: 'FIFAC', family: 'identite', tier: 'classique', template: 'base', color: '#E9C25A', auto: true },
+};
+
+/** Ordre d'affichage : familles, puis prestige. */
+export const KIND_ORDER = (Object.keys(CARD_KINDS) as CardKind[]).sort(
+  (a, b) => FAMILIES.findIndex((f) => f.id === CARD_KINDS[a].family) - FAMILIES.findIndex((f) => f.id === CARD_KINDS[b].family),
+);
+
+/** Cartes que le Président donne à la main. */
+export const MANUAL_KINDS = KIND_ORDER.filter((k) => !CARD_KINDS[k].auto);
+
+/** Cartes qui restent à vie sur le profil (les autres repartent à zéro à chaque saison). */
+export const isPermanent = (k: CardKind) => !FAMILIES.find((f) => f.id === CARD_KINDS[k].family)?.seasonal;
+
+/** Carte de base qui remplace l'or classique (rôle). */
+export const IDENTITY_KINDS: CardKind[] = ['president', 'orga', 'arbitre'];
 
 /** Les cartes ne remontent pas l'historique : seulement ce qui se passe depuis le lancement de l'appli. */
 export const CARDS_SINCE = '2026-12-15';
 /** Cartes gagnées avant cette date : déjà visibles. Après : le Président les révèle (ou les ignore). */
 export const REVEAL_SINCE = '2026-12-18';
 
-/**
- * Apparence d'une carte spéciale :
- * - dark : fond sombre, cadre et écritures or ;
- * - color : fond coloré, cadre argent, écritures blanches ;
- * - light : fond clair et métallique (Ballon d'Or, Main d'or…), écritures foncées.
- */
-export type CardLook = { style: 'dark' | 'color' | 'light'; color: string; ink?: string; frame?: [string, string, string, string] };
-
-export interface CardKindInfo {
-  name: string; // « Équipe de la semaine »
-  badge: string; // « TOTW »
-  sub: string; // « TEAM OF\nTHE WEEK »
-  icon: string; // Ionicons
-  bonus: number; // points ajoutés à la note de base
-  sort: number; // ordre dans la collection (le plus prestigieux d'abord)
-  look: CardLook;
-  /** Reflet animé : la carte qui sort du lot (Ballon d'Or). */
-  shine?: boolean;
-}
-
-const GOLD_FRAME: [string, string, string, string] = ['#FFF0B5', '#B8862B', '#F7D77A', '#7A5714'];
-
-export const CARD_KINDS: Record<CardKind, CardKindInfo> = {
-  ballon_or: {
-    name: "Ballon d'Or",
-    badge: "BALLON D'OR",
-    sub: '',
-    icon: 'football',
-    bonus: 6,
-    sort: 1,
-    look: { style: 'light', color: '#F6D46A', ink: '#3F2A00', frame: ['#FFFBE6', '#C9961F', '#FFF1B8', '#8A5E0C'] },
-    shine: true,
-  },
-  ballon_argent: {
-    name: "Ballon d'Argent",
-    badge: "BALLON D'ARGENT",
-    sub: '',
-    icon: 'football',
-    bonus: 4,
-    sort: 2,
-    look: { style: 'light', color: '#DDE3EA', ink: '#2B3440', frame: ['#FFFFFF', '#8A96A5', '#F1F4F8', '#55606E'] },
-  },
-  ballon_bronze: {
-    name: 'Ballon de Bronze',
-    badge: 'BALLON DE BRONZE',
-    sub: '',
-    icon: 'football',
-    bonus: 3,
-    sort: 3,
-    look: { style: 'light', color: '#D9965A', ink: '#3A1C06', frame: ['#F7D3B0', '#9A5624', '#E8B486', '#6A3410'] },
-  },
-  main_or: {
-    name: "Main d'or",
-    badge: "MAIN D'OR",
-    sub: '',
-    icon: 'hand-left',
-    bonus: 6,
-    sort: 4,
-    look: { style: 'light', color: '#E8EDF2', ink: '#6B4A0C', frame: GOLD_FRAME },
-  },
-  soulier_saison: {
-    name: "Soulier d'or de la saison",
-    badge: "SOULIER D'OR",
-    sub: 'DE LA SAISON',
-    icon: 'footsteps',
-    bonus: 5,
-    sort: 5,
-    look: { style: 'dark', color: '#6B3300', ink: '#FFD9A0', frame: GOLD_FRAME },
-  },
-  toty: {
-    name: 'Team of the Year',
-    badge: 'TOTY',
-    sub: 'TEAM OF\nTHE YEAR',
-    icon: 'planet',
-    bonus: 5,
-    sort: 6,
-    look: { style: 'dark', color: '#071A3D', ink: '#E9C46A', frame: GOLD_FRAME },
-  },
-  champion_monde: {
-    name: 'Champion du monde',
-    badge: 'WORLD',
-    sub: 'CHAMPION',
-    icon: 'earth',
-    bonus: 5,
-    sort: 7,
-    look: { style: 'dark', color: '#063B2C', ink: '#F3D27A', frame: GOLD_FRAME },
-  },
-  champion: {
-    name: 'Champion',
-    badge: 'CHAMP',
-    sub: 'CHAMPION',
-    icon: 'trophy',
-    bonus: 3,
-    sort: 8,
-    look: { style: 'dark', color: '#8A1C1C', ink: '#FFE3A3', frame: GOLD_FRAME },
-  },
-  mvp_finale: {
-    name: 'MVP de la finale',
-    badge: 'MVP',
-    sub: 'FINALE',
-    icon: 'flame',
-    bonus: 3,
-    sort: 9,
-    look: { style: 'color', color: '#6B0F3A' },
-  },
-  soulier_or: {
-    name: "Soulier d'or",
-    badge: 'SOULIER',
-    sub: "SOULIER D'OR",
-    icon: 'footsteps',
-    bonus: 3,
-    sort: 10,
-    look: { style: 'dark', color: '#6B3300', ink: '#FFD9A0', frame: GOLD_FRAME },
-  },
-  meilleur_gardien: {
-    name: 'Meilleur gardien',
-    badge: 'GANT',
-    sub: 'MEILLEUR\nGARDIEN',
-    icon: 'hand-left',
-    bonus: 3,
-    sort: 11,
-    look: { style: 'color', color: '#0F4C4C' },
-  },
-  meilleur_defenseur: {
-    name: 'Meilleur défenseur',
-    badge: 'DEF',
-    sub: 'MEILLEUR\nDÉFENSEUR',
-    icon: 'shield',
-    bonus: 3,
-    sort: 12,
-    look: { style: 'color', color: '#2E3A46' },
-  },
-  meilleur_passeur: {
-    name: 'Meilleur passeur',
-    badge: 'PASS',
-    sub: 'MEILLEUR\nPASSEUR',
-    icon: 'git-network',
-    bonus: 3,
-    sort: 13,
-    look: { style: 'color', color: '#0E5A73' },
-  },
-  potm: {
-    name: 'Joueur du mois',
-    badge: 'POTM',
-    sub: 'PLAYER OF\nTHE MONTH',
-    icon: 'star',
-    bonus: 4,
-    sort: 14,
-    look: { style: 'color', color: '#0B3A9E' },
-  },
-  gotm: {
-    name: 'Gardien du mois',
-    badge: 'GOTM',
-    sub: 'GOALKEEPER\nOF THE MONTH',
-    icon: 'hand-left',
-    bonus: 4,
-    sort: 15,
-    look: { style: 'color', color: '#4A1D8F' },
-  },
-  selection: {
-    name: 'Sélection',
-    badge: 'SÉLEC',
-    sub: 'SÉLECTION\nFIFAC',
-    icon: 'flag',
-    bonus: 2,
-    sort: 16,
-    look: { style: 'color', color: '#1B2A6B' },
-  },
-  totw: {
-    name: 'Équipe de la semaine',
-    badge: 'TOTW',
-    sub: 'TEAM OF\nTHE WEEK',
-    icon: 'people',
-    bonus: 2,
-    sort: 17,
-    look: { style: 'dark', color: '#141312', ink: '#F2CF76', frame: GOLD_FRAME },
-  },
-  custom: {
-    name: 'Carte spéciale',
-    badge: 'SPÉCIALE',
-    sub: '',
-    icon: 'sparkles',
-    bonus: 2,
-    sort: 30,
-    look: { style: 'color', color: '#5B2C83' },
-  },
-};
-
 /** Une carte gagnée par un joueur. */
 export interface EarnedCard {
-  id: string;
+  /** Identifiant unique de cette carte (sert aussi au marché de FIFAC Manager). */
+  uid: string;
   kind: CardKind;
-  /** « Semaine du 17 déc. », « Décembre 2026 », « Copa Karim 2027 », « Saison 2025 ». */
-  period: string;
-  /** Pour le tri (la plus récente d'abord dans chaque type). */
+  /** Mois écrit sur la carte (POTM, GOTM), sinon vide. */
+  period: string | null;
+  /** Repère lisible pour le Président : « Semaine du 17 déc. », « Euro »… */
+  label: string;
+  /** Date où la carte a été gagnée (sert à la ranger dans sa saison). */
   at: string;
-  /** Rang du podium (Ballon d'Or). */
-  rank?: number;
-  /** Carte exceptionnelle donnée à la main : son type (nom, couleur, icône). */
-  custom?: CardType | null;
+  revealedAt: string | null;
+  /** Note et stats de cette version (sinon celles de la carte or). */
+  rating: number | null;
+  stats: number[] | null;
   photo?: string | null;
-  /** Identifiant de la révélation : « clé du joueur|id de la carte ». */
-  revealKey?: string;
-  /** visible (révélée), en attente (le Président doit la révéler) ou ignorée. */
-  status?: 'revealed' | 'pending' | 'ignored';
+  status: 'revealed' | 'pending' | 'ignored';
+  /** auto : préparée toute seule (révélation dans card_reveals) ; manual : donnée à la main (card_awards). */
+  source: 'auto' | 'manual';
+  /** GOAT : fin du règne (une seule personne à la fois). */
+  endedAt?: string | null;
+  /** Saison de la carte. */
+  season: number | null;
 }
 
-/** Ligne de révélation d'une carte (président). */
+/** Ligne de révélation d'une carte préparée toute seule. */
 export interface CardReveal {
   id: string;
   status: 'revealed' | 'ignored' | null;
   photo_url: string | null;
   revealed_at: string | null;
+  rating?: number | null;
+  stats?: number[] | null;
 }
 
-/** Une carte est-elle visible sans révélation ? (cartes d'avant les révélations, et saison 2025) */
-export const autoRevealed = (c: EarnedCard) => c.kind !== 'potm' && c.kind !== 'gotm' && c.at.slice(0, 10) < REVEAL_SINCE;
+/** Carte donnée à la main par le Président. */
+export interface CardAward {
+  id: string;
+  kind: CardKind;
+  player_key: string;
+  player_name: string;
+  period: string | null;
+  rating: number | null;
+  stats: number[] | null;
+  photo_url: string | null;
+  status: 'pending' | 'revealed';
+  ended_at: string | null;
+  created_at: string;
+  revealed_at: string | null;
+}
 
-/** Note d'une carte spéciale : la note de base du joueur + le bonus du type (99 maximum). */
-export const cardRating = (base: number, kind: CardKind) => Math.min(99, base + CARD_KINDS[kind].bonus);
+export interface CardSeason {
+  id: number;
+  label: string;
+  started_at: string;
+  ended_at: string | null;
+}
 
-/** Ancien type de carte (donnée à la main) → type automatique quand il existe. */
-export const kindOfType = (typeId: string): CardKind =>
-  (({ semaine: 'totw', joueur_mois: 'potm', gardien_mois: 'gotm', mvp_finale: 'mvp_finale' }) as Record<string, CardKind>)[typeId] ??
-  'custom';
+/** Une carte préparée toute seule est-elle visible sans révélation ? (cartes d'avant les révélations) */
+export const autoRevealed = (kind: CardKind, at: string) => kind === 'totw' && at.slice(0, 10) < REVEAL_SINCE;
 
-/** Rang en toutes lettres : 1er, 2e, 3e. */
-export const rankLabel = (n: number) => (n === 1 ? '1ER' : `${n}E`);
+/** Saison d'une date (la première saison prend tout ce qui précède). */
+export function seasonOf(at: string, seasons: CardSeason[]): number | null {
+  if (!seasons.length) return null;
+  const t = new Date(at).getTime();
+  const sorted = [...seasons].sort((a, b) => (a.started_at < b.started_at ? -1 : 1));
+  for (let i = sorted.length - 1; i >= 0; i--) if (t >= new Date(sorted[i].started_at).getTime()) return sorted[i].id;
+  return sorted[0].id;
+}
+
+/** Saison en cours (pas encore clôturée). */
+export const currentSeason = (seasons: CardSeason[]) =>
+  [...seasons].sort((a, b) => (a.started_at < b.started_at ? 1 : -1)).find((s) => !s.ended_at) ?? null;
+
+/** Poste façon FUT (en français). */
+export function shortPosition(p: string | null | undefined, kind?: CardKind) {
+  if (kind === 'arbitre') return 'ARB';
+  switch ((p ?? '').toLowerCase()) {
+    case 'gardien':
+      return 'GB';
+    case 'défenseur':
+    case 'defenseur':
+      return 'DÉF';
+    case 'milieu':
+      return 'MIL';
+    case 'attaquant':
+      return 'ATT';
+    default:
+      return p ? p.slice(0, 3).toUpperCase() : '';
+  }
+}
+
+/** Intitulés des 6 stats : joueur, gardien (comme sur FUT) ou arbitre. */
+export function statLabels(position: string | null | undefined, kind?: CardKind) {
+  if (kind === 'arbitre') return ['DÉC', 'AUT', 'JAU', 'ROU', 'PHY', 'ACH'];
+  return shortPosition(position) === 'GB' ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS'] : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+}
+
+/** Intitulés en toutes lettres (écran du Président). */
+export function statNames(position: string | null | undefined, kind?: CardKind) {
+  if (kind === 'arbitre') return ['Décisions', 'Autorité', 'Cartons jaunes', 'Cartons rouges', 'Physique', 'Achetable'];
+  return shortPosition(position) === 'GB'
+    ? ['Plongeon', 'Jeu à la main', 'Dégagement', 'Réflexes', 'Vitesse', 'Placement']
+    : ['Vitesse', 'Tir', 'Passe', 'Dribble', 'Défense', 'Physique'];
+}
+
+/** Stats d'une version spéciale proposées au Président : celles de la carte or, montées de l'écart de note. */
+export function boostStats(stats: number[] | null, base: number, rating: number): number[] | null {
+  if (!stats) return null;
+  const d = rating - base;
+  return stats.map((s) => Math.max(1, Math.min(99, s + d)));
+}
+
+/** Stats proposées tant que le Président ne les a pas réglées : autour de la note, selon le poste. */
+export function defaultStats(rating: number, position: string | null | undefined, kind?: CardKind): number[] {
+  const off: Record<string, number[]> = {
+    Attaquant: [2, 3, -4, 1, -38, -3],
+    Milieu: [-3, -4, 3, 2, -14, -4],
+    Défenseur: [-8, -30, -10, -12, 3, 2],
+    Gardien: [2, -1, -9, 3, -30, -2],
+    arbitre: [0, 1, -8, -15, -4, -25],
+    x: [0, -2, -2, 0, -12, -2],
+  };
+  const o = kind === 'arbitre' ? off.arbitre : (off[position ?? 'x'] ?? off.x);
+  return o.map((d) => Math.max(25, Math.min(99, rating + d)));
+}

@@ -1,26 +1,24 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { FutCard, KEEPER_STAT_LABELS, STAT_LABELS } from '@/components/fut-card';
-import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { CardValuesEditor, fromValues, toValues } from '@/components/card-values';
+import { CareerCard } from '@/components/fut-card';
+import { Button, Card, Chips, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getCareers, nickOf, type Career } from '@/lib/career';
-import type { AdminRow, Legacy } from '@/lib/types';
-import { CARD_KINDS, cardRating } from '@/lib/cards';
-import { revealCard, setRevealPhoto } from '@/lib/reveals';
+import type { AdminRow, Legacy, Position } from '@/lib/types';
+import { CARD_KINDS, isPermanent, type EarnedCard } from '@/lib/cards';
+import { removeEarned, revealEarned, saveEarnedValues, setCardPosition, setEarnedPhoto } from '@/lib/card-admin';
 import { removeCardPhoto, setCardName, setCardPhoto, setCardStats } from '@/lib/player-photo';
 import { loadAdminIds } from '@/lib/president';
 import { archivePlayers, getArchived, unarchivePlayers } from '@/lib/archive';
 import { getPhones, isValidPhone, openWhatsApp, savePhone } from '@/lib/phone';
 
-const clamp = (v: string) => {
-  const n = parseInt(v, 10);
-  return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : null;
-};
+const POSITIONS: Position[] = ['Gardien', 'Défenseur', 'Milieu', 'Attaquant'];
 
 /** Espace président : régler la carte ordinaire d'un joueur (photo, note, stats) et voir ses cartes spéciales. */
 export default function AdminCarte() {
@@ -70,45 +68,46 @@ function Editor({
   const [phone, setPhone] = useState(savedPhone);
   const [titles, setTitles] = useState(String(past?.titles ?? 0));
   const [awards, setAwards] = useState(String(past?.awards ?? 0));
-  const [rating, setRating] = useState(String(c.rating));
   const [cardName, setCardNameText] = useState(c.cardName);
-  const [stats, setStats] = useState<string[]>((c.stats ?? [0, 0, 0, 0, 0, 0]).map((n) => (n ? String(n) : '')));
-
-  const labels = c.profile.position === 'Gardien' ? KEEPER_STAT_LABELS : STAT_LABELS;
-  const nums = stats.map(clamp);
-  const fullStats = nums.every((n) => n !== null) ? (nums as number[]) : null;
-  const previewRating = clamp(rating) ?? c.rating;
+  const [position, setPosition] = useState<Position | null>((c.position as Position | null) ?? null);
+  const [values, setValues] = useState(() => toValues(c.rating, c.stats));
+  const v = fromValues(values);
 
   const save = async () => {
     try {
-      await setCardStats(c.profile.id, clamp(rating), fullStats);
+      await setCardStats(c.profile.id, v.rating, v.stats);
       await setCardName(c.profile.id, cardName);
-      toast('Carte enregistrée', `${cardName.trim() || c.cardName} : ${previewRating}`);
+      if (position !== c.position) await setCardPosition(c.profile.id, position);
+      toast('Carte enregistrée', `${cardName.trim() || c.cardName} : ${v.rating ?? c.rating}`);
       reload();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
     }
   };
+  const preview = { ...c, cardName: cardName.trim() || c.cardName, rating: v.rating ?? c.rating, stats: v.stats, position };
 
   return (
     <Screen>
       <Stack.Screen options={{ title: c.cardName }} />
-      <FutCard
-        name={cardName.trim() || c.cardName}
-        rating={previewRating}
-        position={c.profile.position}
-        photo={c.photo}
-        stats={fullStats}
-        onPhoto={async () => {
-          try {
-            if (await setCardPhoto(c.profile.id)) reload();
-          } catch (e) {
-            toast('Photo', e instanceof Error ? e.message : String(e));
-          }
-        }}
-      />
+      <View style={{ alignItems: 'center' }}>
+        <CareerCard
+          c={preview}
+          onPhoto={async () => {
+            try {
+              if (await setCardPhoto(c.profile.id)) reload();
+            } catch (e) {
+              toast('Photo', e instanceof Error ? e.message : String(e));
+            }
+          }}
+        />
+      </View>
+      {c.baseKind !== 'base' && (
+        <T variant="small" style={{ color: C.gold, textAlign: 'center' }}>
+          Carte {CARD_KINDS[c.baseKind].name} à la place de sa carte or, tant qu&apos;il a ce rôle.
+        </T>
+      )}
       <Card style={{ gap: S.md }}>
-        <T variant="label">Carte ordinaire</T>
+        <T variant="label">Sa carte</T>
         <Field
           label="Prénom et nom sur la carte"
           value={cardName}
@@ -116,24 +115,23 @@ function Editor({
           placeholder={c.cardName}
           autoCapitalize="words"
         />
-        <Field label="Note (1 à 99)" value={rating} onChangeText={setRating} keyboardType="number-pad" maxLength={2} />
         <T variant="small" style={{ color: C.muted }}>
-          Stats (toutes ou aucune)
+          Poste
         </T>
-        <Row style={{ flexWrap: 'wrap', gap: S.sm }}>
-          {labels.map((l, i) => (
-            <View key={l} style={{ width: '30%' }}>
-              <Field
-                label={l}
-                value={stats[i]}
-                onChangeText={(v) => setStats((s) => s.map((x, j) => (j === i ? v : x)))}
-                keyboardType="number-pad"
-                maxLength={2}
-              />
-            </View>
-          ))}
-        </Row>
+        <Chips<Position> options={POSITIONS.map((p) => ({ value: p, label: p }))} value={position} onChange={setPosition} />
+        <CardValuesEditor value={values} onChange={setValues} position={position} kind={c.baseKind} />
+        <T variant="small" style={{ color: C.muted }}>
+          Stats : toutes ou aucune. Elles servent de base aux cartes spéciales.
+        </T>
         <Button title="Enregistrer la carte" icon="checkmark" onPress={save} />
+        {!!c.photo && (
+          <Button
+            title="Recadrer la photo"
+            icon="crop-outline"
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/admin/recadrer/[key]', params: { key: c.profile.id } })}
+          />
+        )}
         {!!c.photo && (
           <Button
             title="Retirer la photo"
@@ -150,51 +148,18 @@ function Editor({
       </Card>
 
       <Card style={{ gap: S.sm }}>
-        <T variant="label">Ses cartes spéciales · {c.cards.length}</T>
+        <T variant="label">Ses cartes · {c.allCards.length}</T>
         <T variant="small" style={{ color: C.muted }}>
-          Préparées à chaque publication (équipe de la semaine, joueur du mois, titres, récompenses, sélection, saison). Tu les révèles dans
-          « Cartes à révéler ». Leur note suit celle de sa carte.
+          Pour lui en donner une nouvelle : Espace président › Cartes FIFAC. Touche « Modifier » pour changer la note et les stats
+          d&apos;une version.
         </T>
-        {!c.cards.length && !c.pendingCards.length && (
+        {!c.allCards.length && !c.pendingCards.length && (
           <T variant="small" style={{ color: C.muted }}>
             Aucune pour l&apos;instant.
           </T>
         )}
-        {[...c.pendingCards, ...c.cards].map((x) => (
-          <Row key={x.id} style={{ justifyContent: 'space-between', gap: S.sm }}>
-            <View style={{ flex: 1 }}>
-              <T style={{ fontWeight: '700' }}>
-                {CARD_KINDS[x.kind].name} · {cardRating(c.rating, x.kind)}
-                {x.status === 'pending' ? ' · à révéler' : ''}
-              </T>
-              <T variant="small" style={{ color: C.muted }}>
-                {x.period}
-                {x.photo && /\.png($|\?)/i.test(x.photo) ? ' · photo propre' : ''}
-              </T>
-            </View>
-            <Text
-              style={{ color: C.gold, fontSize: 13 }}
-              onPress={async () => {
-                try {
-                  if (await setRevealPhoto(x.revealKey!)) reload();
-                } catch (e) {
-                  toast('Photo', e instanceof Error ? e.message : String(e));
-                }
-              }}>
-              📷 Photo
-            </Text>
-            {x.status === 'pending' && (
-              <Text
-                style={{ color: C.gold, fontSize: 13, fontWeight: '800' }}
-                onPress={async () => {
-                  await revealCard(x.revealKey!);
-                  toast('Carte révélée 🃏');
-                  reload();
-                }}>
-                Révéler
-              </Text>
-            )}
-          </Row>
+        {[...c.pendingCards, ...c.allCards].map((x) => (
+          <EarnedRow key={x.uid} c={c} card={x} reload={reload} />
         ))}
       </Card>
 
@@ -288,6 +253,84 @@ function Editor({
       )}
       {!isMe && <ArchiveButton id={c.profile.id} name={c.cardName} />}
     </Screen>
+  );
+}
+
+/** Une carte du joueur : note, état, photo, révéler, modifier, retirer. */
+function EarnedRow({ c, card, reload }: { c: Career; card: EarnedCard; reload: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [values, setValues] = useState(() => toValues(card.rating ?? c.rating, card.stats ?? c.stats));
+  const info = CARD_KINDS[card.kind];
+  const state =
+    card.status === 'pending'
+      ? 'à révéler'
+      : card.endedAt
+        ? 'ancienne'
+        : !isPermanent(card.kind) && !c.cards.some((x) => x.uid === card.uid)
+          ? 'saison passée'
+          : null;
+  const act = async (fn: () => Promise<unknown>, done?: string) => {
+    try {
+      await fn();
+      if (done) toast(done);
+      reload();
+    } catch (e) {
+      toast('Erreur', e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <View style={{ gap: S.sm, paddingVertical: 4 }}>
+      <Row style={{ justifyContent: 'space-between', gap: S.sm }}>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontWeight: '700' }}>
+            {info.name} · {card.rating ?? c.rating}
+            {state ? ` · ${state}` : ''}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            {card.label}
+            {card.photo && /\.png($|\?)/i.test(card.photo) ? ' · photo propre' : ''}
+          </T>
+        </View>
+        <Text style={{ color: C.gold, fontSize: 13 }} onPress={() => setEditing(!editing)}>
+          {editing ? 'Fermer' : 'Modifier'}
+        </Text>
+        {card.status === 'pending' && (
+          <Text
+            style={{ color: C.gold, fontSize: 13, fontWeight: '800' }}
+            onPress={() => act(() => revealEarned(card), 'Carte révélée 🃏')}>
+            Révéler
+          </Text>
+        )}
+      </Row>
+      {editing && (
+        <View style={{ gap: S.sm }}>
+          <CardValuesEditor value={values} onChange={setValues} position={c.position} kind={card.kind} />
+          <Row style={{ gap: S.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Enregistrer"
+                icon="checkmark"
+                onPress={() => {
+                  const v = fromValues(values);
+                  act(() => saveEarnedValues(card, v.rating, v.stats), 'Enregistré ✅');
+                }}
+              />
+            </View>
+            <Button title="Photo" icon="camera-outline" variant="ghost" onPress={() => act(() => setEarnedPhoto(card))} />
+          </Row>
+          <Button
+            title="Retirer cette carte"
+            icon="trash-outline"
+            variant="danger"
+            onPress={() =>
+              confirm('Retirer cette carte ?', `${info.name} · ${card.label} : elle disparaît du profil de ${c.cardName}.`, () =>
+                act(() => removeEarned(card), 'Carte retirée'),
+              )
+            }
+          />
+        </View>
+      )}
+    </View>
   );
 }
 

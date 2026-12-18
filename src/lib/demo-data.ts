@@ -107,6 +107,12 @@ export interface DemoDb {
   payment_claims: Record<string, unknown>[];
   season_teams: import('./types').SeasonTeam[];
   card_reveals: import('./cards').CardReveal[];
+  card_awards: import('./cards').CardAward[];
+  card_seasons: import('./cards').CardSeason[];
+  manager_tx: import('./types').ManagerTx[];
+  manager_listings: import('./types').ManagerListing[];
+  manager_card_bids: import('./types').ManagerCardBid[];
+  manager_card_drops: import('./types').ManagerCardDrop[];
   callup_players: CallupPlayer[];
 }
 
@@ -537,6 +543,32 @@ export function createDemoDb(): DemoDb {
     }),
   );
 
+  // Cartes FIFAC de démo : quelques cartes données par le Président (révélées il y a peu : enchères en cours), et deux à révéler
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const award = (i: number, kind: string, who: Profile, rating: number, revealed: number | null, period: string | null = null) => ({
+    id: `ca-${i}`,
+    kind: kind as import('./cards').CardKind,
+    player_key: who.id,
+    player_name: who.pseudo,
+    period,
+    rating,
+    stats: null,
+    photo_url: null,
+    status: (revealed == null ? 'pending' : 'revealed') as 'pending' | 'revealed',
+    ended_at: null,
+    created_at: ago((revealed ?? 1) + 1),
+    revealed_at: revealed == null ? null : ago(revealed),
+  });
+  const card_awards = [
+    award(1, 'ballon_or', pool[0], 91, 30),
+    award(2, 'coupe_du_monde', pool[1], 86, 5),
+    award(3, 'motm', pool[2], 84, 2),
+    award(4, 'icone', pool[3], 89, 50),
+    award(5, 'goat', pool[0], 93, 60),
+    award(6, 'soulier_or', pool[4], 88, null),
+    award(7, 'potm', pool[5], 85, null, 'Décembre 2026'),
+  ];
+
   return {
     season_awards: [],
     player_stats: [],
@@ -569,6 +601,12 @@ export function createDemoDb(): DemoDb {
     payment_claims: [],
     season_teams: [],
     card_reveals: [],
+    card_awards,
+    card_seasons: [{ id: 1, label: '2026-2027', started_at: '2026-12-15T00:00:00Z', ended_at: null }],
+    manager_tx: [],
+    manager_listings: [],
+    manager_card_bids: [],
+    manager_card_drops: [],
     callup_players: [],
     monthly_awards: [
       {

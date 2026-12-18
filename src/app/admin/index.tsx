@@ -57,7 +57,7 @@ function StaffDashboard() {
       <View style={{ alignItems: 'center', gap: 4, paddingVertical: S.md }}>
         <T variant="h2">Espace admin 🪖</T>
         <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-          Tu aides le Président sur l&apos;Actu et les notes du five.
+          Tu aides le Président sur l&apos;Actu, les notes du five et les paris.
         </T>
       </View>
       <ListGroup title="Actu">
@@ -79,6 +79,9 @@ function StaffDashboard() {
         ) : (
           <ListRow icon="star-outline" title="Aucun five joué ces 3 dernières semaines" />
         )}
+      </ListGroup>
+      <ListGroup title="Jeux">
+        <ListRow icon="analytics" title="Paris des Pronos FIFAC" value="créer, régler, supprimer" onPress={go('/admin/paris')} />
       </ListGroup>
       <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
         Pour supprimer un commentaire ou une publication du fil : appuie sur « ⋯ » à côté.
@@ -253,6 +256,12 @@ function Dashboard() {
       </ListGroup>
 
       <ListGroup title="Récompenses et cartes">
+        <ListRow
+          icon="albums"
+          title="Cartes FIFAC"
+          value={d?.pendingCards ? `${d.pendingCards} à révéler` : 'donner, révéler, saison'}
+          onPress={go('/admin/cartes-speciales')}
+        />
         <ListRow icon="people" title="Équipe de la semaine et joueurs du mois" onPress={go('/admin/equipe-semaine')} />
         <ListRow icon="trophy" title="Récompenses de la saison" value="Ballon d'Or, TOTY…" onPress={go('/admin/saison')} />
       </ListGroup>

@@ -1,14 +1,20 @@
 import { MANAGER } from '@/config';
 import { backend, FriendlyError } from './backend';
+import { getCareersCached, type Career } from './career';
+import { CARD_KINDS, type EarnedCard } from './cards';
 import type {
   Five,
   FiveRating,
   FiveSignup,
   ManagerBid,
+  ManagerCardBid,
+  ManagerCardDrop,
   ManagerLeague,
   ManagerLineup,
+  ManagerListing,
   ManagerMember,
   ManagerSquad,
+  ManagerTx,
   Position,
   Profile,
 } from './types';
@@ -17,6 +23,10 @@ import type {
    FIFAC Manager — ligues de 5 à 10 managers, mercato aux enchères,
    compo de 5 (GB, 2 DEF, 2 ATT) et duels à chaque five, sur les notes
    données par les organisateurs.
+   Pièces : chaque duel en rapporte (victoire, nul, défaite). Chaque carte
+   révélée par le Président part aux enchères 24 h dans chaque ligue.
+   Mercato d'hiver après la phase aller : ventes entre coachs, vente à la
+   banque, enchères sur les joueurs libres.
    ===================================================================== */
 
 export const SLOTS = ['GB', 'DEF', 'DEF', 'ATT', 'ATT'] as const;
@@ -62,6 +72,26 @@ export interface StandingRow {
   total: number; // cumul des notes
 }
 
+/** Une carte aux enchères : nouvelle carte révélée (24 h) ou carte libre au mercato d'hiver. */
+export interface Auction {
+  player: Career;
+  /** Version : 'base' (carte or) ou l'identifiant de la carte spéciale. */
+  cardId: string;
+  card: EarnedCard | null;
+  rating: number;
+  bonus: number;
+  endsAt: string;
+  start: number;
+  myBid: ManagerCardBid | null;
+}
+
+/** Version d'une carte d'un effectif : sa note et son bonus par match (note de la version − note de la carte or). */
+export interface Version {
+  card: EarnedCard | null;
+  rating: number;
+  bonus: number;
+}
+
 export interface LeagueBundle {
   league: ManagerLeague;
   me: string | null;
@@ -80,6 +110,23 @@ export interface LeagueBundle {
   nextFive: Five | null; // five pour lequel on compose
   nextSignups: string[]; // inscrits au prochain five
   myLineup: string[] | null;
+  careers: Career[];
+  /** Pièces de chaque manager. */
+  balance: Map<string, number>;
+  /** Pièces gagnées en duels. */
+  earnings: Map<string, number>;
+  versionOf: (s: ManagerSquad) => Version;
+  /** Nouvelles cartes aux enchères en ce moment. */
+  drops: Auction[];
+  /** Enchères terminées (les plus récentes d'abord). */
+  results: ManagerCardDrop[];
+  /** Mercato d'hiver : ouvert jusqu'à cette date, sinon null. */
+  transferUntil: string | null;
+  /** Date d'ouverture automatique (fin de la phase aller), si on n'y est pas encore. */
+  transferAuto: string | null;
+  listings: ManagerListing[];
+  /** Cartes libres aux enchères pendant le mercato d'hiver. */
+  freeAuctions: Auction[];
 }
 
 const randomCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
@@ -177,7 +224,7 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   const league = await backend.get<ManagerLeague>('manager_leagues', id);
   if (!league) return null;
   const me = await backend.userId();
-  const [members, profiles, squads, ratings, fives, lineups, myBids] = await Promise.all([
+  const [members, profiles, squads0, ratings, fives, lineups, myBids, careers, tx0, listings, cardBids, drops0] = await Promise.all([
     backend.list<ManagerMember>('manager_members', { eq: { league_id: id }, order: { column: 'id' } }),
     backend.list<Profile>('profiles'),
     backend.list<ManagerSquad>('manager_squads', { eq: { league_id: id } }),
@@ -185,7 +232,15 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
     backend.list<Five>('fives', { order: { column: 'date' } }),
     backend.list<ManagerLineup>('manager_lineups', { eq: { league_id: id } }),
     me ? backend.list<ManagerBid>('manager_bids', { eq: { league_id: id, user_id: me } }) : Promise.resolve([] as ManagerBid[]),
+    getCareersCached().catch(() => [] as Career[]),
+    backend.list<ManagerTx>('manager_tx', { eq: { league_id: id } }).catch(() => [] as ManagerTx[]),
+    backend.list<ManagerListing>('manager_listings', { eq: { league_id: id } }).catch(() => [] as ManagerListing[]),
+    backend.list<ManagerCardBid>('manager_card_bids', { eq: { league_id: id } }).catch(() => [] as ManagerCardBid[]),
+    backend.list<ManagerCardDrop>('manager_card_drops', { eq: { league_id: id } }).catch(() => [] as ManagerCardDrop[]),
   ]);
+  let squads = squads0;
+  let tx = tx0;
+  let results = drops0;
 
   const pseudo = (u: string) => profiles.find((p) => p.id === u)?.pseudo ?? 'Manager';
   const mv: MemberView[] = members.map((m) => ({ ...m, pseudo: pseudo(m.user_id) }));
@@ -230,11 +285,26 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
     return before[0]?.l.players ?? autoLineup(u); // sinon : dernière compo, ou compo auto
   };
 
+  // Versions des cartes : une carte spéciale vaut son écart de note avec la carte or, à chaque match joué
+  const careerOf = (pid: string) => careers.find((c) => c.profile.id === pid) ?? null;
+  const versionOf = (sq: ManagerSquad): Version => {
+    const c = careerOf(sq.player_id);
+    const gold = c?.rating ?? 0;
+    const card = sq.card_id && sq.card_id !== 'base' ? (c?.allCards.find((x) => x.uid === sq.card_id) ?? null) : null;
+    const rating = card?.rating ?? gold;
+    return { card, rating, bonus: card ? rating - gold : 0 };
+  };
+
   const journees: Journee[] = played.map((five, index) => {
     const rate = (pid: string) => ratings.find((r) => r.five_id === five.id && r.user_id === pid)?.rating ?? 0;
     const lu: Record<string, string[]> = {};
     ids.forEach((u) => (lu[u] = lineupFor(u, five.date)));
-    const total = (u: string) => lu[u].reduce((a, pid) => a + (pid ? rate(pid) : 0), 0);
+    const bonusOf = (u: string, pid: string) => {
+      const sq = squads.find((x) => x.user_id === u && x.player_id === pid);
+      return sq ? versionOf(sq).bonus : 0;
+    };
+    // Un joueur absent (0) ne profite pas du bonus de sa carte
+    const total = (u: string) => lu[u].reduce((a, pid) => a + (pid && rate(pid) > 0 ? rate(pid) + bonusOf(u, pid) : 0), 0);
     const { leg, pairs } = fixturesFor(ids, index);
     const fixtures = pairs.map(([h, a]) => {
       const ht = total(h);
@@ -279,6 +349,120 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   );
   const standings = [...table.values()].sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.total - x.total);
 
+  // Pièces : gains des duels + achats et ventes (avant les mouvements enregistrés : les prix du mercato)
+  const earnings = new Map(ids.map((u) => [u, 0]));
+  const C = MANAGER.coins;
+  journees.forEach((j) =>
+    j.fixtures.forEach((f) => {
+      if (!f.away) return;
+      const [h, a] = f.homeGoals > f.awayGoals ? [C.win, C.loss] : f.homeGoals < f.awayGoals ? [C.loss, C.win] : [C.draw, C.draw];
+      earnings.set(f.home, (earnings.get(f.home) ?? 0) + h);
+      earnings.set(f.away, (earnings.get(f.away) ?? 0) + a);
+    }),
+  );
+
+  // Mercato d'hiver : 7 jours après la dernière journée aller (ou ouvert / fermé à la main par le créateur)
+  const now = Date.now();
+  const half = totalRounds / 2;
+  const lastAller = half && journees.length >= half ? journees[half - 1].five.date : null;
+  const autoStart = lastAller ? new Date(lastAller).getTime() : null;
+  const autoEnd = autoStart ? autoStart + MANAGER.transferDays * 86_400_000 : null;
+  const manual = league.transfer_until ? new Date(league.transfer_until).getTime() : null;
+  let until: number | null = null;
+  if (league.status === 'en_cours' && !finished) {
+    if (manual && manual > now) until = manual;
+    else if (autoStart && autoEnd && now >= autoStart && now < autoEnd && !(manual && manual >= autoStart)) until = autoEnd;
+  }
+  const transferUntil = until ? new Date(until).toISOString() : null;
+  const transferAuto = !transferUntil && autoStart == null && league.status === 'en_cours' && !finished ? 'après la phase aller' : null;
+
+  // Enchères : chaque carte révélée depuis le lancement de la ligue, 24 h
+  const myCardBids = cardBids.filter((x) => x.user_id === me);
+  const settled = (pid: string, card: string, ends: string) =>
+    results.some((r) => r.player_id === pid && r.card_id === card && new Date(r.ends_at).getTime() === new Date(ends).getTime());
+  const allDrops: Auction[] = [];
+  if (league.status === 'en_cours' && league.started_at) {
+    const since = new Date(league.started_at).getTime();
+    careers
+      .filter((c) => c.hasAccount)
+      .forEach((c) =>
+        c.allCards
+          .filter((x) => x.revealedAt && new Date(x.revealedAt).getTime() >= since && x.kind !== 'arbitre')
+          .forEach((x) => {
+            const endsAt = new Date(new Date(x.revealedAt!).getTime() + MANAGER.dropHours * 3_600_000).toISOString();
+            const rating = x.rating ?? c.rating;
+            allDrops.push({
+              player: c,
+              cardId: x.uid,
+              card: x,
+              rating,
+              bonus: rating - c.rating,
+              endsAt,
+              start: MANAGER.dropStart[CARD_KINDS[x.kind].tier],
+              myBid: myCardBids.find((bd) => bd.card_id === x.uid && bd.player_id === c.profile.id) ?? null,
+            });
+          }),
+      );
+  }
+  // Enchères terminées pas encore réglées : n'importe quel membre les règle (une seule fois)
+  const isMember = mv.some((m) => m.user_id === me);
+  const toSettle = [
+    ...allDrops
+      .filter((d) => new Date(d.endsAt).getTime() <= now)
+      .map((d) => ({ player: d.player.profile.id, card: d.cardId, ends: d.endsAt })),
+    ...cardBids
+      .filter((bd) => new Date(bd.ends_at).getTime() <= now)
+      .map((bd) => ({ player: bd.player_id, card: bd.card_id, ends: bd.ends_at })),
+  ].filter(
+    (x, i, arr) =>
+      !settled(x.player, x.card, x.ends) && arr.findIndex((y) => y.player === x.player && y.card === x.card && y.ends === x.ends) === i,
+  );
+  if (isMember && toSettle.length) {
+    for (const x of toSettle.slice(0, 20))
+      await backend.rpc('manager_settle_drop', { league: id, player: x.player, card: x.card, ends: x.ends }).catch(() => {});
+    [squads, tx, results] = await Promise.all([
+      backend.list<ManagerSquad>('manager_squads', { eq: { league_id: id } }),
+      backend.list<ManagerTx>('manager_tx', { eq: { league_id: id } }).catch(() => tx),
+      backend.list<ManagerCardDrop>('manager_card_drops', { eq: { league_id: id } }).catch(() => results),
+    ]);
+  }
+  const drops = allDrops.filter((d) => new Date(d.endsAt).getTime() > now);
+
+  // Mercato d'hiver : les cartes libres (cartes or sans coach, cartes spéciales restées sans preneur)
+  const freeAuctions: Auction[] = [];
+  if (transferUntil) {
+    const owned = new Set(squads.map((x) => `${x.player_id}|${x.card_id ?? 'base'}`));
+    const bidFor = (pid: string, card: string) =>
+      myCardBids.find((bd) => bd.player_id === pid && bd.card_id === card && new Date(bd.ends_at).getTime() === until) ?? null;
+    careers
+      .filter((c) => c.hasAccount && !owned.has(`${c.profile.id}|base`) && pool.some((p) => p.id === c.profile.id))
+      .forEach((c) =>
+        freeAuctions.push({
+          player: c,
+          cardId: 'base',
+          card: null,
+          rating: c.rating,
+          bonus: 0,
+          endsAt: transferUntil,
+          start: MANAGER.freeSigningPrice,
+          myBid: bidFor(c.profile.id, 'base'),
+        }),
+      );
+    allDrops
+      .filter((d) => new Date(d.endsAt).getTime() <= now && !owned.has(`${d.player.profile.id}|${d.cardId}`))
+      .forEach((d) => freeAuctions.push({ ...d, endsAt: transferUntil, myBid: bidFor(d.player.profile.id, d.cardId) }));
+  }
+
+  // Solde : budget de départ + gains + mouvements (ligues d'avant : les prix payés au mercato)
+  const balance = new Map(
+    ids.map((u) => {
+      const moves = tx.length
+        ? tx.filter((t) => t.user_id === u).reduce((a, t) => a + t.amount, 0)
+        : -squads.filter((x) => x.user_id === u).reduce((a, x) => a + x.price, 0);
+      return [u, league.budget + (earnings.get(u) ?? 0) + moves];
+    }),
+  );
+
   // Prochain five (pas encore noté, pas encore passé de plus de 3 h) ; plus rien à composer une fois la saison finie
   const nextFive = finished
     ? null
@@ -314,6 +498,16 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
     nextFive,
     nextSignups,
     myLineup,
+    careers,
+    balance,
+    earnings,
+    versionOf,
+    drops,
+    results: [...results].sort((a, b) => (a.ends_at < b.ends_at ? 1 : -1)),
+    transferUntil,
+    transferAuto,
+    listings,
+    freeAuctions,
   };
 }
 
@@ -354,24 +548,82 @@ export async function closeMercato(b: LeagueBundle) {
     budget.set(bid.user_id, (budget.get(bid.user_id) ?? 0) - bid.amount);
     count.set(bid.user_id, (count.get(bid.user_id) ?? 0) + 1);
     await backend.insert('manager_squads', { league_id: b.league.id, user_id: bid.user_id, player_id: bid.player_id, price: bid.amount });
+    await backend.insert('manager_tx', {
+      league_id: b.league.id,
+      user_id: bid.user_id,
+      amount: -bid.amount,
+      reason: 'Mercato',
+      created_at: new Date().toISOString(),
+    });
   }
 }
 
-export function budgetLeft(b: LeagueBundle, userId: string) {
-  return b.league.budget - b.squads.filter((s) => s.user_id === userId).reduce((a, s) => a + s.price, 0);
-}
+/** Pièces d'un manager. */
+export const budgetLeft = (b: LeagueBundle, userId: string) => b.balance.get(userId) ?? 0;
 
-/** Recrue libre après le mercato (joueur non pris). */
-export async function freeSign(b: LeagueBundle, playerId: string) {
+/* ---------- Enchères des cartes et mercato d'hiver ---------- */
+
+/** Offre secrète sur une carte aux enchères (0 : retirer l'offre). */
+export async function bidCard(b: LeagueBundle, a: Auction, amount: number) {
   if (!b.me) return;
-  if (b.squads.some((s) => s.player_id === playerId)) throw new FriendlyError('Ce joueur est déjà pris.');
-  if (b.squads.filter((s) => s.user_id === b.me).length >= MANAGER.squadMax) throw new FriendlyError('Ton effectif est complet.');
-  if (budgetLeft(b, b.me) < MANAGER.freeSigningPrice) throw new FriendlyError('Budget insuffisant.');
-  await backend.insert('manager_squads', { league_id: b.league.id, user_id: b.me, player_id: playerId, price: MANAGER.freeSigningPrice });
+  if (amount > 0 && amount < a.start) throw new FriendlyError(`Mise de départ : ${a.start} pièces.`);
+  if (amount > budgetLeft(b, b.me)) throw new FriendlyError(`Tu n'as que ${budgetLeft(b, b.me)} pièces.`);
+  const mine = b.squads.filter((s) => s.user_id === b.me);
+  const replaces = mine.some((s) => s.player_id === a.player.profile.id);
+  if (amount > 0 && !replaces && mine.length >= MANAGER.squadMax)
+    throw new FriendlyError(`Ton effectif est complet (${MANAGER.squadMax}). Vends un joueur d'abord.`);
+  if (a.myBid) {
+    if (amount <= 0) await backend.remove('manager_card_bids', a.myBid.id);
+    else await backend.update('manager_card_bids', a.myBid.id, { amount });
+    return;
+  }
+  if (amount <= 0) return;
+  await backend.insert('manager_card_bids', {
+    league_id: b.league.id,
+    user_id: b.me,
+    player_id: a.player.profile.id,
+    card_id: a.cardId,
+    ends_at: a.endsAt,
+    amount,
+    created_at: new Date().toISOString(),
+  });
 }
 
-export async function releasePlayer(squadId: string) {
-  await backend.remove('manager_squads', squadId);
+/** Mercato d'hiver : met une carte en vente à prix fixe (le premier qui l'achète l'emporte). */
+export async function listCard(b: LeagueBundle, squad: ManagerSquad, price: number) {
+  if (!b.me || !b.transferUntil) throw new FriendlyError("Le mercato d'hiver est fermé.");
+  if (!(price >= 1 && price <= 9999)) throw new FriendlyError('Prix entre 1 et 9999 pièces.');
+  await backend.insert('manager_listings', {
+    league_id: b.league.id,
+    squad_id: squad.id,
+    seller: b.me,
+    price: Math.round(price),
+    created_at: new Date().toISOString(),
+  });
+}
+
+export const unlistCard = (listingId: string) => backend.remove('manager_listings', listingId);
+
+/** Achète une carte mise en vente par un autre coach. */
+export async function buyListing(b: LeagueBundle, l: ManagerListing) {
+  if (!b.me || !b.transferUntil) throw new FriendlyError("Le mercato d'hiver est fermé.");
+  if (l.price > budgetLeft(b, b.me)) throw new FriendlyError(`Tu n'as que ${budgetLeft(b, b.me)} pièces.`);
+  await backend.rpc('manager_buy_listing', { listing: l.id });
+}
+
+/** Vente rapide à la banque : la moitié du prix payé. */
+export async function bankSell(b: LeagueBundle, squad: ManagerSquad) {
+  if (!b.transferUntil) throw new FriendlyError("Le mercato d'hiver est fermé.");
+  if (b.squads.filter((s) => s.user_id === b.me).length <= MANAGER.squadMin)
+    throw new FriendlyError(`Garde au moins ${MANAGER.squadMin} joueurs : recrute avant de vendre.`);
+  await backend.rpc('manager_bank_sell', { squad: squad.id });
+}
+
+/** Créateur : ouvre le mercato d'hiver pour 7 jours, ou le ferme. */
+export async function setTransferWindow(b: LeagueBundle, open: boolean) {
+  if (!b.isCreator) throw new FriendlyError('Seul le créateur de la ligue peut le faire.');
+  const until = open ? new Date(Date.now() + MANAGER.transferDays * 86_400_000) : new Date();
+  await backend.update('manager_leagues', b.league.id, { transfer_until: until.toISOString() });
 }
 
 export async function saveLineup(b: LeagueBundle, players: string[]) {

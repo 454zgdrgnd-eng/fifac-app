@@ -69,6 +69,9 @@ export function Screen({
           contentStyle,
         ]}
         keyboardShouldPersistTaps="handled"
+        // Le clavier ne cache plus le champ en cours : la page remonte, et on le baisse en glissant vers le bas
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         refreshControl={
           onRefresh ? (
             <RefreshControl

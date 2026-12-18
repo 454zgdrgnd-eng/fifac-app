@@ -47,7 +47,7 @@ export default function Pari() {
   const tpl = BET_TEMPLATES[bet.category];
   const isPlayers = bet.kind === 'players';
   const label = (p: string) => labelOf(data.careers, bet, p);
-  const admin = !!me.data?.isAdmin;
+  const admin = !!me.data?.isStaff;
   const right = new Set((bet.answer ?? []).map(label));
 
   const validate = () =>

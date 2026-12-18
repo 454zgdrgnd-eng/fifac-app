@@ -11,22 +11,29 @@ import { useLoad } from '@/hooks/use-load';
 import { fmtFiveDate } from '@/lib/fives';
 import { MemberName } from '@/components/member-name';
 import {
+  bankSell,
+  bidCard,
   budgetLeft,
+  buyListing,
   closeMercato,
   deleteLeague,
-  freeSign,
   getLeague,
   leaveLeague,
-  releasePlayer,
+  listCard,
   roundsFor,
   saveLineup,
   setBid,
+  setTransferWindow,
   SLOTS,
+  unlistCard,
+  type Auction,
   type LeagueBundle,
   type PoolPlayer,
 } from '@/lib/manager';
+import { CareerCard } from '@/components/fut-card';
+import { CARD_KINDS } from '@/lib/cards';
 
-type Tab = 'classement' | 'journees' | 'equipe' | 'mercato' | 'managers';
+type Tab = 'classement' | 'journees' | 'equipe' | 'marche' | 'mercato' | 'managers';
 
 const POS: Record<string, string> = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' };
 
@@ -65,6 +72,7 @@ export default function LeagueScreen() {
                 { value: 'classement', label: 'Classement' },
                 { value: 'journees', label: 'Journées' },
                 { value: 'equipe', label: 'Mon équipe' },
+                { value: 'marche', label: b.transferUntil ? '🔥 Mercato' : `🔨 Enchères${b.drops.length ? ` (${b.drops.length})` : ''}` },
               ]
         }
       />
@@ -73,6 +81,7 @@ export default function LeagueScreen() {
       {current === 'classement' && <Standings b={b} />}
       {current === 'journees' && <Journees b={b} />}
       {current === 'equipe' && <MyTeam b={b} run={run} />}
+      {current === 'marche' && <Market b={b} run={run} />}
     </Screen>
   );
 }
@@ -394,13 +403,13 @@ function Journees({ b }: { b: LeagueBundle }) {
 function MyTeam({ b, run }: { b: LeagueBundle; run: Run }) {
   const [slots, setSlots] = useState<string[] | null>(null);
   const [picking, setPicking] = useState<number | null>(null);
-  const [recruit, setRecruit] = useState(false);
+  const [selling, setSelling] = useState<string | null>(null);
+  const [price, setPrice] = useState('');
   if (!b.mine || !b.me) return <Empty title="Tu ne fais pas partie de cette ligue" />;
 
   const squad = b.squads.filter((s) => s.user_id === b.me);
   const player = (pid: string) => b.pool.find((p) => p.id === pid);
   const lineup = slots ?? b.myLineup ?? ['', '', '', '', ''];
-  const free = b.pool.filter((p) => !b.squads.some((s) => s.player_id === p.id));
   const coming = (pid: string) => b.nextSignups.includes(pid);
   const options = (slot: number) =>
     squad.map((s) => player(s.player_id)!).filter((p) => p && (slot === 0 ? p.position === 'Gardien' : p.position !== 'Gardien'));
@@ -442,7 +451,7 @@ function MyTeam({ b, run }: { b: LeagueBundle; run: Run }) {
                       ))}
                     {!options(i).length && (
                       <T variant="small" style={{ color: C.muted }}>
-                        {i === 0 ? 'Aucun gardien dans ton effectif : recrute-en un ci-dessous.' : 'Aucun joueur de champ disponible.'}
+                        {i === 0 ? 'Aucun gardien dans ton effectif : recrute-en un aux enchères.' : 'Aucun joueur de champ disponible.'}
                       </T>
                     )}
                   </View>
@@ -473,56 +482,288 @@ function MyTeam({ b, run }: { b: LeagueBundle; run: Run }) {
       )}
 
       <SectionTitle>
-        Mon effectif · {squad.length}/{MANAGER.squadMax} · {budgetLeft(b, b.me)} pièces
+        Mon effectif · {squad.length}/{MANAGER.squadMax} · {budgetLeft(b, b.me)} 💰
       </SectionTitle>
-      <Card style={{ gap: S.sm }}>
+      <Card style={{ gap: S.md }}>
         {squad.map((s) => {
           const p = player(s.player_id);
-          return p ? (
-            <Row key={s.id} style={{ justifyContent: 'space-between' }}>
-              <PlayerLabel p={p} />
-              <T variant="small" style={{ color: C.muted, marginRight: S.md }}>
-                {s.price} 💰
-              </T>
-              <Pressable
-                hitSlop={8}
-                onPress={() =>
-                  confirm(`Libérer ${p.pseudo} ?`, 'Il redevient libre. Tu ne récupères pas ta mise.', () => run(() => releasePlayer(s.id)))
-                }>
-                <Ionicons name="close-circle-outline" size={20} color={C.live} />
-              </Pressable>
-            </Row>
-          ) : null;
+          if (!p) return null;
+          const v = b.versionOf(s);
+          const listing = b.listings.find((l) => l.squad_id === s.id);
+          return (
+            <View key={s.id} style={{ gap: S.sm }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <PlayerLabel p={p} version={v.card ? `${CARD_KINDS[v.card.kind].short} ${v.rating}` : null} bonus={v.bonus} />
+                <T variant="small" style={{ color: C.muted }}>
+                  {listing ? `en vente ${listing.price} 💰` : `${s.price} 💰`}
+                </T>
+              </Row>
+              {!!b.transferUntil && (
+                <Row style={{ gap: S.md, justifyContent: 'flex-end' }}>
+                  {listing ? (
+                    <Text style={styles.action} onPress={() => run(() => unlistCard(listing.id))}>
+                      Retirer de la vente
+                    </Text>
+                  ) : (
+                    <Text
+                      style={styles.action}
+                      onPress={() => {
+                        setSelling(selling === s.id ? null : s.id);
+                        setPrice(String(s.price));
+                      }}>
+                      Vendre
+                    </Text>
+                  )}
+                  {!listing && (
+                    <Text
+                      style={[styles.action, { color: C.live }]}
+                      onPress={() =>
+                        confirm(
+                          `Vendre ${p.pseudo} à la banque ?`,
+                          `Tu récupères ${Math.floor(s.price / 2)} pièces tout de suite (la moitié de ton prix).`,
+                          () => run(() => bankSell(b, s)),
+                        )
+                      }>
+                      Banque +{Math.floor(s.price / 2)}
+                    </Text>
+                  )}
+                </Row>
+              )}
+              {selling === s.id && !listing && (
+                <Row style={{ gap: S.sm }}>
+                  <TextInput
+                    value={price}
+                    onChangeText={(t) => setPrice(t.replace(/\D/g, ''))}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                    style={[styles.bid, { flex: 1 }]}
+                  />
+                  <Button
+                    title="Mettre en vente"
+                    icon="pricetag-outline"
+                    onPress={() =>
+                      run(async () => {
+                        await listCard(b, s, parseInt(price, 10) || 0);
+                        setSelling(null);
+                        toast('En vente 🏷️', 'Le premier coach qui l’achète l’emporte.');
+                      })
+                    }
+                  />
+                </Row>
+              )}
+            </View>
+          );
         })}
       </Card>
-      {squad.length < MANAGER.squadMax && (
-        <Button
-          title={recruit ? 'Fermer' : `Recruter un joueur libre (${MANAGER.freeSigningPrice} pièce)`}
-          icon="person-add-outline"
-          variant="ghost"
-          onPress={() => setRecruit(!recruit)}
-        />
+      <T variant="small" style={{ color: C.muted }}>
+        {b.transferUntil
+          ? `Mercato d'hiver ouvert : vends à un autre coach ou à la banque, achète dans l'onglet Mercato. Effectif de ${MANAGER.squadMin} à ${MANAGER.squadMax} joueurs.`
+          : "Une carte spéciale (TOTW, POTM…) ajoute son écart de note avec la carte or à chaque match joué. Ventes et achats : au mercato d'hiver, après la phase aller."}
+      </T>
+    </>
+  );
+}
+
+/* ---------------- Enchères et mercato d'hiver ---------------- */
+
+const left = (iso: string) => {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return 'terminé';
+  const h = Math.floor(ms / 3_600_000);
+  return h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : h >= 1 ? `${h} h` : `${Math.max(1, Math.round(ms / 60_000))} min`;
+};
+
+function Market({ b, run }: { b: LeagueBundle; run: Run }) {
+  const [q, setQ] = useState('');
+  if (!b.mine || !b.me) return <Empty title="Tu ne fais pas partie de cette ligue" />;
+  const me = b.me;
+  const team = (u: string | null) => b.members.find((m) => m.user_id === u)?.team_name ?? 'personne';
+  const n = q.trim().toLowerCase();
+  const others = b.listings.filter((l) => l.seller !== me);
+  const free = b.freeAuctions.filter(
+    (a) => !n || a.player.cardName.toLowerCase().includes(n) || a.player.profile.pseudo.toLowerCase().includes(n),
+  );
+  return (
+    <>
+      <Card gold style={{ gap: S.sm }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T variant="label" style={{ color: C.gold }}>
+            Mes pièces
+          </T>
+          <Text style={styles.coins}>{budgetLeft(b, me)} 💰</Text>
+        </Row>
+        <T variant="small" style={{ color: C.muted }}>
+          Chaque duel rapporte : victoire +{MANAGER.coins.win}, nul +{MANAGER.coins.draw}, défaite +{MANAGER.coins.loss}. Déjà gagné en
+          duels : {b.earnings.get(me) ?? 0}.
+        </T>
+      </Card>
+
+      <Card style={{ gap: S.sm }}>
+        <T variant="label">Mercato d&apos;hiver</T>
+        <T variant="small" style={{ color: b.transferUntil ? C.green : C.muted }}>
+          {b.transferUntil
+            ? `Ouvert encore ${left(b.transferUntil)} : ventes entre coachs, banque, enchères sur les cartes libres.`
+            : b.transferAuto
+              ? `Fermé. Il s'ouvre tout seul ${b.transferAuto}, pour ${MANAGER.transferDays} jours.`
+              : 'Fermé.'}
+        </T>
+        {b.isCreator && b.league.status === 'en_cours' && (
+          <Button
+            title={b.transferUntil ? 'Fermer le mercato maintenant' : `Ouvrir le mercato (${MANAGER.transferDays} jours)`}
+            icon={b.transferUntil ? 'lock-closed-outline' : 'lock-open-outline'}
+            variant="ghost"
+            onPress={() =>
+              confirm(
+                b.transferUntil ? 'Fermer le mercato ?' : 'Ouvrir le mercato ?',
+                b.transferUntil
+                  ? 'Plus de ventes ni d’achats entre coachs.'
+                  : `Tous les coachs pourront vendre et acheter pendant ${MANAGER.transferDays} jours.`,
+                () => run(() => setTransferWindow(b, !b.transferUntil)),
+              )
+            }
+          />
+        )}
+      </Card>
+
+      <SectionTitle>Nouvelles cartes aux enchères</SectionTitle>
+      {b.drops.length ? (
+        b.drops.map((a) => <AuctionRow key={`${a.player.profile.id}|${a.cardId}`} b={b} a={a} run={run} />)
+      ) : (
+        <T variant="small" style={{ color: C.muted }}>
+          Aucune pour l&apos;instant. Chaque carte révélée par le Président part aux enchères {MANAGER.dropHours} h dans la ligue.
+        </T>
       )}
-      {recruit && (
-        <Card style={{ gap: S.sm }}>
-          {free.slice(0, 30).map((p) => (
-            <Pressable key={p.id} onPress={() => run(() => freeSign(b, p.id))} style={styles.option}>
-              <PlayerLabel p={p} coming={coming(p.id)} />
-            </Pressable>
+
+      {!!b.transferUntil && (
+        <>
+          <SectionTitle>Cartes à vendre</SectionTitle>
+          {others.length ? (
+            <Card style={{ gap: S.md }}>
+              {others.map((l) => {
+                const sq = b.squads.find((x) => x.id === l.squad_id);
+                const p = sq ? b.pool.find((x) => x.id === sq.player_id) : null;
+                if (!sq || !p) return null;
+                const v = b.versionOf(sq);
+                return (
+                  <Row key={l.id} style={{ justifyContent: 'space-between', gap: S.sm }}>
+                    <PlayerLabel p={p} version={v.card ? `${CARD_KINDS[v.card.kind].short} ${v.rating}` : null} bonus={v.bonus} />
+                    <Button
+                      title={`${l.price} 💰`}
+                      variant="ghost"
+                      onPress={() =>
+                        confirm(`Acheter ${p.pseudo} ?`, `${l.price} pièces à ${team(l.seller)}.`, () =>
+                          run(async () => {
+                            await buyListing(b, l);
+                            toast('Recrue 🔥', `${p.pseudo} rejoint ton équipe.`);
+                          }),
+                        )
+                      }
+                    />
+                  </Row>
+                );
+              })}
+            </Card>
+          ) : (
+            <T variant="small" style={{ color: C.muted }}>
+              Personne ne vend pour l&apos;instant.
+            </T>
+          )}
+
+          <SectionTitle>Cartes libres · offres secrètes</SectionTitle>
+          <TextInput value={q} onChangeText={setQ} placeholder="Chercher un joueur" placeholderTextColor={C.faint} style={styles.search} />
+          {free.slice(0, 40).map((a) => (
+            <AuctionRow key={`${a.player.profile.id}|${a.cardId}`} b={b} a={a} run={run} />
           ))}
-        </Card>
+        </>
+      )}
+
+      {b.results.length > 0 && (
+        <>
+          <SectionTitle>Enchères terminées</SectionTitle>
+          <Card style={{ gap: 6 }}>
+            {b.results.slice(0, 12).map((r) => {
+              const c = b.careers.find((x) => x.profile.id === r.player_id);
+              const card = r.card_id === 'base' ? null : c?.allCards.find((x) => x.uid === r.card_id);
+              return (
+                <T key={`${r.player_id}|${r.card_id}|${r.ends_at}`} variant="small">
+                  <Text style={{ fontWeight: '800' }}>
+                    {c?.cardName ?? 'Joueur'} {card ? CARD_KINDS[card.kind].short : 'or'}
+                  </Text>
+                  <Text style={{ color: C.muted }}>{r.winner ? ` → ${team(r.winner)} pour ${r.amount} 💰` : ' → personne'}</Text>
+                </T>
+              );
+            })}
+          </Card>
+        </>
       )}
     </>
   );
 }
 
-function PlayerLabel({ p, coming }: { p: PoolPlayer; coming?: boolean }) {
+function AuctionRow({ b, a, run }: { b: LeagueBundle; a: Auction; run: Run }) {
+  const [amount, setAmount] = useState(a.myBid ? String(a.myBid.amount) : '');
+  const mine = b.squads.some((s) => s.user_id === b.me && s.player_id === a.player.profile.id);
+  return (
+    <Card style={{ gap: S.sm }}>
+      <Row style={{ gap: S.md, alignItems: 'flex-start' }}>
+        <CareerCard c={a.player} card={a.card} width={74} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontWeight: '800' }} numberOfLines={1}>
+            {a.player.cardName}
+          </T>
+          <T variant="small" style={{ color: C.gold }}>
+            {a.card ? CARD_KINDS[a.card.kind].name : 'Carte or'} · {a.rating}
+            {a.bonus > 0 ? ` · +${a.bonus} par match` : ''}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            Départ {a.start} 💰 · fin dans {left(a.endsAt)}
+          </T>
+          {mine && (
+            <T variant="small" style={{ color: C.muted }}>
+              Tu l&apos;as déjà : cette version remplacerait la tienne.
+            </T>
+          )}
+        </View>
+      </Row>
+      <Row style={{ gap: S.sm }}>
+        <TextInput
+          value={amount}
+          onChangeText={(t) => setAmount(t.replace(/\D/g, ''))}
+          keyboardType="number-pad"
+          placeholder={String(a.start)}
+          placeholderTextColor={C.faint}
+          maxLength={4}
+          style={[styles.bid, { flex: 1 }, !!a.myBid && { borderColor: C.gold, color: C.gold }]}
+        />
+        <Button
+          title={a.myBid ? 'Changer mon offre' : 'Faire une offre'}
+          icon="hammer-outline"
+          onPress={() =>
+            run(async () => {
+              await bidCard(b, a, parseInt(amount, 10) || 0);
+              toast('Offre enregistrée 🔨', 'Elle reste secrète. La meilleure offre l’emporte à la fin.');
+            })
+          }
+        />
+      </Row>
+      {!!a.myBid && (
+        <Text style={[styles.action, { color: C.live, alignSelf: 'flex-end' }]} onPress={() => run(() => bidCard(b, a, 0))}>
+          Retirer mon offre
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+function PlayerLabel({ p, coming, version, bonus }: { p: PoolPlayer; coming?: boolean; version?: string | null; bonus?: number }) {
   return (
     <Row style={{ flex: 1 }}>
       <Text style={styles.pos}>{p.position ? POS[p.position] : '—'}</Text>
       <View style={{ flex: 1 }}>
         <T style={{ fontWeight: '700' }} numberOfLines={1}>
           {p.pseudo}
+          {!!version && <Text style={{ color: C.gold, fontSize: 12 }}> · {version}</Text>}
+          {!!bonus && bonus > 0 && <Text style={{ color: C.green, fontSize: 12 }}> +{bonus}</Text>}
         </T>
         <T variant="small" style={{ color: C.muted }}>
           {p.avg != null ? `moy. ${p.avg.toFixed(1)} · ${p.games} five${p.games > 1 ? 's' : ''}` : 'pas encore noté'}
@@ -579,4 +820,6 @@ const styles = StyleSheet.create({
   slotPos: { color: C.gold, fontWeight: '900', width: 36, fontSize: 12 },
   option: { paddingVertical: 8, paddingHorizontal: S.md, borderRadius: R.sm, backgroundColor: C.goldSoft },
   pos: { color: C.gold, fontWeight: '900', width: 34, fontSize: 11 },
+  action: { color: C.gold, fontWeight: '800', fontSize: 13 },
+  coins: { color: C.gold, fontSize: 24, fontWeight: '900' },
 });

@@ -116,7 +116,14 @@ export const MANAGER = {
   maxManagers: 10,
   squadMin: 5,
   squadMax: 8,
-  freeSigningPrice: 1, // prix d'un joueur libre après le mercato
+  freeSigningPrice: 1, // prix de départ d'un joueur libre aux enchères du mercato d'hiver
+  /** Pièces gagnées à chaque duel. */
+  coins: { win: 100, draw: 40, loss: 15 },
+  /** Nouvelle carte révélée : enchères de 24 h dans chaque ligue, à partir de ce prix. */
+  dropHours: 24,
+  dropStart: { classique: 50, rare: 150, legendaire: 400 },
+  /** Mercato d'hiver : s'ouvre tout seul après la phase aller, pour 7 jours. */
+  transferDays: 7,
 };
 
 /** Pronostics : points */

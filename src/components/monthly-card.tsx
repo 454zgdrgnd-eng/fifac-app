@@ -7,7 +7,7 @@ import { Chips } from './ui';
 import { findCareer, getCareersCached } from '@/lib/career';
 import { monthLabel } from '@/lib/player-photo';
 import type { MonthlyAward } from '@/lib/types';
-import { LockedCard } from './fut-card';
+import { cardHeight, LockedCard } from './fut-card';
 import { PersonCard } from './person-card';
 
 const LABEL = { joueur: 'Joueur du mois', gardien: 'Gardien du mois' } as const;
@@ -56,7 +56,7 @@ export function MonthlyCard({ awards }: { awards: MonthlyAward[]; compact?: bool
                   width={cardW}
                 />
               ) : (
-                <View style={{ width: cardW, height: (cardW * 420) / 300 }} />
+                <View style={{ width: cardW, height: cardHeight(cardW) }} />
               )}
               <View style={{ flex: 1, gap: S.sm }}>
                 <Text style={styles.full} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>

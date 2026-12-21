@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +15,7 @@ import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount 
 import { backend } from '@/lib/backend';
 import { ClaimsBox } from '@/components/claims-box';
 import { addManualFiveSignup, getFive, leaveFive, setPaid } from '@/lib/fives';
+import { setArchived } from '@/lib/history';
 import type { Five, Identity, Registration, Tournament } from '@/lib/types';
 
 /** Un événement où l'on s'inscrit : un five ou une compétition. */
@@ -25,6 +27,8 @@ type Ev = {
   date: string | null;
   price: string | null;
   capacity: number | null;
+  /** Passé (date dépassée ou compétition terminée) : à archiver quand tout est réglé. */
+  past: boolean;
 };
 
 /** Une ligne d'inscrit, la même pour les fives et les compétitions. */
@@ -46,11 +50,11 @@ export default function AdminInscriptions() {
       getPhones(),
       backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
     ]);
-    const now = Date.now() - 2 * 86400_000;
+    const now = Date.now();
     const evs: Ev[] = [
-      // Les fives à venir (et ceux des deux derniers jours, pour finir d'encaisser)
+      // Les fives pas encore archivés : à venir, ou passés mais pas encore tout réglé
       ...fives
-        .filter((f) => new Date(f.date).getTime() > now)
+        .filter((f) => !f.archived_at)
         .map((f) => ({
           key: `f:${f.id}`,
           kind: 'five' as const,
@@ -59,10 +63,11 @@ export default function AdminInscriptions() {
           date: f.date,
           price: f.price,
           capacity: f.capacity,
+          past: new Date(f.date).getTime() < now,
         })),
       // Les compétitions qui ont des inscrits ou des inscriptions ouvertes
       ...tournaments
-        .filter((t: Tournament) => t.registrations_open || regs.some((r) => r.tournament_id === t.id))
+        .filter((t: Tournament) => !t.archived_at && !t.test && (t.registrations_open || regs.some((r) => r.tournament_id === t.id)))
         .map((t: Tournament) => ({
           key: `t:${t.id}`,
           kind: 'tournoi' as const,
@@ -71,6 +76,7 @@ export default function AdminInscriptions() {
           date: t.date,
           price: t.price ?? null,
           capacity: t.capacity ?? null,
+          past: t.status === 'termine' || (!!t.date && new Date(t.date).getTime() < now - 86400_000),
         })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
     return { regs, evs, phones, identities };
@@ -88,7 +94,17 @@ export default function AdminInscriptions() {
   const five = useLoad(async () => (ev?.kind === 'five' ? getFive(ev.id) : null), [ev?.key]);
 
   if (!ok || !base.data) return <Loading />;
-  if (!base.data.evs.length) return <Empty icon="people-outline" title="Aucune inscription pour l'instant" />;
+  if (!base.data.evs.length)
+    return (
+      <Screen>
+        <Empty
+          icon="people-outline"
+          title="Aucune inscription en cours"
+          text="Les fives et compétitions archivés sont dans l'Historique."
+        />
+        <Button title="Historique" icon="archive-outline" variant="ghost" onPress={() => router.push('/admin/historique')} />
+      </Screen>
+    );
   const reload = () => {
     base.reload();
     five.reload();
@@ -178,6 +194,30 @@ export default function AdminInscriptions() {
     }
   };
 
+  // Archiver : le five (ou la compétition) sort des inscriptions et des alertes, et reste dans l'historique
+  const archive = () => {
+    if (!ev) return;
+    const left = unpaidLines.length;
+    confirm(
+      left && ev.price
+        ? `${left} n'${left > 1 ? 'ont' : 'a'} pas encore payé`
+        : `Archiver ${ev.kind === 'five' ? 'ce five' : 'cette compétition'} ?`,
+      left && ev.price
+        ? `Archiver quand même ${ev.label} ? Tu le retrouveras dans l'Historique (et tu pourras le désarchiver).`
+        : `${ev.label} sort des inscriptions et reste dans l'Historique.`,
+      async () => {
+        try {
+          await setArchived(ev.kind, ev.id, true);
+          toast('Archivé 🗄️', ev.label);
+          setPicked(null);
+          base.reload();
+        } catch (e) {
+          toast('Erreur', e instanceof Error ? e.message : String(e));
+        }
+      },
+    );
+  };
+
   const remove = (l: Line) =>
     confirm(`Retirer ${l.name} ?`, '', async () => {
       try {
@@ -193,6 +233,17 @@ export default function AdminInscriptions() {
     <Screen refreshing={base.refreshing} onRefresh={reload}>
       <ClaimsBox onChange={reload} />
       <Chips value={ev?.key ?? null} onChange={setPicked} options={base.data.evs.map((e) => ({ value: e.key, label: e.label }))} />
+      {ev?.past && (
+        <Card gold style={{ gap: S.sm }}>
+          <T style={{ fontWeight: '800' }}>{ev.kind === 'five' ? 'Ce five est passé' : 'Cette compétition est terminée'}</T>
+          <T variant="small" style={{ color: C.muted }}>
+            {ev.price && unpaidLines.length
+              ? `Encore ${unpaidLines.length} paiement${unpaidLines.length > 1 ? 's' : ''} à récupérer. Archive quand tout est réglé.`
+              : 'Tout est réglé ? Archive-le : il sort des inscriptions et reste dans l’Historique.'}
+          </T>
+          <Button title="Archiver" icon="archive-outline" variant="ghost" onPress={archive} />
+        </Card>
+      )}
 
       <Row style={{ gap: S.md }}>
         <Card style={styles.stat}>

@@ -350,16 +350,43 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   const standings = [...table.values()].sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.total - x.total);
 
   // Pièces : gains des duels + achats et ventes (avant les mouvements enregistrés : les prix du mercato)
-  const earnings = new Map(ids.map((u) => [u, 0]));
+  // Pièces des duels de chaque journée ; Supabase les enregistre une seule fois (il vérifie qu'elles sont cohérentes)
   const C = MANAGER.coins;
-  journees.forEach((j) =>
+  const coinsOf = (j: Journee) => {
+    const m = new Map(ids.map((u) => [u, 0]));
     j.fixtures.forEach((f) => {
       if (!f.away) return;
       const [h, a] = f.homeGoals > f.awayGoals ? [C.win, C.loss] : f.homeGoals < f.awayGoals ? [C.loss, C.win] : [C.draw, C.draw];
-      earnings.set(f.home, (earnings.get(f.home) ?? 0) + h);
-      earnings.set(f.away, (earnings.get(f.away) ?? 0) + a);
-    }),
+      m.set(f.home, h);
+      m.set(f.away, a);
+    });
+    return m;
+  };
+  const recorded = new Set(
+    (await backend.list<{ five_id: string }>('manager_journees', { eq: { league_id: id } }).catch(() => null))?.map((x) => x.five_id) ?? [],
   );
+  const isMember = mv.some((m) => m.user_id === me);
+  const toRecord = journees.filter((j) => !recorded.has(j.five.id));
+  if (isMember && toRecord.length && league.status !== 'mercato') {
+    let done = false;
+    for (const j of toRecord) {
+      const results = [...coinsOf(j).entries()].map(([user, coins]) => ({ user, coins }));
+      await backend
+        .rpc('manager_record_journee', { league: id, five: j.five.id, results })
+        .then(() => {
+          recorded.add(j.five.id);
+          done = true;
+        })
+        .catch(() => {});
+    }
+    if (done) tx = await backend.list<ManagerTx>('manager_tx', { eq: { league_id: id } }).catch(() => tx);
+  }
+  // Gains déjà enregistrés + ceux d'une journée pas encore enregistrée (affichés en attendant)
+  const earnings = new Map(ids.map((u) => [u, 0]));
+  tx.filter((t) => t.reason === 'Duel').forEach((t) => earnings.set(t.user_id, (earnings.get(t.user_id) ?? 0) + t.amount));
+  const pending = new Map(ids.map((u) => [u, 0]));
+  journees.filter((j) => !recorded.has(j.five.id)).forEach((j) => coinsOf(j).forEach((c, u) => pending.set(u, (pending.get(u) ?? 0) + c)));
+  pending.forEach((c, u) => earnings.set(u, (earnings.get(u) ?? 0) + c));
 
   // Mercato d'hiver : 7 jours après la dernière journée aller (ou ouvert / fermé à la main par le créateur)
   const now = Date.now();
@@ -405,7 +432,6 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
       );
   }
   // Enchères terminées pas encore réglées : n'importe quel membre les règle (une seule fois)
-  const isMember = mv.some((m) => m.user_id === me);
   const toSettle = [
     ...allDrops
       .filter((d) => new Date(d.endsAt).getTime() <= now)
@@ -453,13 +479,14 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
       .forEach((d) => freeAuctions.push({ ...d, endsAt: transferUntil, myBid: bidFor(d.player.profile.id, d.cardId) }));
   }
 
-  // Solde : budget de départ + gains + mouvements (ligues d'avant : les prix payés au mercato)
+  // Solde (le même que Supabase) : budget de départ + tous les mouvements enregistrés (gains des duels, achats, ventes)
+  // + les gains d'une journée pas encore enregistrée. Ligues d'avant les mouvements : les prix payés au mercato.
   const balance = new Map(
     ids.map((u) => {
       const moves = tx.length
         ? tx.filter((t) => t.user_id === u).reduce((a, t) => a + t.amount, 0)
         : -squads.filter((x) => x.user_id === u).reduce((a, x) => a + x.price, 0);
-      return [u, league.budget + (earnings.get(u) ?? 0) + moves];
+      return [u, league.budget + moves + (pending.get(u) ?? 0)];
     }),
   );
 

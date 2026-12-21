@@ -72,7 +72,9 @@ export type TableName =
   | 'manager_tx'
   | 'manager_listings'
   | 'manager_card_bids'
-  | 'manager_card_drops';
+  | 'manager_card_drops'
+  | 'manager_journees'
+  | 'data_versions';
 
 type Row = Record<string, unknown>;
 
@@ -559,6 +561,18 @@ function demoBackend(): Backend {
             settled_at: now,
           },
         });
+      }
+      if (name === 'manager_record_journee') {
+        const [league, five] = [args?.league, args?.five];
+        if (db.manager_journees.some((j) => j.league_id === league && j.five_id === five)) return;
+        await run({ k: 'insert', t: 'manager_journees', row: { id: `demo-${n++}`, league_id: league, five_id: five, recorded_at: now } });
+        for (const r of (args?.results ?? []) as { user: string; coins: number }[])
+          if (r.coins > 0)
+            await run({
+              k: 'insert',
+              t: 'manager_tx',
+              row: { id: `demo-${n++}`, league_id: league, user_id: r.user, amount: r.coins, reason: 'Duel', created_at: now },
+            });
       }
       if (name === 'manager_buy_listing') {
         const me = await loadUser();

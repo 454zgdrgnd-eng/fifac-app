@@ -113,7 +113,7 @@ export default function DonnerCarte() {
         {info.monthly && <Field label="Mois sur la carte" value={period} onChangeText={setPeriod} placeholder="Décembre 2026" />}
         {single && (
           <T variant="small" style={{ color: C.gold }}>
-            Une seule personne peut être GOAT : à la révélation, l&apos;ancien GOAT perd la carte (elle reste dans l&apos;Album).
+            Une seule personne peut être GOAT : à la révélation, l&apos;ancien GOAT perd la carte (elle reste dans la Collection).
           </T>
         )}
         <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />

@@ -134,7 +134,7 @@ function Dashboard() {
     const byDate = <X extends { created_at: string }>(a: X, b: X) => a.created_at.localeCompare(b.created_at);
     const unpaidByEvent = [
       ...tournaments
-        .filter((t) => !!t.price && t.status !== 'termine' && !t.test)
+        .filter((t) => !!t.price && !t.archived_at && !t.test)
         .map((t) => ({
           key: `t:${t.id}`,
           label: t.name,
@@ -145,7 +145,7 @@ function Dashboard() {
             .filter((r) => !r.paid).length,
         })),
       ...fives
-        .filter((f) => !!f.price && new Date(f.date).getTime() > now - 2 * 86400_000)
+        .filter((f) => !!f.price && !f.archived_at)
         .map((f) => ({
           key: `f:${f.id}`,
           label: `Five du ${shortDate(f.date)}`,
@@ -249,6 +249,7 @@ function Dashboard() {
         <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
+        <ListRow icon="archive" title="Historique" value="fives et compétitions" onPress={go('/admin/historique')} />
         <ListRow icon="card" title="Moyens de paiement" value="Revolut, Wero, IBAN" onPress={go('/admin/paiement')} />
         <ListRow icon="people" title="Convocations" value="Euro 2027…" onPress={go('/admin/convocations')} />
         <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />

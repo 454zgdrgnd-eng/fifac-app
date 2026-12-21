@@ -46,7 +46,7 @@ export default function Plus() {
         />
       </ListGroup>
       <ListGroup>
-        <ListRow icon="albums" title="Album FIFAC" value="toutes les cartes" onPress={() => router.push('/album')} />
+        <ListRow icon="albums" title="Collection FIFAC" value="toutes les cartes" onPress={() => router.push('/collection')} />
         <ListRow icon="star" title="Hall of Fame" onPress={() => router.push('/hall-of-fame')} />
         <ListRow icon="create" title="Inscriptions" onPress={() => router.push('/inscription')} />
       </ListGroup>

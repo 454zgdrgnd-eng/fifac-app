@@ -7,11 +7,11 @@ import { Card, DemoBanner, Loading, Row, Screen, SectionTitle, T } from '@/compo
 import { HALL_OF_FAME } from '@/config';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { getCareers, hofProgress, type Career } from '@/lib/career';
+import { getCareersCached, hofProgress, type Career } from '@/lib/career';
 import { Face } from '@/components/face';
 
 export default function HallOfFame() {
-  const { data, loading, refreshing, refresh } = useLoad(getCareers);
+  const { data, loading, refreshing, refresh } = useLoad(getCareersCached);
   if (loading && !data) return <Loading />;
 
   const members = (data ?? []).filter((c) => c.hof.inducted);

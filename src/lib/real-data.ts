@@ -787,6 +787,8 @@ export function createRealDb(): DemoDb {
     manager_listings: [],
     manager_card_bids: [],
     manager_card_drops: [],
+    manager_journees: [],
+    data_versions: [],
     callup_players: [],
   };
 }

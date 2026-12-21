@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { ArticleCard } from '@/components/cards';
+import { Button, Card, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { fmtDate, getArticles } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import type { Article } from '@/lib/types';
 import { pdfToPages } from '@/lib/pdf-pages';
 import { success } from '@/lib/haptics';
 
@@ -19,6 +21,7 @@ export default function AdminJournal() {
   const list = useLoad(() => getArticles(30));
   const [file, setFile] = useState<{ uri: string; name: string; size?: number } | null>(null);
   const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [busy, setBusy] = useState(false);
   if (!ok) return <Loading />;
 
@@ -47,7 +50,7 @@ export default function AdminJournal() {
       const pages = await pdfToPages(file.uri);
       await backend.insert('articles', {
         title: title.trim(),
-        subtitle: null,
+        subtitle: subtitle.trim() || null,
         body: '',
         category: 'une',
         pdf_url: url,
@@ -58,6 +61,7 @@ export default function AdminJournal() {
       toast('Une publiée', 'Elle est maintenant à la une.');
       setFile(null);
       setTitle('');
+      setSubtitle('');
       list.reload();
     } catch (e) {
       toast('Erreur', e instanceof Error ? e.message : String(e));
@@ -78,6 +82,26 @@ export default function AdminJournal() {
         {file && (
           <>
             <Field label="Titre" value={title} onChangeText={setTitle} placeholder="Le titre de la une" />
+            <Field label="Chapeau (optionnel)" value={subtitle} onChangeText={setSubtitle} placeholder="Une phrase de résumé" multiline />
+            {title.trim().length >= 2 && (
+              <>
+                <SectionTitle>Aperçu dans l&apos;Actu</SectionTitle>
+                <ArticleCard
+                  preview
+                  a={
+                    {
+                      id: 'apercu',
+                      category: 'une',
+                      title: title.trim(),
+                      subtitle: subtitle.trim() || null,
+                      body: '',
+                      published_at: new Date().toISOString(),
+                      pages: null,
+                    } as unknown as Article
+                  }
+                />
+              </>
+            )}
             <Button
               title={busy ? 'Envoi…' : 'Publier à la une'}
               icon="send"

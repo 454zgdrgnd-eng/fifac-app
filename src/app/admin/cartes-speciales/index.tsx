@@ -44,7 +44,7 @@ export default function CartesFifac() {
           value={pending ? String(pending) : 'aucune'}
           onPress={() => router.push('/admin/cartes-a-reveler')}
         />
-        <ListRow icon="albums" title="Album FIFAC" onPress={() => router.push('/album')} />
+        <ListRow icon="albums" title="Collection FIFAC" onPress={() => router.push('/collection')} />
         <ListRow icon="person" title="GOAT actuel" value={goat?.cardName ?? 'personne'} chevron={false} />
       </ListGroup>
 
@@ -73,7 +73,7 @@ export default function CartesFifac() {
         <T variant="label">Saison {season?.label ?? ''}</T>
         <T variant="small" style={{ color: C.muted }}>
           À la fin de la saison, clos-la : les cartes de la saison (performance, compétitions, excellence annuelle) quittent les profils et
-          restent dans l&apos;Album. Les cartes à vie (carrière, héritage, GOAT) restent.
+          restent dans la Collection. Les cartes à vie (carrière, héritage, GOAT) restent.
         </T>
         <Field label="Nom de la nouvelle saison" value={newLabel} onChangeText={setLabel} placeholder="2027-2028" />
         <Button
@@ -84,7 +84,7 @@ export default function CartesFifac() {
           onPress={() =>
             confirm(
               `Clore la saison ${season?.label ?? ''} ?`,
-              `La saison ${newLabel.trim()} commence. Les cartes de la saison quittent les profils (elles restent dans l'Album). Impossible d'annuler.`,
+              `La saison ${newLabel.trim()} commence. Les cartes de la saison quittent les profils (elles restent dans la Collection). Impossible d'annuler.`,
               async () => {
                 try {
                   await closeSeason(newLabel.trim());

@@ -5,12 +5,12 @@ import { Button, Empty, Loading, Screen } from '@/components/ui';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
-import { findCareer, getCareers } from '@/lib/career';
+import { findCareer, getCareersCached } from '@/lib/career';
 import { removeCardPhoto, setCardPhoto } from '@/lib/player-photo';
 
 export default function Joueur() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading, reload } = useLoad(getCareers);
+  const { data, loading, reload } = useLoad(getCareersCached);
   const me = useLoad(getMe);
   if (loading && !data) return <Loading />;
   // Lien vers un compte, ou vers un nom de l'historique (« n:nom ») : on retrouve aussi le compte relié à ce nom

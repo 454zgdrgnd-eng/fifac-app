@@ -113,6 +113,8 @@ export interface DemoDb {
   manager_listings: import('./types').ManagerListing[];
   manager_card_bids: import('./types').ManagerCardBid[];
   manager_card_drops: import('./types').ManagerCardDrop[];
+  manager_journees: { id: string; league_id: string; five_id: string; recorded_at: string }[];
+  data_versions: { id: string; v: number }[];
   callup_players: CallupPlayer[];
 }
 
@@ -607,6 +609,8 @@ export function createDemoDb(): DemoDb {
     manager_listings: [],
     manager_card_bids: [],
     manager_card_drops: [],
+    manager_journees: [],
+    data_versions: [],
     callup_players: [],
     monthly_awards: [
       {

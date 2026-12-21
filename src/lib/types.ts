@@ -18,6 +18,8 @@ export interface Tournament {
   winner_team_id?: string | null; // vainqueur (si les matchs ne sont pas saisis)
   /** Compétition inventée pour tester (mode arbitre…) : jamais comptée dans les stats, classements et palmarès. */
   test?: boolean | null;
+  /** Archivée par le président (tout est réglé) : sort des inscriptions, reste dans l'historique. */
+  archived_at?: string | null;
   /** Sélection FIFAC (Euro 2027…) : compétition contre d'autres communautés, avec des convocations. */
   selection?: boolean | null;
   /** Places max (vide = illimité). Au-delà, les inscrits passent en liste d'attente. */
@@ -281,6 +283,8 @@ export interface Five {
   price: string | null; // ex. « 8 € »
   notes: string | null;
   status: 'ouvert' | 'ferme';
+  /** Archivé par le président (tout est réglé) : sort des inscriptions, reste dans l'historique. */
+  archived_at?: string | null;
 }
 
 export interface FiveSignup {

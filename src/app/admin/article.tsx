@@ -178,7 +178,7 @@ export default function AdminArticle() {
         )}
         {!fsf && bundled && (
           <T variant="small" style={{ color: C.muted }}>
-            Cette une a ses pages intégrées à l&apos;appli : tu peux changer le chapeau et le texte, pas les pages ni le titre.
+            Cette une a ses pages intégrées à l&apos;appli : tu peux changer le chapeau, pas les pages ni le titre.
           </T>
         )}
         {!fsf && !bundled && (
@@ -223,13 +223,16 @@ export default function AdminArticle() {
         )}
         <Field label="Titre" value={title} onChangeText={setTitle} placeholder="Le titre qui claque" editable={!bundled} />
         {!fsf && <Field label="Chapeau (optionnel)" value={subtitle} onChangeText={setSubtitle} placeholder="Une phrase de résumé" />}
-        <Field
-          label={fsf ? 'Description (optionnel)' : pages.length ? 'Texte (optionnel)' : 'Texte (saute une ligne entre les paragraphes)'}
-          value={body}
-          onChangeText={setBody}
-          multiline
-          style={{ minHeight: fsf ? 110 : 220 }}
-        />
+        {/* Une en pages (PDF ou images) : pas de texte, le chapeau suffit */}
+        {!(pages.length || bundled || original?.pdf_url) && (
+          <Field
+            label={fsf ? 'Description (optionnel)' : 'Texte (saute une ligne entre les paragraphes)'}
+            value={body}
+            onChangeText={setBody}
+            multiline
+            style={{ minHeight: fsf ? 110 : 220 }}
+          />
+        )}
         {/* Aperçu : la carte telle qu'elle apparaîtra dans l'Actu */}
         {!fsf && title.trim().length >= 3 && (
           <>

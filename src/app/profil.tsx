@@ -17,7 +17,7 @@ import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
 import { pickPlayerCardData } from '@/lib/player-photo';
 import { checkPseudo } from '@/lib/pseudo';
 import { sessionChanged } from '@/lib/session';
-import { getCareers } from '@/lib/career';
+import { getCareersCached } from '@/lib/career';
 import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
 import { isValidPhone, savePhone } from '@/lib/phone';
@@ -283,7 +283,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
 /* ---------------- Mon profil ---------------- */
 
 function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; onSession: () => void }) {
-  const careers = useLoad(getCareers);
+  const careers = useLoad(getCareersCached);
   const [editing, setEditing] = useState(false);
   const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
   const [phone, setPhone] = useState(me.phone ?? '');

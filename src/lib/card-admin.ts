@@ -68,7 +68,7 @@ export async function removeEarned(c: EarnedCard) {
   else await backend.upsert('card_reveals', { id: c.uid, status: 'ignored' });
 }
 
-/** Clôt la saison : les cartes de la saison quittent les profils (elles restent dans l'Album). */
+/** Clôt la saison : les cartes de la saison quittent les profils (elles restent dans la Collection). */
 export const closeSeason = (label: string) => backend.rpc('close_card_season', { new_label: label });
 
 /** Poste et recadrage de la photo, pour toutes les cartes du joueur. */

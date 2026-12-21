@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { ALL_TIME_POINTS, HALL_OF_FAME } from '@/config';
 import { backend } from './backend';
 import { displayName, normName } from './names';
@@ -69,7 +71,7 @@ export interface Career {
   baseKind: CardKind;
   /** Cartes sur le profil : saison en cours + cartes à vie (révélées par le Président). */
   cards: EarnedCard[];
-  /** Toutes les cartes révélées, toutes saisons confondues (Album). */
+  /** Toutes les cartes révélées, toutes saisons confondues (Collection FIFAC). */
   allCards: EarnedCard[];
   /** Cartes en attente de révélation (visibles par le Président seulement). */
   pendingCards: EarnedCard[];
@@ -406,15 +408,46 @@ export function hofProgress(c: Career) {
 
 /** Classement général toutes saisons (barème du site FIFAC ; points jamais affichés). */
 export async function getAllTime() {
-  const careers = await getCareers();
+  const careers = await getCareersCached();
   return careers.filter((c) => c.allTime > 0).sort((a, b) => b.allTime - a.allTime || b.titles.length - a.titles.length);
 }
 
+/* ---------- Rapidité : les cartes calculées une fois, puis réutilisées ----------
+   Supabase tient un numéro de version qui change à chaque modification des données des cartes
+   (matchs, buts, récompenses, cartes, profils…). Tant qu'il ne bouge pas, le téléphone réutilise
+   les carrières déjà calculées (gardées sur le téléphone) : une seule petite requête au lieu de 18. */
+const STORE = 'fifac.careers.v1';
+/** À changer quand le calcul des carrières change, pour tout recalculer après une mise à jour de l'appli. */
+const CALC = '2026-12-21';
+
+async function loadCareers(): Promise<Career[]> {
+  const [row, me] = await Promise.all([
+    backend.get<{ id: string; v: number }>('data_versions', 'careers').catch(() => null),
+    backend.userId().catch(() => null),
+  ]);
+  const version = row ? `${CALC}|${row.v}|${me ?? ''}` : null;
+  if (version) {
+    try {
+      const raw = await AsyncStorage.getItem(STORE);
+      const saved = raw ? (JSON.parse(raw) as { version: string; data: Career[] }) : null;
+      if (saved?.version === version && Array.isArray(saved.data)) return saved.data;
+    } catch {
+      // cache illisible : on recalcule
+    }
+  }
+  const data = await getCareers();
+  if (version) AsyncStorage.setItem(STORE, JSON.stringify({ version, data })).catch(() => {});
+  return data;
+}
+
 let careersCache: { at: number; v: number; p: Promise<Career[]> } | null = null;
-/** getCareers partagé entre les cartes d'un même écran (rechargé toutes les 20 s). */
+/** Carrières partagées entre les écrans : vérifiées toutes les 20 s (et tout de suite après une modification). */
 export function getCareersCached() {
   if (!careersCache || careersCache.v !== dataVersion() || Date.now() - careersCache.at > 20_000)
-    careersCache = { at: Date.now(), v: dataVersion(), p: getCareers() };
+    careersCache = { at: Date.now(), v: dataVersion(), p: loadCareers() };
+  careersCache.p.catch(() => {
+    careersCache = null;
+  });
   return careersCache.p;
 }
 

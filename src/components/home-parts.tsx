@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -28,7 +28,7 @@ import type {
   WeeklyTeam,
 } from '@/lib/types';
 
-import { CompIcon, compKind } from './comp-icon';
+import { CompIcon } from './comp-icon';
 import { Face } from './face';
 import { FiveKindBadge } from './five-badge';
 import { PersonCard } from './person-card';
@@ -223,47 +223,26 @@ export function MonthlyDuo({ awards }: { awards: MonthlyAward[] }) {
 /* ---------- Les tenants du titre : le dernier champion de chaque compétition ---------- */
 
 export function TitleHolders() {
-  const { width } = useWindowDimensions();
-  const cardW = Math.min(width, 640) - 2 * S.lg - 36;
-  const { data } = useLoad(async () => {
-    const all = await getChampions(40);
-    const seen = new Set<string>();
-    return all.filter((c) => {
-      const k = compKind(c.tournament.name) === 'autre' ? c.tournament.name : compKind(c.tournament.name);
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  });
-  if (!data?.length) return null;
+  // Seulement le dernier champion (la dernière compétition terminée) ; les autres sont dans « Histoire de la FIFAC »
+  const { data } = useLoad(() => getChampions(3));
+  const c = data?.[0];
+  if (!c) return null;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={cardW + S.md}
-      decelerationRate="fast"
-      contentContainerStyle={{ gap: S.md, paddingRight: S.lg }}>
-      {data.map((c) => (
-        <Pressable
-          key={c.tournament.id}
-          onPress={() => router.push(`/tournoi/${c.tournament.id}`)}
-          style={[styles.holder, { width: cardW }]}>
-          <LinearGradient colors={['#4A3412', '#1C150A', '#0E0B06']} style={StyleSheet.absoluteFill} />
-          <Text style={styles.holderStars}>★ ★ ★</Text>
-          <CompIcon name={c.tournament.name} size={64} />
-          <Text style={styles.holderComp} numberOfLines={1}>
-            {c.tournament.name.replace(/ FIFAC$/, '').toUpperCase()}
-          </Text>
-          <Text style={styles.holderKicker}>CHAMPION EN TITRE</Text>
-          <Text style={styles.holderTeam} numberOfLines={2} adjustsFontSizeToFit>
-            {c.team}
-          </Text>
-          <Text style={styles.holderEd} numberOfLines={1}>
-            {[c.tournament.edition, c.tournament.date ? new Date(c.tournament.date).getFullYear() : null].filter(Boolean).join(' · ')}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <Pressable onPress={() => router.push(`/tournoi/${c.tournament.id}`)} style={styles.holder}>
+      <LinearGradient colors={['#4A3412', '#1C150A', '#0E0B06']} style={StyleSheet.absoluteFill} />
+      <Text style={styles.holderStars}>★ ★ ★</Text>
+      <CompIcon name={c.tournament.name} size={64} />
+      <Text style={styles.holderComp} numberOfLines={1}>
+        {c.tournament.name.replace(/ FIFAC$/, '').toUpperCase()}
+      </Text>
+      <Text style={styles.holderKicker}>CHAMPION EN TITRE</Text>
+      <Text style={styles.holderTeam} numberOfLines={2} adjustsFontSizeToFit>
+        {c.team}
+      </Text>
+      <Text style={styles.holderEd} numberOfLines={1}>
+        {[c.tournament.edition, c.tournament.date ? new Date(c.tournament.date).getFullYear() : null].filter(Boolean).join(' · ')}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -333,34 +312,41 @@ async function getWeek(): Promise<Item[]> {
     });
   }
 
-  // 👋 Les nouveaux membres
-  const fresh = profiles.filter((p) => ((p as Profile & { created_at?: string }).created_at ?? '') >= since);
-  if (fresh.length)
+  // 👋 Les nouveaux membres : une ligne par personne (on ouvre son profil). Le compte de vérification d'Apple n'apparaît pas.
+  const openProfile = (id: string) => () => router.push({ pathname: '/joueur/[id]', params: { id } });
+  const fresh = profiles.filter(
+    (p) => ((p as Profile & { created_at?: string }).created_at ?? '') >= since && !/review/i.test(p.pseudo ?? ''),
+  );
+  fresh.slice(0, 3).forEach((p, i) =>
     items.push({
-      key: 'new',
+      key: `new-${p.id}`,
       emoji: '👋',
-      text: `Bienvenue à ${fresh
-        .slice(0, 3)
-        .map((p) => p.pseudo)
-        .join(', ')}${fresh.length > 3 ? ` et ${fresh.length - 3} autres` : ''}`,
-      sub: `${fresh.length} nouveau${fresh.length > 1 ? 'x' : ''} dans la FIFAC`,
-      go: () => router.push('/joueurs'),
-    });
+      text: `Bienvenue à ${p.pseudo}`,
+      sub:
+        i === 2 && fresh.length > 3
+          ? `Et ${fresh.length - 3} autre${fresh.length > 4 ? 's' : ''} nouveaux cette semaine`
+          : 'Nouveau dans la FIFAC',
+      go: openProfile(p.id),
+    }),
+  );
 
-  // 🎂 Les anniversaires des 7 prochains jours
+  // 🎂 Les anniversaires des 7 prochains jours : une ligne par personne
   const soon = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(Date.now() + i * 86_400_000);
     return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
-  const bdays = profiles.filter((p) => p.birthday && soon.includes(p.birthday));
-  if (bdays.length)
-    items.push({
-      key: 'bday',
-      emoji: '🎂',
-      text: bdays.map((p) => p.pseudo).join(', '),
-      sub: bdays.length > 1 ? 'Anniversaires cette semaine' : `Anniversaire le ${birthdayLabel(bdays[0].birthday!)}`,
-      go: () => router.push('/joueurs'),
-    });
+  profiles
+    .filter((p) => p.birthday && soon.includes(p.birthday) && !/review/i.test(p.pseudo ?? ''))
+    .slice(0, 3)
+    .forEach((p) =>
+      items.push({
+        key: `bday-${p.id}`,
+        emoji: '🎂',
+        text: p.pseudo,
+        sub: soon[0] === p.birthday ? "Anniversaire aujourd'hui 🎉" : `Anniversaire le ${birthdayLabel(p.birthday!)}`,
+        go: openProfile(p.id),
+      }),
+    );
 
   // 🏆 Résultats d'une compétition terminée
   tournaments

@@ -112,7 +112,7 @@ export default function Home() {
       )}
 
       <SectionTitle action="Histoire" onAction={() => router.push('/tournois')}>
-        Les tenants du titre
+        Dernier champion
       </SectionTitle>
       <TitleHolders />
     </Screen>

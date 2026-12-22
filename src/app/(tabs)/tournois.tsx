@@ -21,7 +21,8 @@ export default function Tournois() {
   const history = (palmares.data ?? [])
     .map((g) => ({ ...g, editions: g.editions.filter((e) => !e.upcoming) }))
     .filter((g) => g.editions.length > 0);
-  const editions = history.reduce((n, g) => n + g.editions.length, 0);
+  const years = history.flatMap((g) => g.editions.map((e) => (e.tournament.date ? new Date(e.tournament.date).getFullYear() : 9999)));
+  const firstYear = years.length && Math.min(...years) < 9999 ? Math.min(...years) : null;
   // Le plus proche en premier.
   const upcoming = (data?.filter((t) => t.status !== 'termine') ?? []).sort((a, b) => ((a.date ?? '9') < (b.date ?? '9') ? -1 : 1));
 
@@ -55,26 +56,36 @@ export default function Tournois() {
           <View style={styles.line} />
           <Text style={styles.stars}>★ ★ ★</Text>
           <Text style={styles.historyTitle}>Histoire de la FIFAC</Text>
-          <Text style={styles.historySub}>
-            Le palmarès depuis la première édition · {editions} édition{editions > 1 ? 's' : ''}
-          </Text>
+          <Text style={styles.historySub}>{firstYear ? `Tous les champions depuis ${firstYear}` : 'Tous les champions'}</Text>
           <View style={styles.line} />
         </View>
       )}
       {history.map((g) => (
-        <ListGroup
-          key={g.name}
-          title={`${g.title ? g.name : `${g.name} (hors titres)`} · ${g.editions.length} édition${g.editions.length > 1 ? 's' : ''}`}>
-          {g.editions.map(({ tournament: t, winner }) => (
-            <ListRow
-              key={t.id}
-              left={<CompIcon name={t.name} />}
-              title={[t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name}
-              subtitle={winner ? `🏆 ${winner}` : null}
-              onPress={() => router.push(`/tournoi/${t.id}`)}
-            />
-          ))}
-        </ListGroup>
+        <View key={g.name} style={{ gap: S.sm }}>
+          {/* Le nom de la compétition, bien visible */}
+          <View style={styles.compHead}>
+            <CompIcon name={g.name} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.compName} numberOfLines={1}>
+                {g.name.replace(/ FIFAC$/, '')}
+              </Text>
+              <Text style={styles.compSub}>
+                {g.editions.length} édition{g.editions.length > 1 ? 's' : ''}
+                {g.title ? '' : ' · hors titres'}
+              </Text>
+            </View>
+          </View>
+          <ListGroup>
+            {g.editions.map(({ tournament: t, winner }) => (
+              <ListRow
+                key={t.id}
+                title={[t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name}
+                subtitle={winner ? `🏆 ${winner}` : null}
+                onPress={() => router.push(`/tournoi/${t.id}`)}
+              />
+            ))}
+          </ListGroup>
+        </View>
       ))}
     </Screen>
   );
@@ -85,5 +96,8 @@ const styles = StyleSheet.create({
   line: { width: 90, height: 2, borderRadius: 1, backgroundColor: C.gold, opacity: 0.7 },
   stars: { color: C.gold, fontSize: 13, letterSpacing: 6, marginTop: S.sm },
   historyTitle: { color: C.text, fontFamily: Fonts.serif, fontSize: 32, fontWeight: '700', textAlign: 'center' },
-  historySub: { color: C.muted, fontSize: 13, textAlign: 'center', marginBottom: S.sm },
+  historySub: { color: C.muted, fontSize: 14, textAlign: 'center', marginBottom: S.sm },
+  compHead: { flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md },
+  compName: { color: C.text, fontFamily: Fonts.serif, fontSize: 24, fontWeight: '700' },
+  compSub: { color: C.muted, fontSize: 13 },
 });

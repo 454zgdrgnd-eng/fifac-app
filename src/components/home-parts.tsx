@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { C, R, S } from '@/constants/theme';
+import { C, Fonts, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysUntil, fmtDate, getChampions } from '@/lib/api';
 import { backend } from '@/lib/backend';
@@ -125,6 +125,7 @@ function NextComp({ t }: { t: Tournament }) {
 
 export function TotwMini({ team }: { team: WeeklyTeam }) {
   const players = team.players.slice(0, 5);
+  const sub = team.players[5]?.name && team.players[5].name !== '—' ? team.players[5] : null;
   // Gardien en bas, défenseurs au milieu, attaquants en haut (comme sur un vrai terrain)
   const rows = [[3, 4], [1, 2], [0]];
   const day = new Date(team.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -136,8 +137,25 @@ export function TotwMini({ team }: { team: WeeklyTeam }) {
         <View style={styles.pitchBox} />
       </View>
       <Text style={styles.pitchTitle}>{team.title || `Five du ${day}`}</Text>
+      {/* Le remplaçant, sur le banc à droite du terrain */}
+      {sub && (
+        <View style={styles.bench}>
+          <Text style={styles.benchLabel}>REMP.</Text>
+          <View style={styles.pitchRing}>
+            <Face name={sub.name} id={sub.profile_id} size={38} />
+          </View>
+          <Text style={styles.pitchName} numberOfLines={1}>
+            {sub.name.split(' ')[0]}
+          </Text>
+          {!!sub.note && (
+            <Text style={[styles.pitchNote, { textAlign: 'center', paddingHorizontal: 4 }]} numberOfLines={2}>
+              {sub.note}
+            </Text>
+          )}
+        </View>
+      )}
       {rows.map((r, i) => (
-        <View key={i} style={styles.pitchRow}>
+        <View key={i} style={[styles.pitchRow, sub && { paddingRight: 70 }]}>
           {r.map((idx) => {
             const p = players[idx];
             if (!p?.name || p.name === '—') return <View key={idx} style={styles.pitchPlayer} />;
@@ -204,6 +222,8 @@ export function MonthlyDuo({ awards }: { awards: MonthlyAward[] }) {
 /* ---------- Les tenants du titre : le dernier champion de chaque compétition ---------- */
 
 export function TitleHolders() {
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(width, 640) - 2 * S.lg - 36;
   const { data } = useLoad(async () => {
     const all = await getChampions(40);
     const seen = new Set<string>();
@@ -216,15 +236,25 @@ export function TitleHolders() {
   });
   if (!data?.length) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingRight: S.lg }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={cardW + S.md}
+      decelerationRate="fast"
+      contentContainerStyle={{ gap: S.md, paddingRight: S.lg }}>
       {data.map((c) => (
-        <Pressable key={c.tournament.id} onPress={() => router.push(`/tournoi/${c.tournament.id}`)} style={styles.holder}>
-          <LinearGradient colors={['#3A2A10', '#141008']} style={StyleSheet.absoluteFill} />
-          <CompIcon name={c.tournament.name} size={44} />
+        <Pressable
+          key={c.tournament.id}
+          onPress={() => router.push(`/tournoi/${c.tournament.id}`)}
+          style={[styles.holder, { width: cardW }]}>
+          <LinearGradient colors={['#4A3412', '#1C150A', '#0E0B06']} style={StyleSheet.absoluteFill} />
+          <Text style={styles.holderStars}>★ ★ ★</Text>
+          <CompIcon name={c.tournament.name} size={64} />
           <Text style={styles.holderComp} numberOfLines={1}>
             {c.tournament.name.replace(/ FIFAC$/, '').toUpperCase()}
           </Text>
-          <Text style={styles.holderTeam} numberOfLines={2}>
+          <Text style={styles.holderKicker}>CHAMPION EN TITRE</Text>
+          <Text style={styles.holderTeam} numberOfLines={2} adjustsFontSizeToFit>
             {c.team}
           </Text>
           <Text style={styles.holderEd} numberOfLines={1}>
@@ -456,6 +486,19 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   pitchRow: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  bench: {
+    position: 'absolute',
+    right: 0,
+    top: '34%',
+    width: 74,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(0,0,0,0.28)',
+    borderTopLeftRadius: 14,
+    borderBottomLeftRadius: 14,
+  },
+  benchLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 9, fontWeight: '900', letterSpacing: 1, marginBottom: 2 },
   pitchPlayer: { width: 96, alignItems: 'center', gap: 2 },
   pitchRing: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', borderRadius: 99, padding: 2 },
   crown: { position: 'absolute', top: -14, zIndex: 2, fontSize: 18 },
@@ -463,16 +506,18 @@ const styles = StyleSheet.create({
   pitchNote: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '600' },
   quote: { color: C.muted, fontSize: 12, fontStyle: 'italic', textAlign: 'center' },
   holder: {
-    width: 150,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
-    padding: S.md,
-    gap: 4,
+    paddingVertical: S.xl,
+    paddingHorizontal: S.lg,
+    gap: 6,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E7B95F88',
+    borderWidth: 1.5,
+    borderColor: '#E7B95F',
   },
-  holderComp: { color: '#E7B95F', fontSize: 10, fontWeight: '900', letterSpacing: 1, marginTop: 4 },
-  holderTeam: { color: '#FFF4DC', fontSize: 17, fontWeight: '900', textAlign: 'center' },
-  holderEd: { color: '#C9B48A', fontSize: 11 },
+  holderStars: { color: '#E7B95F', fontSize: 13, letterSpacing: 6, marginBottom: 4 },
+  holderComp: { color: '#E7B95F', fontSize: 13, fontWeight: '900', letterSpacing: 2, marginTop: 8 },
+  holderKicker: { color: '#C9B48A', fontSize: 11, fontWeight: '800', letterSpacing: 3 },
+  holderTeam: { color: '#FFF4DC', fontFamily: Fonts.serif, fontSize: 32, fontWeight: '700', textAlign: 'center' },
+  holderEd: { color: '#C9B48A', fontSize: 13, fontWeight: '600' },
 });

@@ -15,6 +15,8 @@ export type HistoryItem = {
   year: number | null;
   /** Joueurs (inscrits dans la liste, ou joueurs des équipes pour les compétitions sans inscriptions). */
   players: number;
+  /** Five d'entraînement (ne compte pas pour la saison). */
+  training?: boolean;
   /** Payés / à payer (seulement si c'est payant et qu'il y a des inscriptions). */
   paid: number | null;
   due: number | null;
@@ -50,7 +52,8 @@ export async function getHistory(): Promise<HistoryItem[]> {
         key: `f:${f.id}`,
         kind: 'five' as const,
         id: f.id,
-        label: `Five du ${new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
+        label: `${f.kind === 'entrainement' ? 'Entraînement' : 'Five officiel'} du ${new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
+        training: f.kind === 'entrainement',
         date: f.date,
         year: yearOf(f.date),
         players: list.length,

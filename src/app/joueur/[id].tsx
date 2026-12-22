@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { CareerView } from '@/components/career-view';
+import { MySeason } from '@/components/my-season';
 import { Button, Empty, Loading, Screen } from '@/components/ui';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -32,6 +33,8 @@ export default function Joueur() {
     <Screen>
       <Stack.Screen options={{ title: c.profile.pseudo }} />
       <CareerView c={c} onPhoto={canEdit ? changePhoto : undefined} />
+      {/* Sa saison : visible par le Président et les admins seulement */}
+      {!!me.data?.isStaff && c.hasAccount && me.data.userId !== c.profile.id && <MySeason c={c} userId={c.profile.id} own={false} />}
       {canEdit && !!c.photo && (
         <Button
           title="Retirer la photo de la carte"

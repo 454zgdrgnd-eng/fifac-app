@@ -264,7 +264,10 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   const started = league.started_at ? new Date(league.started_at).getTime() : Infinity;
   const totalRounds = roundsFor(members.length);
   // La saison s'arrête après la dernière journée retour : les fives suivants ne comptent plus
-  const played = fives.filter((f) => ratedFiveIds.has(f.id) && new Date(f.date).getTime() >= started).slice(0, totalRounds);
+  // Seuls les fives officiels comptent (l'entraînement ne fait pas de journée)
+  const played = fives
+    .filter((f) => f.kind !== 'entrainement' && ratedFiveIds.has(f.id) && new Date(f.date).getTime() >= started)
+    .slice(0, totalRounds);
   const finished = league.status !== 'mercato' && totalRounds > 0 && played.length >= totalRounds;
   const ids = mv.map((m) => m.user_id);
 
@@ -493,7 +496,8 @@ export async function getLeague(id: string): Promise<LeagueBundle | null> {
   // Prochain five (pas encore noté, pas encore passé de plus de 3 h) ; plus rien à composer une fois la saison finie
   const nextFive = finished
     ? null
-    : (fives.find((f) => !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ?? null);
+    : (fives.find((f) => f.kind !== 'entrainement' && !ratedFiveIds.has(f.id) && new Date(f.date).getTime() > Date.now() - 3 * 3600_000) ??
+      null);
   // Fin de saison : le créateur passe la ligue en « Terminée » (une seule fois) et tous les managers apprennent le champion
   if (finished && league.status !== 'termine' && league.created_by === me) {
     const champion = standings[0]?.member.team_name ?? '';

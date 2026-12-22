@@ -8,6 +8,7 @@ import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
 import { PaidTag, PayButton } from './pay-button';
 import { daysUntil, fmtPrice } from '@/lib/api';
+import { FiveKindBadge } from './five-badge';
 import { Button, Card, KindChip, Row, T } from './ui';
 import { AddToCalendar } from './add-to-calendar';
 
@@ -43,7 +44,10 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
       onPress={compact ? () => router.push(`/five/${five.id}`) : undefined}
       style={[{ gap: S.md, backgroundColor: C.fiveBg, borderColor: closed ? C.border : C.fiveBorder }]}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <KindChip kind="five" />
+        <Row style={{ gap: 6 }}>
+          <KindChip kind="five" />
+          <FiveKindBadge kind={five.kind} />
+        </Row>
         {closed || full ? (
           <View style={[styles.lock, closed && { borderColor: C.border }]}>
             <Ionicons name="lock-closed" size={12} color={closed ? C.muted : C.live} />

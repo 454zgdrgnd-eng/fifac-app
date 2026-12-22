@@ -50,7 +50,7 @@ export function MonthlyEditor() {
   const best = (c: Cat) => {
     if (!notes.data) return null;
     const { ratings, fives, careers } = notes.data;
-    const ids = new Set(fives.filter((f) => f.date.slice(0, 7) === month).map((f) => f.id));
+    const ids = new Set(fives.filter((f) => f.kind !== 'entrainement' && f.date.slice(0, 7) === month).map((f) => f.id));
     const by = new Map<string, number[]>();
     ratings.filter((r) => ids.has(r.five_id)).forEach((r) => by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.rating]));
     const list = [...by.entries()]

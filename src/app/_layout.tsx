@@ -2,6 +2,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { DarkTheme, router, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
+import { UpdateGate } from '@/components/update-gate';
 import { StatusBar } from 'expo-status-bar';
 
 import { BusyOverlay } from '@/components/busy-overlay';
@@ -133,6 +134,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/recadrer/[key]" options={{ title: 'Recadrer la photo' }} />
           <Stack.Screen name="collection" options={{ title: 'Collection FIFAC' }} />
           <Stack.Screen name="admin/historique" options={{ title: 'Historique' }} />
+          <Stack.Screen name="admin/course-trophees" options={{ title: 'Course aux trophées' }} />
           <Stack.Screen name="photo/likes/[id]" options={{ title: "J'aime" }} />
           <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Cartes FIFAC' }} />
           <Stack.Screen name="admin/cartes-speciales/[type]" options={{ title: 'Donner une carte' }} />
@@ -168,6 +170,7 @@ export default function RootLayout() {
         {/* Visiteurs : le dernier événement et la connexion, c'est tout (écran de repli, à laisser en dernier) */}
         <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
       </Stack>
+      <UpdateGate />
       <BusyOverlay />
     </ThemeProvider>
   );

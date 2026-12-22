@@ -48,7 +48,9 @@ function StaffDashboard() {
     return {
       reports: comments.length + photos.length,
       // Les fives déjà joués des 3 dernières semaines : à noter
-      played: fives.filter((f) => new Date(f.date).getTime() <= now && new Date(f.date).getTime() > now - 21 * 86400_000).slice(0, 4),
+      played: fives
+        .filter((f) => f.kind !== 'entrainement' && new Date(f.date).getTime() <= now && new Date(f.date).getTime() > now - 21 * 86400_000)
+        .slice(0, 4),
     };
   });
   const go = (path: Href) => () => router.push(path);
@@ -115,7 +117,7 @@ function Dashboard() {
     const toRate = fives
       .filter((f) => {
         const t = new Date(f.date).getTime();
-        return t < now && t > now - 14 * 86400_000;
+        return t < now && t > now - 14 * 86400_000 && f.kind !== 'entrainement'; // l'entraînement ne se note pas
       })
       .filter((f) => signups.some((x) => x.five_id === f.id && x.user_id) && !ratings.some((r) => r.five_id === f.id))
       .sort((x, y) => y.date.localeCompare(x.date));
@@ -123,7 +125,7 @@ function Dashboard() {
     const toTotw = fives
       .filter((f) => {
         const t = new Date(f.date).getTime();
-        return t < now && t > now - 14 * 86400_000 && ratings.some((r) => r.five_id === f.id);
+        return t < now && t > now - 14 * 86400_000 && f.kind !== 'entrainement' && ratings.some((r) => r.five_id === f.id);
       })
       .filter((f) => !weekly.some((w) => new Date(w.date).getTime() >= new Date(f.date).getTime() - 86400_000))
       .sort((x, y) => y.date.localeCompare(x.date))
@@ -257,6 +259,7 @@ function Dashboard() {
       </ListGroup>
 
       <ListGroup title="Récompenses et cartes">
+        <ListRow icon="podium" title="Course aux trophées" value="toi seul" onPress={go('/admin/course-trophees')} />
         <ListRow
           icon="albums"
           title="Cartes FIFAC"

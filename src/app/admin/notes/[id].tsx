@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AfterFiveSteps } from '@/components/after-five-steps';
-import { Button, Card, Loading, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Empty, Loading, Row, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -23,6 +23,12 @@ export default function NotesFive() {
 
   if (!ok || !data?.b) return <Loading />;
   const b = data.b;
+  if (b.five.kind === 'entrainement')
+    return (
+      <Screen>
+        <Empty icon="fitness-outline" title="Five d'entraînement" text="Il ne se note pas et ne compte pas pour la saison." />
+      </Screen>
+    );
   // Les inscrits ajoutés à la main sans compte ne sont pas notés (pas de FIFAC Manager)
   const people = b.confirmed.filter((s): s is typeof s & { user_id: string } => !!s.user_id);
   const value = (u: string) => edits[u] ?? data.ratings.find((r) => r.user_id === u)?.rating ?? 6;

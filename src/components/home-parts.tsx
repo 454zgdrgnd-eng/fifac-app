@@ -30,6 +30,7 @@ import type {
 
 import { CompIcon, compKind } from './comp-icon';
 import { Face } from './face';
+import { FiveKindBadge } from './five-badge';
 import { PersonCard } from './person-card';
 import { DEMO_IMAGES } from './photo-ui';
 import { RegistrationBadge } from './registration-badge';
@@ -61,7 +62,7 @@ function NextFive({ b }: { b: FiveBundle }) {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ gap: 6 }}>
           <Text style={styles.kicker}>PROCHAIN FIVE</Text>
-          <Text style={[styles.badge, official ? styles.badgeGold : styles.badgeGrey]}>{official ? 'OFFICIEL' : 'ENTRAÎNEMENT'}</Text>
+          <FiveKindBadge kind={f.kind} />
         </Row>
         {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
         {d === 0 && <Text style={styles.countdown}>Ce soir</Text>}

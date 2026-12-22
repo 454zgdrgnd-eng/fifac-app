@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { TournamentCard } from '@/components/cards';
 import { CompIcon } from '@/components/comp-icon';
 import { FiveCard } from '@/components/five-card';
 import { DemoBanner, Empty, ErrorBox, ListGroup, ListRow, Loading, Screen, SectionTitle, T } from '@/components/ui';
+import { SEASON } from '@/config';
+import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getPalmares, getTournaments } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
@@ -14,6 +17,11 @@ export default function Tournois() {
   const palmares = useLoad(getPalmares);
   if (loading && !data) return <Loading />;
 
+  // L'Histoire : les éditions terminées seulement (une compétition y entre après sa finale)
+  const history = (palmares.data ?? [])
+    .map((g) => ({ ...g, editions: g.editions.filter((e) => !e.upcoming) }))
+    .filter((g) => g.editions.length > 0);
+  const editions = history.reduce((n, g) => n + g.editions.length, 0);
   // Le plus proche en premier.
   const upcoming = (data?.filter((t) => t.status !== 'termine') ?? []).sort((a, b) => ((a.date ?? '9') < (b.date ?? '9') ? -1 : 1));
 
@@ -26,7 +34,7 @@ export default function Tournois() {
         five.reload();
         palmares.reload();
       }}>
-      <T variant="h1">Saison</T>
+      <T variant="h1">Saison {SEASON.label}</T>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
       {five.data && (
@@ -35,31 +43,34 @@ export default function Tournois() {
           <FiveCard b={five.data} onChange={five.reload} compact />
         </>
       )}
-      {!data?.length && <Empty title="Aucun tournoi pour l'instant" />}
-      {upcoming.length > 0 && <SectionTitle>Compétitions</SectionTitle>}
+      {upcoming.length > 0 && <SectionTitle>Compétitions en cours et à venir</SectionTitle>}
       {upcoming.map((t) => (
         <TournamentCard key={t.id} t={t} />
       ))}
-      {/* Palmarès rangé par compétition : prochaines éditions en tête, puis les vainqueurs, du plus récent au plus ancien */}
-      {!!palmares.data?.length && <SectionTitle>Palmarès</SectionTitle>}
-      {palmares.data?.map((g) => (
-        <ListGroup key={g.name} title={g.title ? g.name : `${g.name} (hors titres)`}>
-          {g.editions.map(({ tournament: t, winner, upcoming }) => (
+      {!five.data && !upcoming.length && <Empty icon="calendar-outline" title="Rien de prévu pour l'instant" />}
+
+      {/* Histoire de la FIFAC : seulement les éditions terminées, avec leur vainqueur */}
+      {history.length > 0 && (
+        <View style={styles.historyHead}>
+          <View style={styles.line} />
+          <Text style={styles.stars}>★ ★ ★</Text>
+          <Text style={styles.historyTitle}>Histoire de la FIFAC</Text>
+          <Text style={styles.historySub}>
+            Le palmarès depuis la première édition · {editions} édition{editions > 1 ? 's' : ''}
+          </Text>
+          <View style={styles.line} />
+        </View>
+      )}
+      {history.map((g) => (
+        <ListGroup
+          key={g.name}
+          title={`${g.title ? g.name : `${g.name} (hors titres)`} · ${g.editions.length} édition${g.editions.length > 1 ? 's' : ''}`}>
+          {g.editions.map(({ tournament: t, winner }) => (
             <ListRow
               key={t.id}
               left={<CompIcon name={t.name} />}
-              title={
-                upcoming
-                  ? ['Prochainement', t.edition].filter(Boolean).join(' · ')
-                  : [t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name
-              }
-              subtitle={
-                upcoming
-                  ? `📅 ${t.date ? new Date(t.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Date à venir'}`
-                  : winner
-                    ? `🏆 ${winner}`
-                    : null
-              }
+              title={[t.edition, t.date ? String(new Date(t.date).getFullYear()) : null].filter(Boolean).join(' · ') || t.name}
+              subtitle={winner ? `🏆 ${winner}` : null}
               onPress={() => router.push(`/tournoi/${t.id}`)}
             />
           ))}
@@ -68,3 +79,11 @@ export default function Tournois() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  historyHead: { alignItems: 'center', gap: 6, marginTop: S.xl, paddingVertical: S.md },
+  line: { width: 90, height: 2, borderRadius: 1, backgroundColor: C.gold, opacity: 0.7 },
+  stars: { color: C.gold, fontSize: 13, letterSpacing: 6, marginTop: S.sm },
+  historyTitle: { color: C.text, fontFamily: Fonts.serif, fontSize: 32, fontWeight: '700', textAlign: 'center' },
+  historySub: { color: C.muted, fontSize: 13, textAlign: 'center', marginBottom: S.sm },
+});

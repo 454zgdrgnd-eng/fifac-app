@@ -128,3 +128,9 @@ export const MANAGER = {
 
 /** Pronostics : points */
 export const PRONO_POINTS = { exact: 3, outcome: 1 };
+
+/**
+ * Version de cette appli (date du lot, AAAAMMJJ). Supabase garde la version minimale (data_versions « min_app ») :
+ * un ancien build plus vieux que ça affiche « Nouvelle version disponible ».
+ */
+export const APP_VERSION = 20261222;

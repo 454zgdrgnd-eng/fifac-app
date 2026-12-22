@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View, type ScrollViewInstance } from 'react-native';
 
-import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { FiveKindBadge } from '@/components/five-badge';
+import { Button, Card, Chips, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -23,6 +24,7 @@ export default function AdminFives() {
   const [capacity, setCapacity] = useState('10');
   const [price, setPrice] = useState('');
   const [notes, setNotes] = useState('');
+  const [kind, setKind] = useState<'officiel' | 'entrainement'>('officiel');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // five en cours de modification
   const scroll = useRef<ScrollViewInstance>(null);
@@ -38,6 +40,7 @@ export default function AdminFives() {
     setPrice('');
     setCapacity('10');
     setLocation('Five Paris 18');
+    setKind('officiel');
   };
   const edit = (f: Five) => {
     setEditing(f.id);
@@ -46,6 +49,7 @@ export default function AdminFives() {
     setCapacity(String(f.capacity));
     setPrice(f.price ?? '');
     setNotes(f.notes ?? '');
+    setKind(f.kind === 'entrainement' ? 'entrainement' : 'officiel');
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
 
@@ -58,6 +62,7 @@ export default function AdminFives() {
         capacity: cap,
         price: price.trim() || null,
         notes: notes.trim() || null,
+        kind,
       };
       if (editing) {
         await backend.update('fives', editing, fields);
@@ -80,6 +85,19 @@ export default function AdminFives() {
       <Card gold style={{ gap: S.md }}>
         <T variant="label" style={{ color: C.gold }}>
           {editing ? 'Modifier le five' : 'Nouveau five'}
+        </T>
+        <Chips<'officiel' | 'entrainement'>
+          options={[
+            { value: 'officiel', label: '🏆 Officiel' },
+            { value: 'entrainement', label: '🏃 Entraînement' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        <T variant="small" style={{ color: C.muted }}>
+          {kind === 'officiel'
+            ? 'Compte pour la saison : notes, équipe de la semaine, cartes, FIFAC Manager.'
+            : 'Pour jouer : pas de notes, ne compte pas pour la saison.'}
         </T>
         <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
         <Field label="Lieu" value={location} onChangeText={setLocation} />
@@ -105,16 +123,20 @@ export default function AdminFives() {
       {!!data?.length && <SectionTitle>Fives</SectionTitle>}
       {!!data?.length && (
         <T variant="small" style={{ color: C.muted }}>
-          Après chaque five, note les joueurs sur 10 : ces notes font les scores de FIFAC Manager.
+          Après chaque five officiel, note les joueurs sur 10 : ces notes font les scores de FIFAC Manager. Les entraînements ne se notent
+          pas.
         </T>
       )}
       {data?.map((f) => (
         <Card key={f.id} onPress={() => router.push(`/five/${f.id}`)}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
-              <T variant="h3" style={{ textTransform: 'capitalize' }}>
-                {fmtFiveDate(f.date)}
-              </T>
+              <View style={{ gap: 4 }}>
+                <FiveKindBadge kind={f.kind} />
+                <T variant="h3" style={{ textTransform: 'capitalize' }}>
+                  {fmtFiveDate(f.date)}
+                </T>
+              </View>
               <T variant="small" style={{ color: C.muted }}>
                 {[f.location, `${f.capacity} places`, fmtPrice(f.price) || 'gratuit', f.status === 'ferme' ? 'fermé' : 'ouvert']
                   .filter(Boolean)
@@ -144,7 +166,7 @@ export default function AdminFives() {
               <Ionicons name="trash-outline" size={20} color={C.live} />
             </Pressable>
           </Row>
-          {fiveStarted(f.date) && (
+          {fiveStarted(f.date) && f.kind !== 'entrainement' && (
             <View style={{ marginTop: S.md }}>
               <Button
                 title={rated.has(f.id) ? 'Modifier les notes' : 'Noter les joueurs'}

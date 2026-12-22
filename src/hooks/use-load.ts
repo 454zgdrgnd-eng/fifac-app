@@ -1,6 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { onBackOnline } from '@/lib/offline';
+
 /**
  * Charge des données, les recharge à chaque retour sur l'écran,
  * et (optionnel) toutes les `pollMs` millisecondes (scores en direct).
@@ -37,6 +39,9 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = [], pollMs?: 
       run('silent');
     }, [run]),
   );
+
+  // Le réseau revient : on recharge tout seul
+  useEffect(() => onBackOnline(() => run('silent')), [run]);
 
   useEffect(() => {
     if (!pollMs) return;

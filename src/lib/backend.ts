@@ -10,6 +10,7 @@ import { createRealDb } from './real-data';
 import { setBusy } from './busy';
 import { bumpData } from './data-version';
 import { prepareUpload } from './media';
+import { cacheClear, cacheGet, cachePut, isNetworkError, OFFLINE_MESSAGE, resetServed, setOffline, setOnline, setPing } from './offline';
 import { secureSessionStorage } from './secure-session';
 
 export type TableName =
@@ -137,24 +138,57 @@ function supabaseBackend(): Backend {
 
   const fail = (error: { message: string; code?: string } | null) => {
     if (!error) return;
+    if (isNetworkError(error)) {
+      setOffline();
+      throw new FriendlyError(OFFLINE_MESSAGE);
+    }
     if (error.code === '23505') throw new FriendlyError('Déjà enregistré.');
     throw new FriendlyError(error.message);
   };
 
+  // Lecture : gardée sur le téléphone ; sans réseau, on ressert la dernière version
+  type Res = { data: unknown; error: { message: string; code?: string } | null };
+  const read = async <T>(key: string, run: () => PromiseLike<Res>): Promise<T> => {
+    let res: Res;
+    try {
+      res = await run();
+    } catch (e) {
+      res = { data: null, error: { message: e instanceof Error ? e.message : String(e) } };
+    }
+    if (res.error && isNetworkError(res.error)) {
+      setOffline();
+      const saved = await cacheGet<T>(key);
+      if (saved !== undefined) return saved;
+      throw new FriendlyError(OFFLINE_MESSAGE);
+    }
+    fail(res.error);
+    setOnline();
+    resetServed();
+    cachePut(key, res.data);
+    return res.data as T;
+  };
+  setPing(async () => {
+    const { error } = await sb.from('data_versions').select('id').limit(1);
+    return !error || !isNetworkError(error);
+  });
+
   return {
     async list<T>(table: TableName, opts: ListOptions = {}) {
-      let q = sb.from(table).select(opts.columns ?? '*');
-      if (opts.eq) for (const [k, v] of Object.entries(opts.eq)) q = q.eq(k, v as string);
-      if (opts.in) q = q.in(opts.in.column, opts.in.values);
-      if (opts.order) q = q.order(opts.order.column, { ascending: opts.order.ascending ?? true, nullsFirst: false });
-      if (opts.limit) q = q.limit(opts.limit);
-      const { data, error } = await q;
-      fail(error);
+      const data = await read<T[] | null>(`list:${table}:${JSON.stringify(opts)}`, () => {
+        let q = sb.from(table).select(opts.columns ?? '*');
+        if (opts.eq) for (const [k, v] of Object.entries(opts.eq)) q = q.eq(k, v as string);
+        if (opts.in) q = q.in(opts.in.column, opts.in.values);
+        if (opts.order) q = q.order(opts.order.column, { ascending: opts.order.ascending ?? true, nullsFirst: false });
+        if (opts.limit) q = q.limit(opts.limit);
+        return q as unknown as PromiseLike<Res>;
+      });
       return (data ?? []) as T[];
     },
     async get<T>(table: TableName, id: string) {
-      const { data, error } = await sb.from(table).select('*').eq('id', id).maybeSingle();
-      fail(error);
+      const data = await read<T | null>(
+        `get:${table}:${id}`,
+        () => sb.from(table).select('*').eq('id', id).maybeSingle() as unknown as PromiseLike<Res>,
+      );
       return (data ?? null) as T | null;
     },
     async insert(table, row) {
@@ -175,7 +209,7 @@ function supabaseBackend(): Backend {
     },
     async sendCode(email) {
       const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-      if (error) throw new FriendlyError("Impossible d'envoyer le code. Vérifie l'email.");
+      if (error) throw new FriendlyError(isNetworkError(error) ? OFFLINE_MESSAGE : "Impossible d'envoyer le code. Vérifie l'email.");
     },
     async verifyCode(email, code) {
       const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
@@ -191,6 +225,7 @@ function supabaseBackend(): Backend {
     },
     async signOut() {
       await sb.auth.signOut();
+      await cacheClear();
     },
     async deleteAccount() {
       const { error } = await sb.rpc('delete_my_account');
@@ -202,8 +237,10 @@ function supabaseBackend(): Backend {
       fail(error);
     },
     async rpcRows<T>(name: string, args?: Row) {
-      const { data, error } = await sb.rpc(name, args ?? {});
-      fail(error);
+      const data = await read<T[] | null>(
+        `rpc:${name}:${JSON.stringify(args ?? {})}`,
+        () => sb.rpc(name, args ?? {}) as unknown as PromiseLike<Res>,
+      );
       return (data ?? []) as T[];
     },
     async upload(bucket, rawPath, rawUri, rawType) {
@@ -227,12 +264,12 @@ function supabaseBackend(): Backend {
     },
     async isAdmin() {
       // Même règle que le serveur : le Président (ou, tant qu'il n'est pas désigné, tout admin)
-      const { data, error } = await sb.rpc('is_admin');
-      return !error && data === true;
+      const data = await read<boolean>('rpc:is_admin', () => sb.rpc('is_admin') as unknown as PromiseLike<Res>).catch(() => false);
+      return data === true;
     },
     async isStaff() {
-      const { data, error } = await sb.rpc('is_staff');
-      return !error && data === true;
+      const data = await read<boolean>('rpc:is_staff', () => sb.rpc('is_staff') as unknown as PromiseLike<Res>).catch(() => false);
+      return data === true;
     },
   };
 }

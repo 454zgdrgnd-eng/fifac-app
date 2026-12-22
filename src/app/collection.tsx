@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -7,6 +8,7 @@ import { Chips, DemoBanner, Empty, Loading, MAX_WIDTH, Row, Screen, T } from '@/
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
+import { TEMPLATES } from '@/lib/card-templates';
 import { getCareersCached, type Career } from '@/lib/career';
 import { CARD_KINDS, currentSeason, FAMILIES, isPermanent, KIND_ORDER, type CardKind, type CardSeason, type EarnedCard } from '@/lib/cards';
 import { tap } from '@/lib/haptics';
@@ -15,8 +17,9 @@ type Period = 'saison' | 'passees' | 'tout';
 /** Une carte de la collection : le joueur, sa carte (null = carte de base), combien il en a de ce type. */
 type Entry = { c: Career; card: EarnedCard | null; count: number; at: string };
 
-/** Cartes de base : tout le monde a sa carte or ; Président, Orga, Arbitre viennent du rôle. */
-const BASE_KINDS: CardKind[] = ['base', 'president', 'orga'];
+/** Rubrique « Carte Or » : la carte de base de chacun (or, ou Président / Orga / Arbitre selon son rôle). */
+const BASE_KINDS: CardKind[] = ['base', 'president', 'orga', 'arbitre'];
+const HIDDEN: CardKind[] = ['president', 'orga', 'arbitre']; // pas de rubrique à part : ils sont dans Carte Or
 
 /**
  * Collection FIFAC : tous les types de cartes, rangés par famille.
@@ -42,11 +45,7 @@ export default function Collection() {
 
   // Toutes les cartes de chaque type (toutes saisons), un joueur = une entrée
   const entries = (kind: CardKind, p: Period): Entry[] => {
-    if (BASE_KINDS.includes(kind))
-      return data.careers
-        .filter((c) => (kind === 'base' ? c.baseKind === 'base' || c.baseKind === 'arbitre' : c.baseKind === kind))
-        .map((c) => ({ c, card: null, count: 1, at: '' }))
-        .sort((a, b) => b.c.rating - a.c.rating);
+    if (kind === 'base') return data.careers.map((c) => ({ c, card: null, count: 1, at: '' })).sort((a, b) => b.c.rating - a.c.rating);
     const keep = (x: EarnedCard) =>
       x.kind === kind &&
       (p === 'tout' || isPermanent(kind) || !season || (p === 'saison' ? x.season === season.id : x.season !== season.id));
@@ -60,7 +59,7 @@ export default function Collection() {
   };
   const total = (kind: CardKind) => entries(kind, 'tout').reduce((n, e) => n + e.count, 0);
   // De la carte or jusqu'au GOAT
-  const kinds = [...KIND_ORDER].reverse().filter((k) => total(k) > 0);
+  const kinds = [...KIND_ORDER].reverse().filter((k) => !HIDDEN.includes(k) && total(k) > 0);
 
   const goTo = (c: Career) => {
     tap();
@@ -75,7 +74,7 @@ export default function Collection() {
     const n = list.reduce((a, e) => a + e.count, 0);
     return (
       <Screen>
-        <Stack.Screen options={{ title: info.name }} />
+        <Stack.Screen options={{ title: open === 'base' ? 'Carte Or' : info.name }} />
         <T variant="small" style={{ color: C.gold, fontWeight: '800' }} onPress={() => setOpen(null)}>
           ‹ Toutes les cartes
         </T>
@@ -99,7 +98,7 @@ export default function Collection() {
         <Row style={{ flexWrap: 'wrap', gap: S.md, alignItems: 'flex-start' }}>
           {list.map((e) => (
             <Pressable key={e.c.profile.id} onPress={() => goTo(e.c)} style={{ width: tileW }}>
-              <CareerCard c={e.c} card={e.card} kind={e.card ? undefined : open} width={tileW} />
+              <CareerCard c={e.c} card={e.card} width={tileW} />
               {e.count > 1 && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>×{e.count}</Text>
@@ -131,8 +130,8 @@ export default function Collection() {
             </T>
             <Row style={{ flexWrap: 'wrap', gap: S.md, alignItems: 'flex-start' }}>
               {mine.map((k) => {
-                const top = entries(k, 'tout')[0];
                 const t = total(k);
+                const tpl = TEMPLATES[CARD_KINDS[k].template];
                 return (
                   <Pressable
                     key={k}
@@ -142,9 +141,10 @@ export default function Collection() {
                       setOpen(k);
                     }}
                     style={{ width: tileW, gap: 4 }}>
-                    <CareerCard c={top.c} card={top.card} kind={top.card ? undefined : k} width={tileW} />
+                    {/* Le modèle de la carte, vide : c'est une rubrique, pas la carte d'un joueur */}
+                    <Image source={tpl.src} style={{ width: tileW, height: (tileW * tpl.size[1]) / tpl.size[0] }} contentFit="contain" />
                     <Text style={styles.tileTitle} numberOfLines={1}>
-                      {CARD_KINDS[k].name}
+                      {k === 'base' ? 'Carte Or' : CARD_KINDS[k].name}
                     </Text>
                     <Text style={[styles.sub, { textAlign: 'center' }]}>
                       {t} carte{t > 1 ? 's' : ''}

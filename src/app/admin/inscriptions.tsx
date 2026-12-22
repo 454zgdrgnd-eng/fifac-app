@@ -59,7 +59,7 @@ export default function AdminInscriptions() {
           key: `f:${f.id}`,
           kind: 'five' as const,
           id: f.id,
-          label: `Five · ${day(f.date)}`,
+          label: `${f.kind === 'entrainement' ? 'Entraînement' : 'Five officiel'} · ${day(f.date)}`,
           date: f.date,
           price: f.price,
           capacity: f.capacity,

@@ -22,6 +22,7 @@ export default function Historique() {
   const current = year ?? (years.includes(thisYear) ? thisYear : years[0]);
   const list = data.filter((x) => (x.year ? String(x.year) : 'sans date') === current);
   const fives = list.filter((x) => x.kind === 'five').length;
+  const officials = list.filter((x) => x.kind === 'five' && !x.training).length;
   const comps = list.filter((x) => x.kind === 'tournoi').length;
   const played = list.filter((x) => x.kind === 'five' && x.past).length;
 
@@ -46,7 +47,8 @@ export default function Historique() {
         <Card style={styles.stat}>
           <Text style={styles.statN}>{fives}</Text>
           <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-            five{fives > 1 ? 's' : ''}
+            five{fives > 1 ? 's' : ''} · {officials} officiel{officials > 1 ? 's' : ''}, {fives - officials} entraînement
+            {fives - officials > 1 ? 's' : ''}
             {played !== fives ? ` · ${played} joué${played > 1 ? 's' : ''}` : ''}
           </T>
         </Card>

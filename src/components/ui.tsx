@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DATASET, DEMO_MODE } from '@/config';
+import { lastUpdate, useOffline } from '@/lib/offline';
 import { C, Fonts, R, S } from '@/constants/theme';
 import { bump, tap } from '@/lib/haptics';
 
@@ -84,6 +85,7 @@ export function Screen({
             />
           ) : undefined
         }>
+        <OfflineBanner />
         {children}
       </ScrollView>
     </View>
@@ -576,4 +578,39 @@ const styles = StyleSheet.create({
   listIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   listTitle: { flex: 1, color: C.text, fontSize: 16, fontWeight: '500' },
   listValue: { color: C.muted, fontSize: 15, maxWidth: '45%' },
+});
+
+/** Bandeau discret quand il n'y a pas de réseau : on voit la dernière version, mise à jour dès que ça revient. */
+export function OfflineBanner() {
+  const { offline } = useOffline();
+  const at = lastUpdate();
+  if (!offline) return null;
+  // Heure des infos affichées (la dernière fois que le réseau a répondu)
+  const when = at
+    ? ` · infos de ${new Date(at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`
+    : '';
+  return (
+    <View style={offlineStyles.banner}>
+      <Ionicons name="cloud-offline-outline" size={15} color={C.muted} />
+      <Text style={offlineStyles.text} numberOfLines={1}>
+        Pas de réseau{when}
+      </Text>
+    </View>
+  );
+}
+
+const offlineStyles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'center',
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  text: { color: C.muted, fontSize: 12, fontWeight: '600' },
 });

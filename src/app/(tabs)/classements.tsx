@@ -5,13 +5,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { PlayerHighlight } from '@/components/player-highlight';
+import { keeperLine, Legend, seasonLine, StatsLegend } from '@/components/season-lines';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
 import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { displayName, normName } from '@/lib/names';
-import { fmtChance, getSeason, type SeasonPlayer } from '@/lib/season';
+import { getSeason, type SeasonPlayer } from '@/lib/season';
 import type { SeasonAward } from '@/lib/types';
 
 type Tab = 'ballon' | 'soulier' | 'main';
@@ -35,8 +36,8 @@ export default function Classements() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'ballon', label: "Ballon d'Or" },
-          { value: 'main', label: "Main d'or" },
+          { value: 'ballon', label: 'Joueurs' },
+          { value: 'main', label: 'Gardiens' },
           { value: 'soulier', label: "Soulier d'or" },
         ]}
       />
@@ -48,27 +49,19 @@ export default function Classements() {
             value={view}
             onChange={setView}
             options={[
-              { value: 'saison', label: 'Saison' },
-              { value: 'palmares', label: 'Années passées' },
+              { value: 'saison', label: 'Meilleurs joueurs de la saison' },
+              { value: 'palmares', label: 'Palmarès' },
             ]}
           />
           {view === 'palmares' && <PastSeasons />}
           {view === 'saison' && (
             <>
-              {data.ballonDor[0] && (
-                <Leader
-                  p={data.ballonDor[0]}
-                  icon="trophy"
-                  title="Favori au Ballon d'Or"
-                  value={fmtChance(data.ballonDor[0].chance)}
-                  sub={seasonLine(data.ballonDor[0], false)}
-                  noTeam
-                  onPress={() => open(data.ballonDor[0])}
-                />
-              )}
+              <T variant="small" style={{ color: C.muted }}>
+                Les stats de la saison en compétition et aux fives officiels. Les trophées sont remis par le Président en fin de saison.
+              </T>
               <Card style={{ gap: S.md }}>
                 {data.ballonDor.slice(0, 15).map((p, i) => (
-                  <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.chance} extra={seasonLine(p, false)} onPress={() => open(p)} />
+                  <StatRow key={p.key} rank={i + 1} p={p} extra={seasonLine(p, false)} onPress={() => open(p)} />
                 ))}
                 {!!data.ballonDor.length && <StatsLegend />}
                 {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
@@ -147,20 +140,10 @@ export default function Classements() {
 
       {tab === 'main' && (
         <>
-          {data.mainDor[0] && (
-            <Leader
-              p={data.mainDor[0]}
-              icon="hand-left"
-              title="Favori à la Main d'or"
-              value={fmtChance(data.mainDor[0].gloveChance)}
-              sub={keeperLine(data.mainDor[0])}
-              noTeam
-              onPress={() => open(data.mainDor[0])}
-            />
-          )}
+          <T variant="label">Meilleurs gardiens de la saison</T>
           <Card style={{ gap: S.md }}>
             {data.mainDor.slice(0, 10).map((p, i) => (
-              <ChanceRow key={p.key} rank={i + 1} p={p} chance={p.gloveChance} extra={keeperLine(p)} onPress={() => open(p)} />
+              <StatRow key={p.key} rank={i + 1} p={p} extra={keeperLine(p)} onPress={() => open(p)} />
             ))}
             {!!data.mainDor.length && <StatsLegend keeper />}
             {!data.mainDor.length && <T style={{ color: C.muted }}>Pas encore de gardien classé.</T>}
@@ -210,67 +193,6 @@ export default function Classements() {
         </>
       )}
     </Screen>
-  );
-}
-
-/**
- * Ligne visible sous chaque joueur : titres, buts, MOTM, équipes de la semaine, joueur du mois,
- * et clean sheets pour les gardiens. Défenseur et gardien du match restent privés.
- */
-function seasonLine(p: SeasonPlayer, withTeam = true) {
-  const bits = [withTeam ? p.team : null];
-  if (p.titles) bits.push(`🏆 ${p.titles}`);
-  if (p.goals) bits.push(`${p.goals} but${p.goals > 1 ? 's' : ''}`);
-  if (p.isKeeper && p.cleanSheets) bits.push(`${p.cleanSheets} CS`);
-  if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} MOTM`);
-  if (p.weekly) bits.push(`${p.weekly} TOTW`);
-  if (p.monthly) bits.push(`${p.monthly} POTM`);
-  return bits.filter(Boolean).join(' · ');
-}
-
-/** Ligne d'un gardien (Main d'or) : clean sheets, buts encaissés, MOTM, TOTW, gardien du mois. */
-function keeperLine(p: SeasonPlayer) {
-  const bits: string[] = [];
-  if (p.titles) bits.push(`🏆 ${p.titles}`);
-  if (p.matches) bits.push(`${p.cleanSheets} CS`, `${p.conceded} encaissé${p.conceded > 1 ? 's' : ''}`);
-  if (p.motm + p.mvpFinal) bits.push(`${p.motm + p.mvpFinal} MOTM`);
-  if (p.weekly) bits.push(`${p.weekly} TOTW`);
-  if (p.monthly) bits.push(`${p.monthly} GOTM`);
-  return bits.join(' · ');
-}
-
-function StatsLegend({ keeper }: { keeper?: boolean }) {
-  return (
-    <Legend
-      items={
-        keeper
-          ? [
-              ['CS', 'clean sheets (matchs sans encaisser)'],
-              ['MOTM', 'homme du match'],
-              ['TOTW', 'équipe de la semaine'],
-              ['GOTM', 'gardien du mois'],
-            ]
-          : [
-              ['MOTM', 'homme du match'],
-              ['TOTW', 'équipe de la semaine'],
-              ['POTM', 'joueur du mois'],
-              ['CS', 'clean sheets (gardiens)'],
-            ]
-      }
-    />
-  );
-}
-
-/** Légende des abréviations : une par ligne. */
-function Legend({ items }: { items: [string, string][] }) {
-  return (
-    <View style={{ gap: 2, marginTop: S.xs }}>
-      {items.map(([abbr, meaning]) => (
-        <T key={abbr} variant="small" style={{ color: C.faint }}>
-          <Text style={{ fontWeight: '800', color: C.muted }}>{abbr}</Text> : {meaning}
-        </T>
-      ))}
-    </View>
   );
 }
 
@@ -384,39 +306,22 @@ function Leader({
   );
 }
 
-function ChanceRow({
-  rank,
-  p,
-  chance,
-  extra,
-  onPress,
-}: {
-  rank: number;
-  p: SeasonPlayer;
-  chance: number;
-  extra?: string;
-  onPress: () => void;
-}) {
+/** Une ligne du classement public : rang, joueur, ses stats (sans pourcentage). */
+function StatRow({ rank, p, extra, onPress }: { rank: number; p: SeasonPlayer; extra?: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={{ gap: 6 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ flex: 1 }}>
-          <Text style={[styles.rank, rank === 1 && { color: C.gold }]}>{rank}</Text>
-          <Face name={p.name} id={p.profileId ?? p.key} />
-          <View style={{ flex: 1 }}>
-            <T style={{ fontWeight: '700' }} numberOfLines={1}>
-              {p.name}
-            </T>
-            <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
-              {extra}
-            </T>
-          </View>
-        </Row>
-        <T style={{ color: C.gold, fontWeight: '900' }}>{fmtChance(chance)}</T>
+    <Pressable onPress={onPress}>
+      <Row style={{ flex: 1 }}>
+        <Text style={[styles.rank, rank === 1 && { color: C.gold }]}>{rank}</Text>
+        <Face name={p.name} id={p.profileId ?? p.key} />
+        <View style={{ flex: 1 }}>
+          <T style={{ fontWeight: '700' }} numberOfLines={1}>
+            {p.name}
+          </T>
+          <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
+            {extra || '–'}
+          </T>
+        </View>
       </Row>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.max(2, chance)}%` }]} />
-      </View>
     </Pressable>
   );
 }

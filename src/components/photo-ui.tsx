@@ -12,7 +12,7 @@ import { VideoPlayer } from './video-player';
 import { MemberName } from './member-name';
 
 /** Images d'illustration du mode démo (« demo:photo1 »…). */
-const DEMO_IMAGES: Record<string, number> = {
+export const DEMO_IMAGES: Record<string, number> = {
   'demo:photo1': require('@/assets/demo/photo1.jpg'),
   'demo:photo2': require('@/assets/demo/photo2.jpg'),
   'demo:photo3': require('@/assets/demo/photo3.jpg'),

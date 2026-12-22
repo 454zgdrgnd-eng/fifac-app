@@ -1,21 +1,41 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { daysUntil, fmtDate } from '@/lib/api';
+import { daysUntil, fmtDate, getChampions } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { findCareer, getCareersCached } from '@/lib/career';
-import { CARD_KINDS } from '@/lib/cards';
+import { birthdayLabel } from '@/lib/birthday';
+import { getCareersCached } from '@/lib/career';
 import type { FiveBundle } from '@/lib/fives';
-import type { Article, FiveRating, MonthlyAward, Photo, Tournament, WeeklyTeam } from '@/lib/types';
+import { getLeague, getMyLeagues } from '@/lib/manager';
+import { monthLabel } from '@/lib/player-photo';
+import type {
+  Article,
+  Five,
+  FiveRating,
+  Goal,
+  Match,
+  MonthlyAward,
+  Photo,
+  PhotoLike,
+  Player,
+  Profile,
+  Tournament,
+  WeeklyTeam,
+} from '@/lib/types';
 
+import { CompIcon, compKind } from './comp-icon';
+import { Face } from './face';
+import { PersonCard } from './person-card';
+import { DEMO_IMAGES } from './photo-ui';
 import { RegistrationBadge } from './registration-badge';
-import { Card, Row, T, type IconName } from './ui';
+import { Card, Row, T } from './ui';
 
 const WEEK = 7 * 86_400_000;
-const recent = (iso?: string | null) => !!iso && Date.now() - new Date(iso).getTime() < WEEK;
 
 /* ---------- Ton prochain rendez-vous : une seule carte, centrée sur toi ---------- */
 
@@ -101,103 +121,250 @@ function NextComp({ t }: { t: Tournament }) {
   );
 }
 
-/* ---------- Cette semaine dans la FIFAC : un petit fil, les nouveautés des 7 derniers jours ---------- */
+/* ---------- Équipe de la semaine en mini-terrain ---------- */
 
-type Item = { key: string; icon: IconName; color: string; text: string; at: string; go: () => void };
+export function TotwMini({ team }: { team: WeeklyTeam }) {
+  const players = team.players.slice(0, 5);
+  // Gardien en bas, défenseurs au milieu, attaquants en haut (comme sur un vrai terrain)
+  const rows = [[3, 4], [1, 2], [0]];
+  const day = new Date(team.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return (
+    <Pressable onPress={() => router.push('/equipe-semaine')} style={styles.pitch}>
+      <View style={styles.pitchLines}>
+        <View style={styles.pitchHalf} />
+        <View style={styles.pitchCircle} />
+        <View style={styles.pitchBox} />
+      </View>
+      <Text style={styles.pitchTitle}>{team.title || `Five du ${day}`}</Text>
+      {rows.map((r, i) => (
+        <View key={i} style={styles.pitchRow}>
+          {r.map((idx) => {
+            const p = players[idx];
+            if (!p?.name || p.name === '—') return <View key={idx} style={styles.pitchPlayer} />;
+            const star = team.star_index === idx;
+            return (
+              <View key={idx} style={styles.pitchPlayer}>
+                {star && <Text style={styles.crown}>👑</Text>}
+                <View style={[styles.pitchRing, star && { borderColor: C.gold }]}>
+                  <Face name={p.name} id={p.profile_id} size={46} />
+                </View>
+                <Text style={styles.pitchName} numberOfLines={1}>
+                  {p.name.split(' ')[0]}
+                </Text>
+                {!!p.note && (
+                  <Text style={styles.pitchNote} numberOfLines={1}>
+                    {p.note}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
+/* ---------- Joueurs du mois : leurs vraies cartes POTM et GOTM ---------- */
+
+export function MonthlyDuo({ awards }: { awards: MonthlyAward[] }) {
+  const { data: careers } = useLoad(getCareersCached);
+  const { width } = useWindowDimensions();
+  const last = awards[0]?.month;
+  const duo = (['joueur', 'gardien'] as const)
+    .map((cat) => awards.find((a) => a.month === last && a.category === cat))
+    .filter((a): a is MonthlyAward => !!a);
+  if (!duo.length || !careers) return null;
+  const w = Math.min(170, (Math.min(width, 640) - 2 * S.lg - S.md) / 2);
+  const label = monthLabel(last);
+  return (
+    <Row style={{ gap: S.md, justifyContent: 'center', alignItems: 'flex-start' }}>
+      {duo.map((a) => (
+        <Pressable key={a.id} onPress={() => router.push('/joueurs-du-mois')} style={{ width: w, gap: 6, alignItems: 'center' }}>
+          <PersonCard
+            careers={careers}
+            name={a.name}
+            profileId={a.profile_id}
+            photo={a.photo_url}
+            kind={a.category === 'gardien' ? 'gotm' : 'potm'}
+            period={label}
+            width={w}
+          />
+          {!!a.quote && (
+            <Text style={styles.quote} numberOfLines={3}>
+              « {a.quote} »
+            </Text>
+          )}
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+
+/* ---------- Les tenants du titre : le dernier champion de chaque compétition ---------- */
+
+export function TitleHolders() {
+  const { data } = useLoad(async () => {
+    const all = await getChampions(40);
+    const seen = new Set<string>();
+    return all.filter((c) => {
+      const k = compKind(c.tournament.name) === 'autre' ? c.tournament.name : compKind(c.tournament.name);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  });
+  if (!data?.length) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingRight: S.lg }}>
+      {data.map((c) => (
+        <Pressable key={c.tournament.id} onPress={() => router.push(`/tournoi/${c.tournament.id}`)} style={styles.holder}>
+          <LinearGradient colors={['#3A2A10', '#141008']} style={StyleSheet.absoluteFill} />
+          <CompIcon name={c.tournament.name} size={44} />
+          <Text style={styles.holderComp} numberOfLines={1}>
+            {c.tournament.name.replace(/ FIFAC$/, '').toUpperCase()}
+          </Text>
+          <Text style={styles.holderTeam} numberOfLines={2}>
+            {c.team}
+          </Text>
+          <Text style={styles.holderEd} numberOfLines={1}>
+            {[c.tournament.edition, c.tournament.date ? new Date(c.tournament.date).getFullYear() : null].filter(Boolean).join(' · ')}
+          </Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+/* ---------- Cette semaine dans la FIFAC : les moments forts des 7 derniers jours ---------- */
+
+type Item = { key: string; emoji: string; text: string; sub?: string; thumb?: string | null; go: () => void };
 
 async function getWeek(): Promise<Item[]> {
   const since = new Date(Date.now() - WEEK).toISOString();
-  const [weekly, monthly, photos, articles, tournaments, careers] = await Promise.all([
-    backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false }, limit: 1 }).catch(() => []),
-    backend.list<MonthlyAward & { created_at?: string }>('monthly_awards').catch(() => []),
-    backend
-      .list<Photo>('photos', { order: { column: 'created_at', ascending: false }, limit: 60 })
-      .then((l) => l.filter((p) => p.created_at >= since))
-      .catch(() => [] as Photo[]),
+  const [photos, likes, profiles, fives, ratings, matches, goals, players, articles, tournaments, leagues] = await Promise.all([
+    backend.list<Photo>('photos', { order: { column: 'created_at', ascending: false }, limit: 60 }).catch(() => [] as Photo[]),
+    backend.list<PhotoLike>('photo_likes', { columns: 'photo_id,user_id' }).catch(() => [] as PhotoLike[]),
+    backend.list<Profile>('profiles').catch(() => [] as Profile[]),
+    backend.list<Five>('fives', { order: { column: 'date', ascending: false }, limit: 20 }).catch(() => [] as Five[]),
+    backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
+    backend.list<Match>('matches').catch(() => [] as Match[]),
+    backend.list<Goal>('goals').catch(() => [] as Goal[]),
+    backend.list<Player>('players', { columns: 'id,name,profile_id' }).catch(() => [] as Player[]),
     backend.list<Article>('articles', { order: { column: 'published_at', ascending: false }, limit: 5 }).catch(() => [] as Article[]),
     backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
-    getCareersCached().catch(() => []),
+    getMyLeagues().catch(() => null),
   ]);
+
+  const nameOf = (id: string | null | undefined) => profiles.find((p) => p.id === id)?.pseudo ?? 'Un joueur';
   const items: Item[] = [];
-  const w = weekly[0];
-  if (w && recent(w.date))
+
+  // 🔥 La photo la plus aimée de la semaine
+  const week = photos.filter((p) => p.created_at >= since);
+  const top = week.map((p) => ({ p, n: likes.filter((l) => l.photo_id === p.id).length })).sort((a, b) => b.n - a.n)[0];
+  if (top && top.n > 0)
     items.push({
-      key: 'totw',
-      icon: 'people',
-      color: C.gold,
-      text: "L'équipe de la semaine est sortie",
-      at: w.date,
-      go: () => router.push('/equipe-semaine'),
+      key: 'photo',
+      emoji: '🔥',
+      text: 'La photo de la semaine',
+      sub: `${top.n} j'aime · par ${nameOf(top.p.user_id)}`,
+      thumb: top.p.media_type === 'video' ? top.p.poster_url : top.p.image_url,
+      go: () => router.push({ pathname: '/photo/[id]', params: { id: top.p.id } }),
     });
-  monthly
-    .filter((m) => recent(m.created_at))
-    .slice(0, 2)
-    .forEach((m) =>
-      items.push({
-        key: `m-${m.id}`,
-        icon: 'star',
-        color: C.gold,
-        text: `${m.name} est ${m.category === 'gardien' ? 'gardien' : 'joueur'} du mois`,
-        at: m.created_at!,
-        go: () => router.push('/joueurs-du-mois'),
-      }),
-    );
-  careers
-    .flatMap((c) => c.allCards.filter((x) => recent(x.revealedAt)).map((x) => ({ c, x })))
-    .sort((a, b) => (a.x.revealedAt! < b.x.revealedAt! ? 1 : -1))
-    .slice(0, 3)
-    .forEach(({ c, x }) =>
-      items.push({
-        key: `c-${x.uid}`,
-        icon: 'albums',
-        color: CARD_KINDS[x.kind].color,
-        text: `${c.cardName} a débloqué une carte ${CARD_KINDS[x.kind].name}`,
-        at: x.revealedAt!,
-        go: () => router.push('/collection'),
-      }),
-    );
-  if (photos.length)
+
+  // ⭐ Le meilleur du dernier five officiel noté
+  const rated = fives.find((f) => f.kind !== 'entrainement' && ratings.some((r) => r.five_id === f.id) && f.date >= since);
+  if (rated) {
+    const best = ratings.filter((r) => r.five_id === rated.id).sort((a, b) => b.rating - a.rating)[0];
+    const day = new Date(rated.date).toLocaleDateString('fr-FR', { weekday: 'long' });
     items.push({
-      key: 'photos',
-      icon: 'images',
-      color: C.text,
-      text: `${photos.length} nouvelle${photos.length > 1 ? 's' : ''} photo${photos.length > 1 ? 's' : ''}`,
-      at: photos.map((p) => p.created_at).sort().pop()!,
-      go: () => router.push('/journal'),
+      key: 'best',
+      emoji: '⭐',
+      text: `${nameOf(best.user_id)}, ${String(best.rating).replace('.', ',')}/10`,
+      sub: `Meilleure note du five de ${day}`,
+      go: () => router.push(`/five/${rated.id}`),
     });
-  articles
-    .slice(1)
-    .filter((a) => recent(a.published_at))
-    .slice(0, 2)
-    .forEach((a) =>
-      items.push({
-        key: `a-${a.id}`,
-        icon: 'newspaper',
-        color: C.text,
-        text: a.title,
-        at: a.published_at,
-        go: () => router.push(`/article/${a.id}`),
-      }),
-    );
+  }
+
+  // ⚽ Le buteur de la semaine en compétition
+  const weekMatches = new Set(matches.filter((m) => m.kickoff && m.kickoff >= since).map((m) => m.id));
+  const count = new Map<string, number>();
+  goals.filter((g) => weekMatches.has(g.match_id)).forEach((g) => count.set(g.player_id, (count.get(g.player_id) ?? 0) + 1));
+  const [scorer, n] = [...count.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (scorer && n) {
+    const p = players.find((x) => x.id === scorer);
+    items.push({
+      key: 'goal',
+      emoji: '⚽',
+      text: `${p?.name ?? 'Un joueur'} : ${n} but${n > 1 ? 's' : ''}`,
+      sub: 'Buteur de la semaine',
+      go: () => router.push('/classements'),
+    });
+  }
+
+  // 👋 Les nouveaux membres
+  const fresh = profiles.filter((p) => ((p as Profile & { created_at?: string }).created_at ?? '') >= since);
+  if (fresh.length)
+    items.push({
+      key: 'new',
+      emoji: '👋',
+      text: `Bienvenue à ${fresh
+        .slice(0, 3)
+        .map((p) => p.pseudo)
+        .join(', ')}${fresh.length > 3 ? ` et ${fresh.length - 3} autres` : ''}`,
+      sub: `${fresh.length} nouveau${fresh.length > 1 ? 'x' : ''} dans la FIFAC`,
+      go: () => router.push('/joueurs'),
+    });
+
+  // 🎂 Les anniversaires des 7 prochains jours
+  const soon = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() + i * 86_400_000);
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const bdays = profiles.filter((p) => p.birthday && soon.includes(p.birthday));
+  if (bdays.length)
+    items.push({
+      key: 'bday',
+      emoji: '🎂',
+      text: bdays.map((p) => p.pseudo).join(', '),
+      sub: bdays.length > 1 ? 'Anniversaires cette semaine' : `Anniversaire le ${birthdayLabel(bdays[0].birthday!)}`,
+      go: () => router.push('/joueurs'),
+    });
+
+  // 🏆 Résultats d'une compétition terminée
   tournaments
-    .filter((t) => t.status === 'termine' && recent(t.date) && !t.test)
+    .filter((t) => t.status === 'termine' && !t.test && !!t.date && t.date >= since)
     .forEach((t) =>
       items.push({
         key: `t-${t.id}`,
-        icon: 'trophy',
-        color: C.gold,
-        text: `Résultats : ${[t.name, t.edition].filter(Boolean).join(' · ')}`,
-        at: t.date!,
+        emoji: '🏆',
+        text: [t.name, t.edition].filter(Boolean).join(' · '),
+        sub: 'Les résultats sont tombés',
         go: () => router.push(`/tournoi/${t.id}`),
       }),
     );
-  return items.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 6);
-}
 
-const ago = (iso: string) => {
-  const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
-  return h < 1 ? "à l'instant" : h < 24 ? `il y a ${h} h` : `il y a ${Math.floor(h / 24)} j`;
-};
+  // 📰 Un nouvel article (autre que la une)
+  const art = articles.find((a, i) => i > 0 && a.published_at >= since); // la première est déjà « À la une »
+  if (art)
+    items.push({ key: 'art', emoji: '📰', text: art.title, sub: 'Nouveau dans le Journal', go: () => router.push(`/article/${art.id}`) });
+
+  // 🎮 Le leader de ma ligue FIFAC Manager
+  const league = leagues?.leagues.find((l) => l.status === 'en_cours');
+  if (league) {
+    const b = await getLeague(league.id).catch(() => null);
+    const lead = b?.standings[0];
+    if (lead && lead.played > 0)
+      items.push({
+        key: 'mgr',
+        emoji: '🎮',
+        text: `${lead.member.team_name} mène ${league.name}`,
+        sub: `${lead.points} pts · FIFAC Manager`,
+        go: () => router.push(`/jeux/manager/${league.id}`),
+      });
+  }
+  return items;
+}
 
 export function WeekFeed() {
   const { data } = useLoad(getWeek);
@@ -211,63 +378,39 @@ export function WeekFeed() {
       )}
       {data.map((x, i) => (
         <Pressable key={x.key} onPress={x.go} style={[styles.item, i > 0 && styles.itemLine]}>
-          <View style={[styles.dot, { backgroundColor: `${x.color}22` }]}>
-            <Ionicons name={x.icon} size={16} color={x.color} />
+          {x.thumb ? (
+            <Image source={DEMO_IMAGES[x.thumb] ?? { uri: x.thumb }} style={styles.thumb} contentFit="cover" />
+          ) : (
+            <Text style={styles.emoji}>{x.emoji}</Text>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.itemText} numberOfLines={1}>
+              {x.thumb ? `${x.emoji} ${x.text}` : x.text}
+            </Text>
+            {!!x.sub && (
+              <Text style={styles.itemSub} numberOfLines={1}>
+                {x.sub}
+              </Text>
+            )}
           </View>
-          <Text style={styles.itemText} numberOfLines={2}>
-            {x.text}
-          </Text>
-          <Text style={styles.itemAgo}>{ago(x.at)}</Text>
+          <Ionicons name="chevron-forward" size={16} color={C.faint} />
         </Pressable>
       ))}
     </Card>
   );
 }
 
-/* ---------- Ma saison : ses chiffres en un coup d'œil ---------- */
-
-export function MySeasonMini({ userId }: { userId: string }) {
-  const { data } = useLoad(async () => {
-    const [ratings, careers] = await Promise.all([
-      backend.list<FiveRating>('five_ratings', { eq: { user_id: userId } }).catch(() => [] as FiveRating[]),
-      getCareersCached().catch(() => []),
-    ]);
-    const c = findCareer(careers, { profile_id: userId, name: '' });
-    return {
-      fives: ratings.length,
-      avg: ratings.length ? ratings.reduce((a, r) => a + r.rating, 0) / ratings.length : null,
-      cards: c?.cards.length ?? 0,
-      rating: c?.rating ?? null,
-    };
-  }, [userId]);
-  if (!data) return null;
-  const tiles: [string, string][] = [
-    ['Fives joués', String(data.fives)],
-    ['Moyenne', data.avg !== null ? data.avg.toFixed(1).replace('.', ',') : '–'],
-    ['Cartes', String(data.cards)],
-    ['Note carte', data.rating ? String(data.rating) : '–'],
-  ];
-  return (
-    <Card onPress={() => router.push('/profil')} style={{ gap: S.md }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="label">Ma saison</T>
-        <Ionicons name="chevron-forward" size={16} color={C.muted} />
-      </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        {tiles.map(([l, v]) => (
-          <View key={l} style={{ alignItems: 'center', flex: 1 }}>
-            <Text style={styles.tileN}>{v}</Text>
-            <Text style={styles.tileL}>{l}</Text>
-          </View>
-        ))}
-      </Row>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   kicker: { color: C.muted, fontSize: 11, fontWeight: '900', letterSpacing: 1.2 },
-  badge: { fontSize: 10, fontWeight: '900', letterSpacing: 1, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.pill, overflow: 'hidden' },
+  badge: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: R.pill,
+    overflow: 'hidden',
+  },
   badgeGold: { color: C.bg, backgroundColor: C.gold },
   badgeGrey: { color: C.text, backgroundColor: C.border },
   countdown: { color: C.gold, fontSize: 22, fontWeight: '900' },
@@ -278,9 +421,58 @@ const styles = StyleSheet.create({
   ctaText: { color: C.bg, fontWeight: '900', fontSize: 16 },
   item: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10 },
   itemLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-  dot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  itemText: { flex: 1, color: C.text, fontSize: 14, fontWeight: '600' },
-  itemAgo: { color: C.faint, fontSize: 11 },
-  tileN: { color: C.gold, fontSize: 22, fontWeight: '900' },
-  tileL: { color: C.muted, fontSize: 11, marginTop: 2 },
+  emoji: { width: 40, fontSize: 24, textAlign: 'center' },
+  thumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: C.border },
+  itemText: { color: C.text, fontSize: 15, fontWeight: '700' },
+  itemSub: { color: C.muted, fontSize: 12, marginTop: 1 },
+  pitch: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#1E5A32', paddingVertical: S.md, gap: S.sm },
+  pitchLines: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  pitchHalf: { position: 'absolute', top: '45%', left: 0, right: 0, height: 1.5, backgroundColor: 'rgba(255,255,255,0.18)' },
+  pitchCircle: {
+    position: 'absolute',
+    top: '45%',
+    marginTop: -36,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  pitchBox: {
+    position: 'absolute',
+    bottom: 0,
+    width: '46%',
+    height: 56,
+    borderWidth: 1.5,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  pitchTitle: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1,
+    textAlign: 'center',
+    textTransform: 'uppercase',
+  },
+  pitchRow: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  pitchPlayer: { width: 96, alignItems: 'center', gap: 2 },
+  pitchRing: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', borderRadius: 99, padding: 2 },
+  crown: { position: 'absolute', top: -14, zIndex: 2, fontSize: 18 },
+  pitchName: { color: '#fff', fontSize: 13, fontWeight: '900' },
+  pitchNote: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '600' },
+  quote: { color: C.muted, fontSize: 12, fontStyle: 'italic', textAlign: 'center' },
+  holder: {
+    width: 150,
+    borderRadius: 16,
+    overflow: 'hidden',
+    padding: S.md,
+    gap: 4,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E7B95F88',
+  },
+  holderComp: { color: '#E7B95F', fontSize: 10, fontWeight: '900', letterSpacing: 1, marginTop: 4 },
+  holderTeam: { color: '#FFF4DC', fontSize: 17, fontWeight: '900', textAlign: 'center' },
+  holderEd: { color: '#C9B48A', fontSize: 11 },
 });

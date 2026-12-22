@@ -571,7 +571,7 @@ export function createDemoDb(): DemoDb {
     award(7, 'potm', pool[5], 85, null, 'Décembre 2026'),
   ];
 
-  return {
+  const out: DemoDb = {
     season_awards: [],
     player_stats: [],
     match_private: [],
@@ -784,4 +784,33 @@ export function createDemoDb(): DemoDb {
       },
     ],
   };
+  // « Cette semaine dans la FIFAC » : quelques moments forts récents (dates relatives à aujourd'hui)
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  out.photos.unshift({
+    ...out.photos[0],
+    id: 'ph-semaine',
+    image_url: 'demo:photo4',
+    caption: 'Victoire au buzzer 🔥',
+    five_id: null,
+    created_at: day(1),
+  });
+  out.profiles
+    .slice(0, 12)
+    .forEach((p, i) => out.photo_likes.push({ id: `lk-semaine-${i}`, photo_id: 'ph-semaine', user_id: p.id, created_at: day(0) }));
+  const fiveW = { ...out.fives[0], id: 'f-semaine', date: day(3), status: 'ferme' as const, kind: 'officiel' as const };
+  out.fives.push(fiveW);
+  out.five_ratings.push({ ...out.five_ratings[0], id: 'r-semaine-1', five_id: fiveW.id, user_id: 'prof-hadi', rating: 9 });
+  out.five_ratings.push({ ...out.five_ratings[0], id: 'r-semaine-2', five_id: fiveW.id, user_id: 'prof-ali', rating: 7 });
+  out.profiles.push({ ...out.profiles[out.profiles.length - 1], id: 'prof-nouveau-1', pseudo: 'Sofiane', created_at: day(1) } as Profile);
+  const yassine = out.profiles.find((p) => p.id === 'prof-yassine');
+  if (yassine)
+    yassine.birthday = `${String(new Date(Date.now() + 2 * 86_400_000).getDate()).padStart(2, '0')}-${String(new Date(Date.now() + 2 * 86_400_000).getMonth() + 1).padStart(2, '0')}`;
+  out.articles.push({
+    ...out.articles[0],
+    id: 'art-semaine',
+    category: 'communique',
+    title: 'Copa Karim : le tirage des poules est tombé',
+    published_at: day(30),
+  } as Article);
+  return out;
 }

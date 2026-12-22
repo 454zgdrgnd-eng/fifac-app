@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
-import { MySeasonMini, NextEvent, WeekFeed } from '@/components/home-parts';
+import { MonthlyDuo, NextEvent, TitleHolders, TotwMini, WeekFeed } from '@/components/home-parts';
 import { Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -93,7 +93,28 @@ export default function Home() {
       <SectionTitle>Cette semaine dans la FIFAC</SectionTitle>
       <WeekFeed />
 
-      {!!me.data?.userId && me.data.profile && <MySeasonMini userId={me.data.userId} />}
+      {data?.weekly && (
+        <>
+          <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
+            Équipe de la semaine
+          </SectionTitle>
+          <TotwMini team={data.weekly} />
+        </>
+      )}
+
+      {!!data?.monthlyAll.length && (
+        <>
+          <SectionTitle action="Tout voir" onAction={() => router.push('/joueurs-du-mois')}>
+            Joueurs du mois
+          </SectionTitle>
+          <MonthlyDuo awards={data.monthlyAll} />
+        </>
+      )}
+
+      <SectionTitle action="Histoire" onAction={() => router.push('/tournois')}>
+        Les tenants du titre
+      </SectionTitle>
+      <TitleHolders />
     </Screen>
   );
 }

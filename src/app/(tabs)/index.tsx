@@ -1,62 +1,30 @@
 import { BirthdayCard } from '@/components/birthday-card';
-import { RegistrationBadge } from '@/components/registration-badge';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
 import { ArticleCard, MatchCard } from '@/components/cards';
-import { CompGlyph, compKind } from '@/components/comp-icon';
-import { FiveCard } from '@/components/five-card';
-import { Laurel } from '@/components/laurel';
-import { MonthlyBrowser } from '@/components/monthly-card';
-import { Card, DemoBanner, KindChip, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { MySeasonMini, NextEvent, WeekFeed } from '@/components/home-parts';
+import { Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { useNames } from '@/hooks/use-names';
-import { daysUntil, fmtDate, getChampions, getHome, getMe, type Champion, type Me } from '@/lib/api';
+import { getHome, getMe, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
-import type { WeeklyTeam } from '@/lib/types';
 import { getFeaturedCallup, isLive, scorersLine } from '@/lib/callups';
 import { normName } from '@/lib/names';
 
 export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
-  const champs = useLoad(() => getChampions(1, /coupe du monde/i));
   const me = useLoad(getMe);
   const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
 
   if (loading && !data) return <Loading />;
 
   const next = data?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
-  const d = next ? daysUntil(next.date) : null;
-
-  const compCard = next && (
-    <Card key="c" gold onPress={() => router.push(`/tournoi/${next.id}`)} style={{ gap: S.md }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <KindChip kind="competition" />
-        <RegistrationBadge t={next} />
-      </Row>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="h2" numberOfLines={2}>
-            {next.name}
-          </T>
-          <T variant="small" style={{ color: C.muted }}>
-            {fmtDate(next.date)}
-          </T>
-        </View>
-        {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
-      </Row>
-    </Card>
-  );
   // Compétition (pas terminée) où je suis désigné arbitre.
   const refT = data?.tournaments.find((t) => t.status !== 'termine' && me.data?.refTournaments.includes(t.id));
-  const fiveCard = five.data && <FiveCard key="f" b={five.data} onChange={five.reload} compact />;
-  // Le rendez-vous le plus proche passe toujours en premier.
-  const fiveFirst = !!five.data && (!next || new Date(five.data.five.date).getTime() < new Date(next.date!).getTime());
-  const events = fiveFirst ? [fiveCard, compCard] : [compCard, fiveCard];
+  const first = me.data?.identity?.first_name || me.data?.profile?.pseudo;
 
   return (
     <Screen
@@ -65,12 +33,12 @@ export default function Home() {
       onRefresh={() => {
         refresh();
         five.reload();
-        champs.reload();
         me.reload();
         featured.reload();
       }}>
-      <View style={{ alignItems: 'center' }}>
-        <Logo width={140} />
+      <View style={{ alignItems: 'center', gap: 4 }}>
+        <Logo width={120} />
+        {!!first && <T variant="h2">Salut {first} 👋</T>}
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
@@ -99,7 +67,8 @@ export default function Home() {
         </Card>
       )}
 
-      {events}
+      {/* Ton prochain rendez-vous : le plus proche, centré sur toi (le programme complet est dans Saison) */}
+      <NextEvent five={five.data ?? null} comp={next} />
 
       {!!data?.live.length && (
         <>
@@ -121,94 +90,11 @@ export default function Home() {
         </>
       )}
 
-      {data && (
-        <>
-          <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
-            Équipe de la semaine
-          </SectionTitle>
-          {data.weekly ? (
-            <WeeklyMini team={data.weekly} />
-          ) : (
-            <Card onPress={() => router.push('/equipe-semaine')} style={{ alignItems: 'center', paddingVertical: S.xl }}>
-              <Ionicons name="people" size={28} color={C.gold} />
-              <T style={{ color: C.muted }}>Publiée après le prochain five</T>
-            </Card>
-          )}
+      <SectionTitle>Cette semaine dans la FIFAC</SectionTitle>
+      <WeekFeed />
 
-          <SectionTitle action="Tout voir" onAction={() => router.push('/joueurs-du-mois')}>
-            Joueurs du mois
-          </SectionTitle>
-          <MonthlyBrowser awards={data.monthlyAll} />
-        </>
-      )}
-
-      {!!champs.data?.[0] && (
-        <>
-          <SectionTitle action="Palmarès" onAction={() => router.push('/tournois')}>
-            Dernier champion du monde
-          </SectionTitle>
-          <ChampionCard c={champs.data[0]} />
-        </>
-      )}
+      {!!me.data?.userId && me.data.profile && <MySeasonMini userId={me.data.userId} />}
     </Screen>
-  );
-}
-
-/** Équipe de la semaine en petit : 6 photos. */
-function WeeklyMini({ team }: { team: WeeklyTeam }) {
-  const nameOf = useNames();
-  const players = team.players.filter((p) => p?.name && p.name !== '—');
-  return (
-    <Card style={{ gap: S.md }} onPress={() => router.push('/equipe-semaine')}>
-      <View>
-        <T variant="h3">Équipe de la semaine</T>
-        <T variant="small" style={{ color: C.muted }}>
-          {[team.title, fmtDate(team.date)].filter(Boolean).join(' · ')}
-        </T>
-      </View>
-      <View style={styles.grid}>
-        {players.map((p, i) => {
-          const star = false;
-          return (
-            <View key={i} style={styles.cell}>
-              <View>
-                <Avatar name={p.name} url={p.photo_url} size={84} gold />
-                {star && (
-                  <View style={styles.star}>
-                    <Ionicons name="star" size={10} color={C.bg} />
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.cellName, star && { color: C.gold }]} numberOfLines={1}>
-                {nameOf(p.name, p.profile_id)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    </Card>
-  );
-}
-
-/** Vainqueur d'une compétition, dans une couronne de laurier. */
-function ChampionCard({ c }: { c: Champion }) {
-  return (
-    <Card gold style={{ alignItems: 'center', gap: 2, paddingVertical: S.lg }} onPress={() => router.push(`/tournoi/${c.tournament.id}`)}>
-      <Laurel size={200}>
-        <CompGlyph kind={compKind(c.tournament.name)} size={26} />
-        <Text style={styles.champ} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
-          {c.team}
-        </Text>
-      </Laurel>
-      <Text style={styles.champT} numberOfLines={1}>
-        {c.tournament.name}
-      </Text>
-      {!!c.tournament.edition && (
-        <T variant="small" style={{ color: C.muted }}>
-          {c.tournament.edition}
-        </T>
-      )}
-    </Card>
   );
 }
 

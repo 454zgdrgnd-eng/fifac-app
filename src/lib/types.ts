@@ -285,6 +285,8 @@ export interface Five {
   status: 'ouvert' | 'ferme';
   /** Archivé par le président (tout est réglé) : sort des inscriptions, reste dans l'historique. */
   archived_at?: string | null;
+  /** Officiel (noté, compte pour la saison) ou entraînement. */
+  kind?: 'officiel' | 'entrainement' | null;
 }
 
 export interface FiveSignup {

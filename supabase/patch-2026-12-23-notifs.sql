@@ -94,3 +94,46 @@ end $$;
 drop trigger if exists five_leagues_notify on public.five_leagues;
 create trigger five_leagues_notify before insert or update of status on public.five_leagues
   for each row execute function public.five_leagues_notify();
+
+-- ---------------------------------------------------------------------
+-- Rappel de la veille : avec le nombre d'inscrits
+-- « ⚽ Five officiel demain à 11h30 » · « Five Paris 18 · 18 joueurs, ça va être chaud 🔥 »
+-- ---------------------------------------------------------------------
+create or replace function public.send_five_reminders() returns int
+language plpgsql security definer set search_path = public as $$
+declare f public.fives; who uuid[]; sent int := 0; heure text; n int; ambiance text;
+begin
+  for f in
+    select * from public.fives
+    where kind = 'officiel' and status = 'ouvert' and archived_at is null and date > now()
+      and ((reminded_eve_at is null and date <= now() + interval '24 hours' and date > now() + interval '2 hours 15 minutes')
+        or (reminded_soon_at is null and date <= now() + interval '2 hours'))
+  loop
+    select array_agg(user_id) into who from (
+      select user_id from public.five_signups where five_id = f.id order by created_at limit f.capacity
+    ) s where user_id is not null;
+    select least(count(*), f.capacity) into n from public.five_signups where five_id = f.id;
+    heure := to_char(f.date at time zone 'Europe/Paris', 'HH24"h"MI');
+    if f.reminded_eve_at is null and f.date > now() + interval '2 hours 15 minutes' then
+      ambiance := case
+        when n >= 18 then n || ' joueurs, ça va être chaud 🔥'
+        when n >= 12 then n || ' joueurs, ça va bien jouer ⚽'
+        else n || ' joueurs pour l''instant, ramène du monde 📣'
+      end;
+      if who is not null then
+        perform public.send_push_to(who, '⚽ Five officiel demain à ' || heure,
+          coalesce(f.location || ' · ', '') || ambiance, jsonb_build_object('url', '/five/' || f.id));
+      end if;
+      update public.fives set reminded_eve_at = now() where id = f.id;
+    else
+      if who is not null then
+        perform public.send_push_to(who, '⏰ Five dans 2 h (' || heure || ')',
+          coalesce(f.location || ' · ', '') || 'Prépare tes affaires 💪', jsonb_build_object('url', '/five/' || f.id));
+      end if;
+      update public.fives set reminded_soon_at = now(), reminded_eve_at = coalesce(reminded_eve_at, now()) where id = f.id;
+    end if;
+    sent := sent + 1;
+  end loop;
+  return sent;
+end $$;
+revoke all on function public.send_five_reminders() from public, anon, authenticated;

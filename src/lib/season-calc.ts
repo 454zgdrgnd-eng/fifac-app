@@ -12,6 +12,8 @@ export interface SeasonPlayer {
   matches: number;
   motm: number;
   titles: number;
+  /** Compétitions gagnées cette saison (noms, pour l'icône et l'abréviation). */
+  titleComps: string[];
   mvpFinal: number;
   awards: number; // récompenses individuelles de tournoi
   weekly: number;
@@ -113,6 +115,7 @@ export function computeSeason(
         matches: 0,
         motm: 0,
         titles: 0,
+        titleComps: [],
         mvpFinal: 0,
         awards: 0,
         weekly: 0,
@@ -187,6 +190,8 @@ export function computeSeason(
     s.points += P.participation;
     if (champions.has(p.team_id)) {
       s.titles++;
+      const comp = tournaments.find((t) => t.id === teamById.get(p.team_id)?.tournament_id)?.name;
+      if (comp) s.titleComps.push(comp);
       s.points += P.champion;
     } else if (finalists.has(p.team_id)) s.points += P.finalist;
     else if (semis.has(p.team_id)) s.points += P.semi;

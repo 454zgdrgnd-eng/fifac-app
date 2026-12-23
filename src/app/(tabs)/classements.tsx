@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Face } from '@/components/face';
 import { LigueRanking } from '@/components/ligue-ranking';
 import { PlayerHighlight } from '@/components/player-highlight';
-import { keeperLine, Legend, seasonLine, StatsLegend } from '@/components/season-lines';
+import { keeperLine, Legend, seasonLine, StatsLegend, TitleBadges } from '@/components/season-lines';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
 import { SEASON } from '@/config';
 import { C, R, S } from '@/constants/theme';
@@ -62,8 +62,8 @@ export default function Classements() {
                 Les stats de la saison en compétition et aux fives officiels. Les trophées sont remis par le Président en fin de saison.
               </T>
               <Card style={{ gap: S.md }}>
-                {data.ballonDor.slice(0, 15).map((p, i) => (
-                  <StatRow key={p.key} rank={i + 1} p={p} extra={seasonLine(p, false)} onPress={() => open(p)} />
+                {data.ballonDor.map((p, i) => (
+                  <StatRow key={p.key} rank={i + 1} p={p} extra={seasonLine(p, false, false)} onPress={() => open(p)} />
                 ))}
                 {!!data.ballonDor.length && <StatsLegend />}
                 {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
@@ -98,7 +98,7 @@ export default function Classements() {
               <Text style={[styles.h, styles.cell]}>MJ</Text>
               <Text style={[styles.h, styles.cell]}>Ratio</Text>
             </Row>
-            {data.soulierDor.slice(0, 20).map((p, i) => (
+            {data.soulierDor.map((p, i) => (
               <Pressable key={p.key} onPress={() => open(p)}>
                 <Row style={{ paddingVertical: 4 }}>
                   <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
@@ -146,8 +146,8 @@ export default function Classements() {
         <>
           <T variant="label">Meilleurs gardiens de la saison</T>
           <Card style={{ gap: S.md }}>
-            {data.mainDor.slice(0, 10).map((p, i) => (
-              <StatRow key={p.key} rank={i + 1} p={p} extra={keeperLine(p)} onPress={() => open(p)} />
+            {data.mainDor.map((p, i) => (
+              <StatRow key={p.key} rank={i + 1} p={p} extra={keeperLine(p, false)} onPress={() => open(p)} />
             ))}
             {!!data.mainDor.length && <StatsLegend keeper />}
             {!data.mainDor.length && <T style={{ color: C.muted }}>Pas encore de gardien classé.</T>}
@@ -321,9 +321,12 @@ function StatRow({ rank, p, extra, onPress }: { rank: number; p: SeasonPlayer; e
           <T style={{ fontWeight: '700' }} numberOfLines={1}>
             {p.name}
           </T>
-          <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
-            {extra || '–'}
-          </T>
+          <TitleBadges p={p} />
+          {(!!extra || !p.titles) && (
+            <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
+              {extra || '–'}
+            </T>
+          )}
         </View>
       </Row>
     </Pressable>

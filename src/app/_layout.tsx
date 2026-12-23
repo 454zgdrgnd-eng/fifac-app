@@ -141,6 +141,8 @@ export default function RootLayout() {
           <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />
           <Stack.Screen name="arbitre" options={{ title: 'Espace arbitre' }} />
           <Stack.Screen name="five/[id]" options={{ title: 'Five' }} />
+          <Stack.Screen name="ligue/[id]" options={{ title: 'Ligue FIFAC' }} />
+          <Stack.Screen name="admin/ligue/[id]" options={{ title: 'Équipes du soir' }} />
           <Stack.Screen name="admin/fives" options={{ title: 'Fives' }} />
           <Stack.Screen name="admin/notes/[id]" options={{ title: 'Notes du five' }} />
           <Stack.Screen name="jeux/manager/index" options={{ title: 'FIFAC Manager' }} />

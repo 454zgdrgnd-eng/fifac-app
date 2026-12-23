@@ -73,6 +73,22 @@ export default function FiveScreen() {
       <DemoBanner />
       <FiveCard b={b} onChange={reload} />
       {!!b.five.notes && <T style={{ color: C.muted }}>{b.five.notes}</T>}
+      {b.five.kind === 'officiel' && (
+        <Card gold onPress={() => router.push({ pathname: '/ligue/[id]', params: { id: b.five.id } })}>
+          <Row>
+            <Ionicons name="trophy" size={22} color={C.gold} />
+            <View style={{ flex: 1 }}>
+              <T variant="label" style={{ color: C.gold }}>
+                Ligue FIFAC
+              </T>
+              <T variant="small" style={{ color: C.muted }}>
+                Équipes, scores en direct et classement du soir
+              </T>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={C.gold} />
+          </Row>
+        </Card>
+      )}
 
       <SectionTitle>
         {admin ? `Joueurs · ${paidCount}/${b.confirmed.length} payés` : rated ? 'Joueurs et notes' : 'Joueurs inscrits'}

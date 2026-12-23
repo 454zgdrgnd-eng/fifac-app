@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
+import { LigueRanking } from '@/components/ligue-ranking';
 import { PlayerHighlight } from '@/components/player-highlight';
 import { keeperLine, Legend, seasonLine, StatsLegend } from '@/components/season-lines';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
@@ -15,13 +16,13 @@ import { displayName, normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
 import type { SeasonAward } from '@/lib/types';
 
-type Tab = 'ballon' | 'soulier' | 'main';
+type Tab = 'ballon' | 'soulier' | 'main' | 'ligue';
 type BallonView = 'saison' | 'palmares';
 
 export default function Classements() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const { data, loading, refresh, refreshing } = useLoad(getSeason);
-  const [tab, setTab] = useState<Tab>(params.tab === 'soulier' || params.tab === 'main' ? params.tab : 'ballon');
+  const [tab, setTab] = useState<Tab>(params.tab === 'soulier' || params.tab === 'main' || params.tab === 'ligue' ? params.tab : 'ballon');
   const [view, setView] = useState<BallonView>((params.tab as string) === 'saisons' ? 'palmares' : 'saison');
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Pas encore de classement" />;
@@ -39,6 +40,7 @@ export default function Classements() {
           { value: 'ballon', label: 'Joueurs' },
           { value: 'main', label: 'Gardiens' },
           { value: 'soulier', label: "Soulier d'or" },
+          { value: 'ligue', label: 'Ligue' },
         ]}
       />
       <T variant="label">Saison {SEASON.label}</T>
@@ -70,6 +72,8 @@ export default function Classements() {
           )}
         </>
       )}
+
+      {tab === 'ligue' && <LigueRanking />}
 
       {tab === 'soulier' && (
         <>

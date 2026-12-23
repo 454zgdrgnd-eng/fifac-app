@@ -115,6 +115,9 @@ export interface DemoDb {
   manager_card_drops: import('./types').ManagerCardDrop[];
   manager_journees: { id: string; league_id: string; five_id: string; recorded_at: string }[];
   data_versions: { id: string; v: number }[];
+  five_leagues: import('./ligue').FiveLeague[];
+  five_league_matches: import('./ligue').LeagueMatch[];
+  five_league_goals: import('./ligue').LeagueGoal[];
   callup_players: CallupPlayer[];
 }
 
@@ -611,6 +614,9 @@ export function createDemoDb(): DemoDb {
     manager_card_drops: [],
     manager_journees: [],
     data_versions: [],
+    five_leagues: [],
+    five_league_matches: [],
+    five_league_goals: [],
     callup_players: [],
     monthly_awards: [
       {
@@ -812,5 +818,124 @@ export function createDemoDb(): DemoDb {
     title: 'Copa Karim : le tirage des poules est tombé',
     published_at: day(30),
   } as Article);
+  seedLigue(out, fiveW.id, day);
   return out;
+}
+
+/** Ligue FIFAC (démo) : une soirée terminée il y a 3 jours, et une soirée en direct ce soir. */
+function seedLigue(out: DemoDb, pastFiveId: string, day: (n: number) => string) {
+  const colors = [
+    { name: 'Jaunes', color: '#F5C542' },
+    { name: 'Bleus', color: '#3E8BFF' },
+    { name: 'Rouges', color: '#E5484D' },
+  ];
+  const ident = (id: string) => out.profile_identities.find((x) => x.id === id);
+  const label = (id: string) => {
+    const i = ident(id);
+    return i
+      ? `${i.first_name} ${i.last_name ? i.last_name[0] + '.' : ''}`.trim()
+      : (out.profiles.find((p) => p.id === id)?.pseudo ?? 'Joueur');
+  };
+  const field = out.profiles.filter((p) => p.position !== 'Gardien' && p.id !== 'prof-nouveau-1').map((p) => p.id);
+  const gk = out.profiles.filter((p) => p.position === 'Gardien').map((p) => p.id);
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const make = (fiveId: string, date: string, offset: number, live: boolean) => {
+    const keepers = [gk[0], gk[1], live ? gk[2] : gk[2]].filter(Boolean).slice(0, 3);
+    const players = field.slice(offset, offset + 18 - keepers.length);
+    const all = [...keepers, ...players];
+    all.forEach((u, i) => out.five_signups.push({ id: `ls-${fiveId}-${i}`, five_id: fiveId, user_id: u, created_at: date } as FiveSignup));
+    const teams = colors.map((c, t) => ({
+      ...c,
+      players: [] as { s: string; u: string | null; n: string }[],
+      keeper: t < 2 || !live ? (keepers[t] ? `ls-${fiveId}-${t}` : null) : null,
+    }));
+    all.forEach((u, i) =>
+      teams[i < keepers.length ? i : (i - keepers.length) % 3].players.push({ s: `ls-${fiveId}-${i}`, u, n: label(u) }),
+    );
+    // Ce soir, les Rouges jouent sans gardien fixe
+    if (live) teams[2].keeper = null;
+    const order: [number, number][] = [
+      [1, 2],
+      [0, 2],
+      [0, 1],
+      [2, 1],
+      [2, 0],
+      [1, 0],
+    ];
+    const done = live ? 3 : 6;
+    order.forEach(([h, a], n) => {
+      const id = `${fiveId}:${n + 1}`;
+      const status = n < done ? 'fini' : live && n === done ? 'en_cours' : 'a_venir';
+      out.five_league_matches.push({
+        id,
+        five_id: fiveId,
+        n: n + 1,
+        slot: n,
+        field: 1,
+        home: h,
+        away: a,
+        status,
+        started_at: status === 'a_venir' ? null : new Date(Date.now() - (live ? (done - n) * 13 + 4 : 3 * 1440) * 60_000).toISOString(),
+        home_keeper: teams[h].keeper,
+        away_keeper: teams[a].keeper,
+      });
+      if (status === 'a_venir') return;
+      const goalsFor = (t: number) => (status === 'en_cours' ? (t === h ? 1 : 0) : Math.floor(rand() * 4));
+      [h, a].forEach((t) => {
+        const n2 = goalsFor(t);
+        for (let g = 0; g < n2; g++) {
+          const shooters = teams[t].players.filter((p) => p.s !== teams[t].keeper);
+          const sc = shooters[Math.floor(rand() * Math.min(4, shooters.length))];
+          out.five_league_goals.push({
+            id: `lg-${id}-${t}-${g}`,
+            five_id: fiveId,
+            match_id: id,
+            team: t,
+            scorer: sc.s,
+            user_id: sc.u,
+            created_at: new Date(Date.now() - (6 - n) * 600_000 + g * 1000).toISOString(),
+          });
+        }
+      });
+    });
+    out.five_leagues.push({
+      id: fiveId,
+      teams,
+      fields: 1,
+      minutes: 12,
+      cycles: 2,
+      status: live ? 'direct' : 'fini',
+      started_at: date,
+    });
+  };
+
+  make(pastFiveId, day(3), 0, false);
+  const tonight = new Date(Date.now() - 50 * 60_000).toISOString();
+  out.fives.push({
+    id: 'f-ligue',
+    date: tonight,
+    location: 'Five Paris 18',
+    capacity: 24,
+    price: '8 €',
+    notes: null,
+    status: 'ferme',
+    kind: 'officiel',
+  });
+  make('f-ligue', tonight, 3, true);
+  // Le premier five officiel : 18 inscrits, équipes pas encore faites
+  out.fives.push({
+    id: 'f-3jan',
+    date: '2027-01-03T20:00:00+01:00',
+    location: 'Five Paris 18',
+    capacity: 24,
+    price: '8 €',
+    notes: null,
+    status: 'ouvert',
+    kind: 'officiel',
+  });
+  [...gk.slice(0, 2), ...field.slice(6, 22)].forEach((u, i) =>
+    out.five_signups.push({ id: `j3-${i}`, five_id: 'f-3jan', user_id: u, created_at: `2026-12-2${i % 9}T10:00:00+01:00` } as FiveSignup),
+  );
 }

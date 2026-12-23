@@ -75,7 +75,10 @@ export type TableName =
   | 'manager_card_bids'
   | 'manager_card_drops'
   | 'manager_journees'
-  | 'data_versions';
+  | 'data_versions'
+  | 'five_leagues'
+  | 'five_league_matches'
+  | 'five_league_goals';
 
 type Row = Record<string, unknown>;
 

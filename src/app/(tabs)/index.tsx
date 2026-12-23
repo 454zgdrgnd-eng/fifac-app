@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
+import { LigueLiveCard } from '@/components/ligue-parts';
 import { MonthlyDuo, NextEvent, TitleHolders, TotwMini, WeekFeed } from '@/components/home-parts';
 import { Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getHome, getMe, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
+import { getLiveLeague } from '@/lib/ligue';
 import { getFeaturedCallup, isLive, scorersLine } from '@/lib/callups';
 import { normName } from '@/lib/names';
 
@@ -17,6 +19,7 @@ export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
   const me = useLoad(getMe);
+  const ligue = useLoad(getLiveLeague, [], 15_000); // soirée de Ligue FIFAC en direct
   const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
 
   if (loading && !data) return <Loading />;
@@ -35,6 +38,7 @@ export default function Home() {
         five.reload();
         me.reload();
         featured.reload();
+        ligue.reload();
       }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Logo width={120} />
@@ -68,7 +72,8 @@ export default function Home() {
       )}
 
       {/* Ton prochain rendez-vous : le plus proche, centré sur toi (le programme complet est dans Saison) */}
-      <NextEvent five={five.data ?? null} comp={next} />
+      {!!ligue.data?.league && <LigueLiveCard data={ligue.data} />}
+      <NextEvent five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : (five.data ?? null)} comp={next} />
 
       {!!data?.live.length && (
         <>

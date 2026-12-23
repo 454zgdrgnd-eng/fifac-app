@@ -12,7 +12,7 @@ import { Card, T } from './ui';
 
 /**
  * « Ma saison » (ou « Sa saison » vue par le Président et les admins) : fives officiels, moyenne, TOTW, matchs en compétition,
- * buts (gardien : clean sheets et buts encaissés par match), cartes, et son rang chez les meilleurs joueurs ou gardiens.
+ * buts (gardien : clean sheets et buts encaissés par match), cartes, et son rang aux stats de la saison.
  */
 export function MySeason({ c, userId, own = true }: { c: Career; userId: string; own?: boolean }) {
   const { data } = useLoad(async () => {
@@ -64,7 +64,7 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
         </T>
         {!!data.bo && (
           <Text style={styles.rank}>
-            {data.keeper ? 'Meilleurs gardiens' : 'Meilleurs joueurs'} : {data.bo === 1 ? '1er' : `${data.bo}e`}
+            {data.keeper ? 'Stats des gardiens' : 'Stats de la saison'} : {data.bo === 1 ? '1er' : `${data.bo}e`}
           </Text>
         )}
       </View>

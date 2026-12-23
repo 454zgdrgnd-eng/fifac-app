@@ -51,7 +51,7 @@ export default function Classements() {
             value={view}
             onChange={setView}
             options={[
-              { value: 'saison', label: 'Meilleurs joueurs de la saison' },
+              { value: 'saison', label: 'Statistiques de la saison' },
               { value: 'palmares', label: 'Palmarès' },
             ]}
           />
@@ -144,7 +144,7 @@ export default function Classements() {
 
       {tab === 'main' && (
         <>
-          <T variant="label">Meilleurs gardiens de la saison</T>
+          <T variant="label">Statistiques des gardiens</T>
           <Card style={{ gap: S.md }}>
             {data.mainDor.map((p, i) => (
               <StatRow key={p.key} rank={i + 1} p={p} extra={keeperLine(p, false)} onPress={() => open(p)} />

@@ -1,14 +1,13 @@
-import { Image } from 'expo-image';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CareerCard } from '@/components/fut-card';
 import { Chips, DemoBanner, Empty, Loading, MAX_WIDTH, Row, Screen, T } from '@/components/ui';
-import { C, S } from '@/constants/theme';
+import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { TEMPLATES } from '@/lib/card-templates';
 import { getCareersCached, type Career } from '@/lib/career';
 import { CARD_KINDS, currentSeason, FAMILIES, isPermanent, KIND_ORDER, type CardKind, type CardSeason, type EarnedCard } from '@/lib/cards';
 import { tap } from '@/lib/haptics';
@@ -112,57 +111,76 @@ export default function Collection() {
     );
   }
 
-  // ----- Tous les types, par famille -----
+  // ----- Tous les types, par famille : des titres écrits, comme « Histoire de la FIFAC » -----
   return (
     <Screen>
       <DemoBanner />
-      <T variant="small" style={{ color: C.muted }}>
-        Touche un type de carte pour voir celles de toute la communauté. Les cartes que personne n’a encore débloquées restent secrètes 🤫
-      </T>
+      <View style={styles.head}>
+        <View style={styles.line} />
+        <Text style={styles.stars}>★ ★ ★</Text>
+        <Text style={styles.headTitle}>Collection FIFAC</Text>
+        <Text style={styles.headSub}>Toutes les cartes de la communauté</Text>
+        <View style={styles.line} />
+      </View>
       {!kinds.length && <Empty icon="albums-outline" title="Aucune carte pour l’instant" />}
       {[...FAMILIES].reverse().map((f) => {
         const mine = kinds.filter((k) => CARD_KINDS[k].family === f.id);
         if (!mine.length) return null;
         return (
-          <View key={f.id} style={{ gap: S.sm }}>
-            <T variant="label">
-              {f.emoji} {f.title}
-            </T>
-            <Row style={{ flexWrap: 'wrap', gap: S.md, alignItems: 'flex-start' }}>
-              {mine.map((k) => {
-                const t = total(k);
-                const tpl = TEMPLATES[CARD_KINDS[k].template];
-                return (
-                  <Pressable
-                    key={k}
-                    onPress={() => {
-                      tap();
-                      setPeriod('saison');
-                      setOpen(k);
-                    }}
-                    style={{ width: tileW, gap: 4 }}>
-                    {/* Le modèle de la carte, vide : c'est une rubrique, pas la carte d'un joueur */}
-                    <Image source={tpl.src} style={{ width: tileW, height: (tileW * tpl.size[1]) / tpl.size[0] }} contentFit="contain" />
-                    <Text style={styles.tileTitle} numberOfLines={1}>
+          <View key={f.id} style={{ gap: 2 }}>
+            <Text style={styles.family}>{f.title.toUpperCase()}</Text>
+            {mine.map((k) => {
+              const t = total(k);
+              return (
+                <Pressable
+                  key={k}
+                  style={styles.row}
+                  onPress={() => {
+                    tap();
+                    setPeriod('saison');
+                    setOpen(k);
+                  }}>
+                  <View style={[styles.dot, { backgroundColor: k === 'base' ? C.gold : CARD_KINDS[k].color }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
                       {k === 'base' ? 'Carte Or' : CARD_KINDS[k].name}
                     </Text>
-                    <Text style={[styles.sub, { textAlign: 'center' }]}>
+                    <Text style={styles.sub}>
                       {t} carte{t > 1 ? 's' : ''}
                     </Text>
-                  </Pressable>
-                );
-              })}
-            </Row>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={C.faint} />
+                </Pressable>
+              );
+            })}
           </View>
         );
       })}
+      <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
+        Les cartes que personne n’a encore débloquées restent secrètes 🤫
+      </T>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   sub: { color: C.muted, fontSize: 12 },
-  tileTitle: { color: C.text, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  head: { alignItems: 'center', gap: 6, paddingVertical: S.sm },
+  line: { width: 70, height: 2, borderRadius: 1, backgroundColor: C.gold, opacity: 0.7 },
+  stars: { color: C.gold, fontSize: 12, letterSpacing: 6, marginTop: 4 },
+  headTitle: { color: C.text, fontFamily: Fonts.serif, fontSize: 28, fontWeight: '700', textAlign: 'center' },
+  headSub: { color: C.muted, fontSize: 13, marginBottom: 4 },
+  family: { color: C.gold, fontSize: 11, fontWeight: '900', letterSpacing: 2, marginTop: S.md, marginBottom: 2 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.md,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  rowTitle: { color: C.text, fontFamily: Fonts.serif, fontSize: 20, fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: 6,

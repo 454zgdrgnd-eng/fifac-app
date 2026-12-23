@@ -11,6 +11,7 @@ import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getHome, getMe, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
+import { DEFAULT_GREETING, getGreeting } from '@/lib/greeting';
 import { getLiveLeague } from '@/lib/ligue';
 import { getFeaturedCallup, isLive, scorersLine } from '@/lib/callups';
 import { normName } from '@/lib/names';
@@ -21,13 +22,14 @@ export default function Home() {
   const me = useLoad(getMe);
   const ligue = useLoad(getLiveLeague, [], 15_000); // soirée de Ligue FIFAC en direct
   const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
+  const first = me.data?.identity?.first_name || me.data?.profile?.pseudo;
+  const greeting = useLoad(() => getGreeting(me.data?.userId ?? null, me.data?.profile ?? null, first ?? null), [me.data?.userId, first]);
 
   if (loading && !data) return <Loading />;
 
   const next = data?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
   // Compétition (pas terminée) où je suis désigné arbitre.
   const refT = data?.tournaments.find((t) => t.status !== 'termine' && me.data?.refTournaments.includes(t.id));
-  const first = me.data?.identity?.first_name || me.data?.profile?.pseudo;
 
   return (
     <Screen
@@ -39,10 +41,18 @@ export default function Home() {
         me.reload();
         featured.reload();
         ligue.reload();
+        greeting.reload();
       }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Logo width={120} />
-        {!!first && <T variant="h2">Salut {first} 👋</T>}
+        {!!me.data?.userId && (
+          <View style={{ alignItems: 'center' }}>
+            <T variant="h2" style={{ textAlign: 'center' }}>
+              {(greeting.data ?? DEFAULT_GREETING).title}
+            </T>
+            {!!greeting.data?.sub && <T style={{ color: C.gold, fontWeight: '700' }}>{greeting.data.sub}</T>}
+          </View>
+        )}
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}

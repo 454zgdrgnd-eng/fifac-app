@@ -5,6 +5,7 @@ import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import type { Career } from '@/lib/career';
+import { getLigueSeason } from '@/lib/ligue';
 import { getSeason } from '@/lib/season';
 import type { Five, FiveRating } from '@/lib/types';
 
@@ -16,10 +17,11 @@ import { Card, T } from './ui';
  */
 export function MySeason({ c, userId, own = true }: { c: Career; userId: string; own?: boolean }) {
   const { data } = useLoad(async () => {
-    const [season, ratings, fives] = await Promise.all([
+    const [season, ratings, fives, ligue] = await Promise.all([
       getSeason().catch(() => null),
       backend.list<FiveRating>('five_ratings', { eq: { user_id: userId } }).catch(() => [] as FiveRating[]),
       backend.list<Five>('fives').catch(() => [] as Five[]),
+      getLigueSeason().catch(() => null),
     ]);
     // Seuls les fives officiels comptent
     const inSeason = new Set(
@@ -37,6 +39,10 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
       me,
       bo: bo >= 0 ? bo + 1 : null,
       keeper,
+      ligue: ligue?.bilan.find((r) => r.key === userId) ?? null,
+      pichichi: (ligue?.pichichi.findIndex((r) => r.key === userId) ?? -1) + 1,
+      mur: ligue?.mur.find((r) => r.key === userId) ?? null,
+      murRank: (ligue?.mur.findIndex((r) => r.key === userId) ?? -1) + 1,
     };
   }, [userId]);
   if (!data) return null;
@@ -52,10 +58,26 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
           ['Clean sheets', String(data.me?.cleanSheets ?? 0)],
           ['Encaissés / match', data.me?.matches ? (data.me.conceded / data.me.matches).toFixed(1).replace('.', ',') : '–'],
         ]
-      : [['Buts', String(data.me?.goals ?? 0)]]) as [string, string][]),
+      : [['Buts en compét', String(data.me?.goals ?? 0)]]) as [string, string][]),
     ['Titres', String(data.me?.titles ?? 0)],
     ['Cartes débloquées', String(cards)],
   ];
+  const lg = data.ligue;
+  const ligueStats: [string, string][] = lg
+    ? [
+        ...((data.keeper && data.mur
+          ? [
+              ['Clean sheets', String(data.mur.cleanSheets)],
+              ['Mur FIFAC', data.murRank === 1 ? '1er' : `${data.murRank}e`],
+            ]
+          : [
+              ['Buts', String(lg.goals)],
+              ['Pichichi', data.pichichi ? (data.pichichi === 1 ? '1er' : `${data.pichichi}e`) : '–'],
+            ]) as [string, string][]),
+        ['Bilan G-N-P', `${lg.won}-${lg.drawn}-${lg.lost}`],
+        ['Fives gagnés', `${lg.fivesWon} 🏆`],
+      ]
+    : [];
   return (
     <Card style={{ gap: S.md }}>
       <View style={styles.head}>
@@ -76,11 +98,28 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
           </View>
         ))}
       </View>
+      {lg && (
+        <>
+          <View style={styles.sep} />
+          <T variant="label" style={{ color: C.gold }}>
+            Ligue FIFAC · {lg.matches} match{lg.matches > 1 ? 's' : ''}
+          </T>
+          <View style={styles.grid}>
+            {ligueStats.map(([label, value]) => (
+              <View key={label} style={styles.cell}>
+                <Text style={styles.value}>{value}</Text>
+                <Text style={styles.label}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  sep: { height: StyleSheet.hairlineWidth, backgroundColor: C.border },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rank: { color: C.gold, fontWeight: '800', fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: S.md },

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LigueResultPoster } from '@/components/ligue-share';
 import { Bib, LigueHeader, ligueStyles, MatchClock, PickerSheet, StandingsTable } from '@/components/ligue-parts';
 import { Button, Card, DemoBanner, Empty, Loading, Pill, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
@@ -100,7 +101,7 @@ export default function LigueScreen() {
         }
       />
 
-      {winner && <Champion data={data} />}
+      {winner && <LigueResultPoster data={data} />}
 
       {league.status === 'equipes' && (
         <>
@@ -369,25 +370,6 @@ function LiveMatch({
           </T>
         </>
       )}
-    </Card>
-  );
-}
-
-function Champion({ data }: { data: LeagueBundle }) {
-  const top = data.standings[0];
-  const team = data.league!.teams[top.team];
-  return (
-    <Card gold style={{ alignItems: 'center', gap: S.sm }}>
-      <Text style={{ fontSize: 34 }}>🏆</Text>
-      <T variant="h2" style={{ textAlign: 'center' }}>
-        Les <Text style={{ color: team.color }}>{team.name}</Text> gagnent la soirée
-      </T>
-      <T style={{ color: C.muted }}>
-        {top.pts} pts · {top.won} victoire{top.won > 1 ? 's' : ''} · {top.gf} buts marqués
-      </T>
-      <T variant="small" style={{ color: C.text, textAlign: 'center' }}>
-        {team.players.map((p) => p.n).join(' · ')}
-      </T>
     </Card>
   );
 }

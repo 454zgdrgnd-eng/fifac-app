@@ -89,7 +89,7 @@ function NextFive({ b }: { b: FiveBundle }) {
         <View style={styles.status}>
           <Ionicons name={place ? 'checkmark-circle' : 'time'} size={20} color={place ? C.green : C.gold} />
           <T style={{ fontWeight: '800', flex: 1 }}>
-            {place ? `Tu es inscrit · place ${place}/${f.capacity}` : `Liste d'attente · n°${b.myRank ?? '?'}`}
+            {place ? 'Tu es inscrit ✅' : `Liste d'attente · ${b.myRank === 1 ? '1er' : `${b.myRank ?? '?'}e`}`}
           </T>
         </View>
       ) : (

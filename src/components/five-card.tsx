@@ -92,7 +92,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
         <Row style={{ justifyContent: 'space-between' }}>
           <Row style={{ flex: 1 }}>
             <Ionicons name={myRank ? 'time-outline' : 'checkmark-circle'} size={18} color={myRank ? C.five : C.green} />
-            <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente : tu es n°${myRank}` : 'Tu es inscrit !'}</T>
+            <T style={{ fontWeight: '700' }}>{myRank ? `Liste d'attente · ${myRank === 1 ? '1er' : `${myRank}e`}` : 'Tu es inscrit !'}</T>
           </Row>
           {!myRank && !!five.price && <PaidTag paid={!!mine.paid} />}
         </Row>

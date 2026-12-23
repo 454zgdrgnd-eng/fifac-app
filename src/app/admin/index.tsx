@@ -282,9 +282,9 @@ function Dashboard() {
           iconColor={C.live}
           title="Annoncer le live"
           onPress={() =>
-            confirm('Envoyer la notification ?', 'Tout le monde recevra : « 🔴 ON EST EN LIVE ! »', async () => {
+            confirm('Envoyer la notification ?', 'Tout le monde recevra : « 🔴 Foot Sans Filtre est en live ! »', async () => {
               try {
-                await notifyAll('🔴 ON EST EN LIVE !', 'La FIFAC débarque sur Twitch. Ramène-toi, ça commence 🎙️', TWITCH_URL);
+                await notifyAll('🔴 Foot Sans Filtre est en live !', 'Ramène-toi, ça commence sur Twitch 🎙️', TWITCH_URL);
                 toast('Envoyé 📣');
               } catch (e) {
                 toast('Erreur', String(e));

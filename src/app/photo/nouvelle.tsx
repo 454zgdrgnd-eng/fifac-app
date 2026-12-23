@@ -8,6 +8,7 @@ import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { VideoPlayer } from '@/components/video-player';
 import { setBusy as setOverlay } from '@/lib/busy';
+import { isFrontCamera, mirrorSelfie } from '@/lib/media';
 import { publishPhoto, type PickedMedia } from '@/lib/photos';
 import { canCompressVideo } from '@/lib/subject-lift';
 
@@ -46,6 +47,8 @@ export default function NewPhoto() {
       videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
       // Pas de conversion avant de rendre la main : la galerie répond plus vite
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+      // Infos de la photo : pour savoir si c'est un selfie (caméra avant)
+      exif: camera,
     };
     const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets[0]) return;
@@ -56,8 +59,10 @@ export default function NewPhoto() {
     if (video && a.fileSize && a.fileSize > (canCompressVideo() ? 1024 : 50) * 1024 * 1024)
       return toast('Vidéo trop lourde', 'Coupe le passage avant de la publier.');
     if (!video && a.fileSize && a.fileSize > 40 * 1024 * 1024) return toast('Photo trop lourde', 'Maximum 40 Mo.');
+    // Selfie : l'iPhone enregistre la photo inversée par rapport à ce qu'on voyait à l'écran, on la remet à l'endroit
+    const uri = camera && !video && isFrontCamera(a.exif) ? await mirrorSelfie(a.uri) : a.uri;
     setAsset({
-      uri: a.uri,
+      uri,
       mime: a.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),
       video,
       // Format réel (une vidéo filmée en vertical donne bien 9:16)

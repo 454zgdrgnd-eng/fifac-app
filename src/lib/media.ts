@@ -97,3 +97,24 @@ export async function makePoster(videoUri: string): Promise<string | null> {
     return null;
   }
 }
+
+/** Selfie pris avec la caméra avant ? (l'iPhone l'écrit dans les infos de la photo) */
+export function isFrontCamera(exif: Record<string, unknown> | null | undefined) {
+  if (!exif) return false;
+  try {
+    return /front|avant|frontale/i.test(JSON.stringify(exif));
+  } catch {
+    return false;
+  }
+}
+
+/** Remet un selfie dans le même sens que ce qu'on voyait à l'écran en le prenant (effet miroir). */
+export async function mirrorSelfie(uri: string): Promise<string> {
+  try {
+    const img = await ImageManipulator.manipulate(uri).flip('horizontal').renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
+    return out.uri;
+  } catch {
+    return uri;
+  }
+}

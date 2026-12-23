@@ -332,6 +332,12 @@ export interface LigueRow {
   name: string;
   matches: number;
   goals: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  /** fives officiels gagnés (son équipe finit 1re de la soirée) */
+  fivesWon: number;
+  fives: number;
 }
 
 export interface MurRow {
@@ -344,8 +350,11 @@ export interface MurRow {
 
 export interface LigueSeason {
   pichichi: LigueRow[];
+  /** Bilan de chaque joueur : matchs joués, gagnés, nuls, perdus, fives gagnés */
+  bilan: LigueRow[];
   mur: MurRow[];
   nights: number; // soirées de Ligue jouées
+  nextOfficial: string | null; // date du prochain five officiel
   champions: { team: string; color: string; date: string; players: string[] }[];
 }
 
@@ -364,6 +373,17 @@ export async function getLigueSeason(): Promise<LigueSeason> {
   const userOf = (s: string | null) => (s ? (signups.find((x) => x.id === s)?.user_id ?? null) : null);
 
   const scorers = new Map<string, LigueRow>();
+  const blank = (key: string, name: string): LigueRow => ({
+    key,
+    name,
+    matches: 0,
+    goals: 0,
+    won: 0,
+    drawn: 0,
+    lost: 0,
+    fivesWon: 0,
+    fives: 0,
+  });
   const keepers = new Map<string, MurRow>();
   const champions: LigueSeason['champions'] = [];
   let nights = 0;
@@ -381,10 +401,15 @@ export async function getLigueSeason(): Promise<LigueSeason> {
         const team = l.teams[t];
         if (!team) return;
         const keeperS = side === 0 ? m.home_keeper : m.away_keeper;
+        const mine = side === 0 ? sc.home : sc.away;
+        const theirs = side === 0 ? sc.away : sc.home;
         team.players.forEach((p) => {
           if (!p.u) return;
-          const row = scorers.get(p.u) ?? { key: p.u, name: nameOf(p.u, p.n), matches: 0, goals: 0 };
+          const row = scorers.get(p.u) ?? blank(p.u, nameOf(p.u, p.n));
           row.matches++;
+          if (mine > theirs) row.won++;
+          else if (mine < theirs) row.lost++;
+          else row.drawn++;
           scorers.set(p.u, row);
         });
         const ku = userOf(keeperS) ?? team.players.find((p) => p.s === keeperS)?.u ?? null;
@@ -401,13 +426,23 @@ export async function getLigueSeason(): Promise<LigueSeason> {
     gs.forEach((g) => {
       const u = g.user_id ?? userOf(g.scorer);
       if (!u || !ms.some((m) => m.id === g.match_id)) return;
-      const row = scorers.get(u) ?? { key: u, name: nameOf(u, 'Joueur'), matches: 0, goals: 0 };
+      const row = scorers.get(u) ?? blank(u, nameOf(u, 'Joueur'));
       row.goals++;
       scorers.set(u, row);
     });
+    l.teams.forEach((t) =>
+      t.players.forEach((p) => {
+        const row = p.u ? scorers.get(p.u) : undefined;
+        if (row) row.fives++;
+      }),
+    );
     if (l.status === 'fini') {
       const top = computeStandings(l, ms, gs)[0];
       const team = top && l.teams[top.team];
+      team?.players.forEach((p) => {
+        const row = p.u ? scorers.get(p.u) : undefined;
+        if (row) row.fivesWon++;
+      });
       if (team) champions.push({ team: team.name, color: team.color, date: five.date, players: team.players.map((p) => p.n) });
     }
   });
@@ -416,10 +451,17 @@ export async function getLigueSeason(): Promise<LigueSeason> {
     pichichi: [...scorers.values()]
       .filter((r) => r.goals > 0)
       .sort((a, b) => b.goals - a.goals || a.matches - b.matches || a.name.localeCompare(b.name)),
+    bilan: [...scorers.values()]
+      .filter((r) => r.matches > 0)
+      .sort((a, b) => b.won - a.won || b.fivesWon - a.fivesWon || a.lost - b.lost || a.name.localeCompare(b.name)),
     mur: [...keepers.values()].sort(
       (a, b) => b.cleanSheets - a.cleanSheets || a.conceded / a.matches - b.conceded / b.matches || b.matches - a.matches,
     ),
     nights,
+    nextOfficial:
+      fives
+        .filter((f) => f.kind === 'officiel' && new Date(f.date).getTime() > Date.now() - 3 * 3600_000)
+        .sort((a, b) => a.date.localeCompare(b.date))[0]?.date ?? null,
     champions: champions.sort((a, b) => b.date.localeCompare(a.date)),
   };
 }

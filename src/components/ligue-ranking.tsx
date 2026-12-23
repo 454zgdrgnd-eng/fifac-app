@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Face } from '@/components/face';
-import { Bib } from '@/components/ligue-parts';
 import { PlayerHighlight } from '@/components/player-highlight';
 import { Legend } from '@/components/season-lines';
 import { Card, Chips, Loading, Row, T } from '@/components/ui';
@@ -11,7 +10,7 @@ import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getLigueSeason } from '@/lib/ligue';
 
-type View_ = 'pichichi' | 'mur' | 'soirees';
+type View_ = 'pichichi' | 'mur' | 'bilan';
 
 /** Onglet « Ligue FIFAC » des classements : le Pichichi, le Mur FIFAC et les vainqueurs de chaque soirée. */
 export function LigueRanking() {
@@ -20,11 +19,31 @@ export function LigueRanking() {
   if (!data) return <Loading />;
   const open = (id: string) => router.push({ pathname: '/joueur/[id]', params: { id } });
 
+  if (!data.nights) {
+    const d = data.nextOfficial ? new Date(data.nextOfficial) : null;
+    return (
+      <Card gold style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
+        <Text style={{ fontSize: 36 }}>⚽</Text>
+        <T variant="h2" style={{ textAlign: 'center' }}>
+          La Ligue FIFAC démarre bientôt
+        </T>
+        <T style={{ color: C.muted, textAlign: 'center' }}>
+          {d
+            ? `Premier five officiel le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} : le classement démarre ce jour-là.`
+            : 'Le classement démarre au premier five officiel.'}
+        </T>
+        <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
+          À chaque five officiel : des équipes, des matchs, et ici le Pichichi, le Mur FIFAC et le bilan de chaque joueur.
+        </T>
+      </Card>
+    );
+  }
+
   return (
     <>
       <T variant="small" style={{ color: C.muted }}>
-        Le championnat des fives officiels : à chaque five, des équipes, des matchs et un classement du soir.
-        {data.nights ? ` ${data.nights} soirée${data.nights > 1 ? 's' : ''} jouée${data.nights > 1 ? 's' : ''}.` : ''}
+        Le championnat des fives officiels : à chaque five, des équipes, des matchs et un classement.
+        {` ${data.nights} five${data.nights > 1 ? 's' : ''} officiel${data.nights > 1 ? 's' : ''} joué${data.nights > 1 ? 's' : ''}.`}
       </T>
       <Chips<View_>
         value={view}
@@ -32,7 +51,7 @@ export function LigueRanking() {
         options={[
           { value: 'pichichi', label: 'Pichichi' },
           { value: 'mur', label: 'Mur FIFAC' },
-          { value: 'soirees', label: 'Soirées' },
+          { value: 'bilan', label: 'Bilan' },
         ]}
       />
 
@@ -143,28 +162,55 @@ export function LigueRanking() {
         </>
       )}
 
-      {view === 'soirees' && (
-        <Card style={{ gap: S.md }}>
-          <T variant="label" style={{ color: C.gold }}>
-            Vainqueurs des soirées
-          </T>
-          {data.champions.map((c, i) => (
-            <View key={i} style={{ gap: 2 }}>
-              <Row style={{ gap: 8 }}>
-                <Text style={{ fontSize: 16 }}>🏆</Text>
-                <Bib color={c.color} />
-                <T style={{ fontWeight: '900' }}>Les {c.team}</T>
-                <T variant="small" style={{ color: C.muted }}>
-                  · {new Date(c.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
-                </T>
-              </Row>
-              <T variant="small" style={{ color: C.muted, marginLeft: 28 }}>
-                {c.players.join(' · ')}
-              </T>
-            </View>
-          ))}
-          {!data.champions.length && <T style={{ color: C.muted }}>Aucune soirée terminée pour l&apos;instant.</T>}
-        </Card>
+      {view === 'bilan' && (
+        <>
+          {data.bilan[0] && (
+            <PlayerHighlight
+              label="Le plus de victoires"
+              icon="trophy"
+              name={data.bilan[0].name}
+              id={data.bilan[0].key}
+              value={`${data.bilan[0].won} victoire${data.bilan[0].won > 1 ? 's' : ''}`}
+              sub={`${data.bilan[0].matches} matchs · ${data.bilan[0].fivesWon} five${data.bilan[0].fivesWon > 1 ? 's' : ''} gagné${data.bilan[0].fivesWon > 1 ? 's' : ''}`}
+              onPress={() => open(data.bilan[0].key)}
+            />
+          )}
+          <Card style={{ gap: S.sm }}>
+            <T variant="label" style={{ color: C.gold }}>
+              Bilan des joueurs
+            </T>
+            <Row style={styles.head}>
+              <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
+              <Text style={[styles.h, styles.cellSm]}>MJ</Text>
+              <Text style={[styles.h, styles.cellSm]}>G</Text>
+              <Text style={[styles.h, styles.cellSm]}>N</Text>
+              <Text style={[styles.h, styles.cellSm]}>P</Text>
+              <Text style={[styles.h, styles.cellSm]}>🏆</Text>
+            </Row>
+            {data.bilan.map((p, i) => (
+              <Pressable key={p.key} onPress={() => open(p.key)}>
+                <Row style={{ paddingVertical: 4 }}>
+                  <Text style={[styles.rank, i === 0 && { color: C.gold }]}>{i + 1}</Text>
+                  <T style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                    {p.name}
+                  </T>
+                  <Text style={[styles.v, styles.cellSm]}>{p.matches}</Text>
+                  <Text style={[styles.v, styles.cellSm, { color: C.text, fontWeight: '900' }]}>{p.won}</Text>
+                  <Text style={[styles.v, styles.cellSm]}>{p.drawn}</Text>
+                  <Text style={[styles.v, styles.cellSm, { color: C.muted }]}>{p.lost}</Text>
+                  <Text style={[styles.v, styles.cellSm, { color: C.gold, fontWeight: '900' }]}>{p.fivesWon}</Text>
+                </Row>
+              </Pressable>
+            ))}
+            <Legend
+              items={[
+                ['MJ', 'matchs joués en Ligue'],
+                ['G / N / P', 'matchs gagnés, nuls, perdus'],
+                ['🏆', 'fives gagnés (son équipe finit 1re du five)'],
+              ]}
+            />
+          </Card>
+        </>
       )}
     </>
   );

@@ -25,7 +25,7 @@ export default function AppTabs() {
           <TabButton icon="camera">Actu</TabButton>
         </TabTrigger>
         <TabTrigger name="classements" href="/classements" asChild>
-          <TabButton icon="podium">Classement</TabButton>
+          <TabButton icon="podium">Stats</TabButton>
         </TabTrigger>
         <TabTrigger name="jeux" href="/jeux" asChild>
           <TabButton icon="game-controller">Jeux</TabButton>

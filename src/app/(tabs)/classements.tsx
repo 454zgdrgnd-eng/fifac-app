@@ -16,14 +16,15 @@ import { displayName, normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
 import type { SeasonAward } from '@/lib/types';
 
-type Tab = 'ballon' | 'soulier' | 'main' | 'ligue';
-type BallonView = 'saison' | 'palmares';
+type Section = 'saison' | 'ligue' | 'palmares';
+type Tab = 'ballon' | 'soulier' | 'main';
 
 export default function Classements() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const { data, loading, refresh, refreshing } = useLoad(getSeason);
-  const [tab, setTab] = useState<Tab>(params.tab === 'soulier' || params.tab === 'main' || params.tab === 'ligue' ? params.tab : 'ballon');
-  const [view, setView] = useState<BallonView>((params.tab as string) === 'saisons' ? 'palmares' : 'saison');
+  const p = params.tab as string | undefined;
+  const [section, setSection] = useState<Section>(p === 'ligue' ? 'ligue' : p === 'saisons' || p === 'palmares' ? 'palmares' : 'saison');
+  const [tab, setTab] = useState<Tab>(p === 'soulier' || p === 'main' ? p : 'ballon');
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Pas encore de classement" />;
 
@@ -31,51 +32,50 @@ export default function Classements() {
 
   return (
     <Screen topInset refreshing={refreshing} onRefresh={refresh}>
-      <T variant="h1">Classements</T>
+      <T variant="h1">Stats</T>
       <DemoBanner />
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
+      <Segmented<Section>
+        value={section}
+        onChange={setSection}
         options={[
-          { value: 'ballon', label: 'Joueurs' },
-          { value: 'main', label: 'Gardiens' },
-          { value: 'soulier', label: "Soulier d'or" },
-          { value: 'ligue', label: 'Ligue' },
+          { value: 'saison', label: 'Saison' },
+          { value: 'ligue', label: 'Ligue FIFAC' },
+          { value: 'palmares', label: 'Palmarès' },
         ]}
       />
-      <T variant="label">Saison {SEASON.label}</T>
+      {section !== 'palmares' && <T variant="label">Saison {SEASON.label}</T>}
 
-      {tab === 'ballon' && (
+      {section === 'palmares' && <PastSeasons />}
+      {section === 'ligue' && <LigueRanking />}
+
+      {section === 'saison' && (
+        <Chips<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'ballon', label: 'Joueurs' },
+            { value: 'main', label: 'Gardiens' },
+            { value: 'soulier', label: 'Buteurs' },
+          ]}
+        />
+      )}
+
+      {section === 'saison' && tab === 'ballon' && (
         <>
-          <Chips<BallonView>
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'saison', label: 'Statistiques de la saison' },
-              { value: 'palmares', label: 'Palmarès' },
-            ]}
-          />
-          {view === 'palmares' && <PastSeasons />}
-          {view === 'saison' && (
-            <>
-              <T variant="small" style={{ color: C.muted }}>
-                Les stats de la saison en compétition et aux fives officiels. Les trophées sont remis par le Président en fin de saison.
-              </T>
-              <Card style={{ gap: S.md }}>
-                {data.ballonDor.map((p, i) => (
-                  <StatRow key={p.key} rank={i + 1} p={p} extra={seasonLine(p, false, false)} onPress={() => open(p)} />
-                ))}
-                {!!data.ballonDor.length && <StatsLegend />}
-                {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
-              </Card>
-            </>
-          )}
+          <T variant="small" style={{ color: C.muted }}>
+            Les stats de la saison en compétition et aux fives officiels. Les trophées sont remis par le Président en fin de saison.
+          </T>
+          <Card style={{ gap: S.md }}>
+            {data.ballonDor.map((p, i) => (
+              <StatRow key={p.key} rank={i + 1} p={p} extra={seasonLine(p, false, false)} onPress={() => open(p)} />
+            ))}
+            {!!data.ballonDor.length && <StatsLegend />}
+            {!data.ballonDor.length && <T style={{ color: C.muted }}>Personne n&apos;est encore classé cette saison.</T>}
+          </Card>
         </>
       )}
 
-      {tab === 'ligue' && <LigueRanking />}
-
-      {tab === 'soulier' && (
+      {section === 'saison' && tab === 'soulier' && (
         <>
           {data.soulierDor[0] && (
             <Leader
@@ -142,7 +142,7 @@ export default function Classements() {
         </>
       )}
 
-      {tab === 'main' && (
+      {section === 'saison' && tab === 'main' && (
         <>
           <T variant="label">Statistiques des gardiens</T>
           <Card style={{ gap: S.md }}>

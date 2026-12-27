@@ -365,6 +365,7 @@ export default function AdminInscriptions() {
             <View key={l.id}>
               {l.waiting && !lines[i - 1]?.waiting && <Text style={styles.wait}>LISTE D&apos;ATTENTE</Text>}
               <Row style={styles.line}>
+                <Text style={styles.num}>{l.waiting ? i + 1 - lines.filter((x) => !x.waiting).length : i + 1}</Text>
                 <Face name={l.name} id={l.profileId} size={30} />
                 <View style={{ flex: 1 }}>
                   <T style={{ fontWeight: '700' }} numberOfLines={1}>
@@ -404,6 +405,7 @@ const styles = StyleSheet.create({
   statN: { color: C.text, fontSize: 26, fontWeight: '900' },
   statSub: { color: C.muted, fontSize: 16, fontWeight: '700' },
   line: { gap: S.md, paddingVertical: 6 },
+  num: { color: C.faint, width: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   wait: { color: C.faint, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: S.sm, marginBottom: 4 },
   pill: {
     flexDirection: 'row',

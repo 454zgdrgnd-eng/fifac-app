@@ -36,7 +36,13 @@ export function CardPack({ c }: { c: Career }) {
 
   const next = async () => {
     const raw = await AsyncStorage.getItem(KEY).catch(() => null);
-    const seen = new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+    let saved: string[] = [];
+    try {
+      saved = raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      // stockage illisible : on repart de zéro
+    }
+    const seen = new Set<string>(saved);
     seen.add(card.uid);
     await AsyncStorage.setItem(KEY, JSON.stringify([...seen])).catch(() => {});
     setQueue((q) => q.slice(1));

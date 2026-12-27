@@ -275,8 +275,10 @@ export async function saveTeams(fiveId: string, setup: Pick<FiveLeague, 'teams' 
 /** Lance la soirée : le programme des matchs est créé. */
 export async function startLeague(fiveId: string, setup: Pick<FiveLeague, 'teams' | 'fields' | 'minutes' | 'cycles'>) {
   if (setup.teams.some((t) => !t.players.length)) throw new FriendlyError('Chaque équipe doit avoir des joueurs.');
-  const existing = await backend.list<LeagueMatch>('five_league_matches', { eq: { five_id: fiveId } }).catch(() => []);
-  if (existing.length) throw new FriendlyError('Le programme de la soirée existe déjà.');
+  const existing = await backend.list<LeagueMatch>('five_league_matches', { eq: { five_id: fiveId } }).catch(() => [] as LeagueMatch[]);
+  if (existing.some((m) => m.status !== 'a_venir')) throw new FriendlyError('La soirée a déjà commencé.');
+  // Si un premier essai a été coupé (réseau), on refait le programme proprement
+  for (const m of existing) await backend.remove('five_league_matches', m.id);
   const plan = buildSchedule(setup.teams.length, setup.fields, setup.cycles);
   for (const [n, m] of plan.entries()) {
     await backend.insert('five_league_matches', {

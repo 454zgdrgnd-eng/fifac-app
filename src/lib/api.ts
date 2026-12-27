@@ -379,10 +379,14 @@ export function fmtTime(iso: string | null) {
   return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Jours avant l'événement, au calendrier (heure de Paris) : 0 = aujourd'hui, 1 = demain. */
 export function daysUntil(iso: string | null) {
   if (!iso) return null;
-  const ms = new Date(iso).getTime() - Date.now();
-  return Math.ceil(ms / 86_400_000);
+  const day = (d: Date) => {
+    const [y, m, j] = d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+    return Date.UTC(y, m - 1, j);
+  };
+  return Math.round((day(new Date(iso)) - day(new Date())) / 86_400_000);
 }
 
 /* ---------- Page visiteur : résultats du dernier événement ---------- */

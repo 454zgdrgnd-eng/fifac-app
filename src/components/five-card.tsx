@@ -69,7 +69,9 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
             </T>
           )}
         </View>
-        {(daysUntil(five.date) ?? 0) > 0 && <Text style={styles.count}>J-{daysUntil(five.date)}</Text>}
+        {(daysUntil(five.date) ?? -1) >= 0 && (
+          <Text style={styles.count}>{daysUntil(five.date) === 0 ? 'Jour J' : `J-${daysUntil(five.date)}`}</Text>
+        )}
       </Row>
 
       <View style={{ gap: 6 }}>

@@ -64,8 +64,7 @@ function NextFive({ b }: { b: FiveBundle }) {
           <Text style={styles.kicker}>PROCHAIN FIVE</Text>
           <FiveKindBadge kind={f.kind} />
         </Row>
-        {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
-        {d === 0 && <Text style={styles.countdown}>Ce soir</Text>}
+        {d !== null && d >= 0 && <Text style={styles.countdown}>{d === 0 ? 'Jour J' : `J-${d}`}</Text>}
       </Row>
       <View style={{ gap: 2 }}>
         <T variant="h2" style={{ textTransform: 'capitalize' }}>
@@ -107,7 +106,7 @@ function NextComp({ t }: { t: Tournament }) {
     <Card gold onPress={() => router.push(`/tournoi/${t.id}`)} style={{ gap: S.md }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={styles.kicker}>PROCHAINE COMPÉTITION</Text>
-        {d !== null && d > 0 && <Text style={styles.countdown}>J-{d}</Text>}
+        {d !== null && d >= 0 && <Text style={styles.countdown}>{d === 0 ? 'Jour J' : `J-${d}`}</Text>}
       </Row>
       <View style={{ gap: 2 }}>
         <T variant="h2" numberOfLines={2}>

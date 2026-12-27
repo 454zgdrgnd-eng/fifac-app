@@ -76,7 +76,7 @@ function StaffDashboard() {
       <ListGroup title="Noter les joueurs du five (sur 10)">
         {d.data?.played.length ? (
           d.data.played.map((f) => (
-            <ListRow key={f.id} icon="star" title={`Five du ${shortDate(f.date)}`} onPress={go(`/admin/notes/${f.id}`)} />
+            <ListRow key={f.id} icon="star" title={`Five du ${dayMonth(f.date)}`} onPress={go(`/admin/notes/${f.id}`)} />
           ))
         ) : (
           <ListRow icon="star-outline" title="Aucun five joué ces 3 dernières semaines" />
@@ -205,7 +205,7 @@ function Dashboard() {
                 icon="star"
                 iconBg={C.goldSoft}
                 iconColor={C.gold}
-                title={`Noter le five du ${shortDate(f.date)}`}
+                title={`Noter le five du ${dayMonth(f.date)}`}
                 value="Notes sur 10"
                 onPress={go(`/admin/notes/${f.id}`)}
               />
@@ -217,7 +217,7 @@ function Dashboard() {
                 iconBg={C.goldSoft}
                 iconColor={C.gold}
                 title="Valider l'équipe de la semaine"
-                value={`Five du ${shortDate(f.date)}`}
+                value={`Five du ${dayMonth(f.date)}`}
                 onPress={go(`/admin/equipe-semaine?five=${f.id}`)}
               />
             ))}
@@ -312,4 +312,9 @@ function Dashboard() {
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** « 3 janvier » : la date du five, sans le jour (le jour coupait le texte). */
+function dayMonth(iso: string) {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }

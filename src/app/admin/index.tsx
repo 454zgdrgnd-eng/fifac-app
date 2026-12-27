@@ -112,6 +112,9 @@ function Dashboard() {
         getCareersCached().catch(() => []),
         backend.list<{ id: string; status: string | null }>('payment_claims').catch(() => []),
       ]);
+    const liveLeagues = await backend
+      .list<{ id: string; status: string }>('five_leagues', { eq: { status: 'direct' } })
+      .catch(() => [] as { id: string; status: string }[]);
     const now = Date.now();
     // Fives joués ces 2 dernières semaines, avec des membres inscrits, pas encore notés
     const toRate = fives
@@ -121,6 +124,8 @@ function Dashboard() {
       })
       .filter((f) => signups.some((x) => x.five_id === f.id && x.user_id) && !ratings.some((r) => r.five_id === f.id))
       .sort((x, y) => y.date.localeCompare(x.date));
+    // Ligue FIFAC lancée mais pas clôturée, 2 h après le début du five
+    const toClose = fives.filter((f) => liveLeagues.some((l) => l.id === f.id) && new Date(f.date).getTime() < now - 2 * 3600_000);
     // Five noté mais pas encore d'équipe de la semaine publiée depuis
     const toTotw = fives
       .filter((f) => {
@@ -169,6 +174,7 @@ function Dashboard() {
       members: profiles.length,
       errors: errors.length,
       toTotw,
+      toClose,
       pendingCards,
       claims: claims.filter((c) => !c.status).length,
     };
@@ -199,6 +205,17 @@ function Dashboard() {
                 onPress={go('/admin/moderation')}
               />
             )}
+            {d.toClose.map((f) => (
+              <ListRow
+                key={`close-${f.id}`}
+                icon="flag"
+                iconBg={C.goldSoft}
+                iconColor={C.gold}
+                title={`Clôturer la Ligue · ${dayMonth(f.date)}`}
+                value="Ligue FIFAC"
+                onPress={go(`/ligue/${f.id}`)}
+              />
+            ))}
             {d.toRate.map((f) => (
               <ListRow
                 key={f.id}

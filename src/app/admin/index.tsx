@@ -150,7 +150,7 @@ function Dashboard() {
         .filter((f) => !!f.price && !f.archived_at)
         .map((f) => ({
           key: `f:${f.id}`,
-          label: `Five du ${shortDate(f.date)}`,
+          label: `Five du ${new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
           n: signups
             .filter((x) => x.five_id === f.id)
             .sort(byDate)
@@ -238,7 +238,8 @@ function Dashboard() {
               <ListRow
                 key={e.key}
                 icon="card"
-                title={`Pas encore payé · ${e.label}`}
+                title={e.label}
+                subtitle="Pas encore payé"
                 value={String(e.n)}
                 onPress={go('/admin/inscriptions')}
               />

@@ -89,3 +89,53 @@ begin
   return new;
 end $$;
 
+
+-- ---------------------------------------------------------------------
+-- Sécurité : seuls les membres (code d'invitation validé) peuvent publier,
+-- liker, commenter, signaler, s'inscrire à un five, parier et pronostiquer.
+-- (Avant : un compte créé sans code pouvait le faire en passant par l'API.)
+-- ---------------------------------------------------------------------
+drop policy if exists "auteur publie" on public.photos;
+create policy "auteur publie" on public.photos for insert to authenticated
+  with check (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "chacun commente" on public.photo_comments;
+create policy "chacun commente" on public.photo_comments for insert to authenticated
+  with check (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "chacun like" on public.photo_likes;
+create policy "chacun like" on public.photo_likes for insert to authenticated
+  with check (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "chacun signale" on public.photo_reports;
+create policy "chacun signale" on public.photo_reports for insert to authenticated
+  with check (reporter_id = auth.uid() and public.is_member());
+
+drop policy if exists "commenter" on public.article_comments;
+create policy "commenter" on public.article_comments for insert
+  with check (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "liker" on public.article_likes;
+create policy "liker" on public.article_likes for insert
+  with check (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "signaler" on public.comment_reports;
+create policy "signaler" on public.comment_reports for insert
+  with check (reporter_id = auth.uid() and public.is_member());
+
+drop policy if exists "s'inscrire" on public.five_signups;
+create policy "s'inscrire" on public.five_signups for insert
+  with check (user_id = auth.uid() and public.is_member()
+    and exists (select 1 from public.fives f where f.id = five_signups.five_id and f.status = 'ouvert'));
+
+drop policy if exists "parier" on public.bet_entries;
+create policy "parier" on public.bet_entries for insert
+  with check (user_id = auth.uid() and public.is_member() and public.bet_open(bet_id));
+
+drop policy if exists "pronostiquer" on public.predictions;
+create policy "pronostiquer" on public.predictions for insert
+  with check (user_id = auth.uid() and public.is_member() and public.match_open(match_id));
+
+-- Fonctions internes (utilisées par les notifications) : plus appelables directement
+revoke execute on function public.first_name_of(uuid) from public, anon, authenticated;
+revoke execute on function public.mentioned_in(text, uuid) from public, anon, authenticated;

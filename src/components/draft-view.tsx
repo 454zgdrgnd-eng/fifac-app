@@ -23,7 +23,7 @@ const coach = (t: Team) => t.name.replace(/^Équipe\s+/i, '');
 export function DraftView({ b }: { b: TournamentBundle }) {
   // Coach Rami d'abord, comme sur la une
   const teams = [...b.teams].sort((x, y) => y.name.localeCompare(x.name));
-  const [tab, setTab] = useState(teams[0].id);
+  const [tab, setTab] = useState(teams[0]?.id ?? '');
   const played = b.matches.filter((m) => m.status !== 'a_venir');
   const team = teams.find((t) => t.id === tab) ?? teams[0];
   const ps = b.players.filter((p) => p.team_id === team.id);

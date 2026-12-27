@@ -472,5 +472,9 @@ export async function getLigueSeason(): Promise<LigueSeason> {
 export async function getLiveLeague(): Promise<LeagueBundle | null> {
   const leagues = await backend.list<FiveLeague>('five_leagues', { eq: { status: 'direct' } }).catch(() => [] as FiveLeague[]);
   const l = leagues.sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? ''))[0];
-  return l ? getLeague(l.id) : null;
+  if (!l) return null;
+  const bundle = await getLeague(l.id);
+  // Soirée oubliée (pas clôturée) : on ne la montre plus à l'accueil le lendemain
+  if (!bundle || new Date(bundle.b.five.date).getTime() < Date.now() - 12 * 3600_000) return null;
+  return bundle;
 }

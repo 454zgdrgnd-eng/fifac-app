@@ -9,6 +9,7 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/co
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { getCareersCached, officialName, type Career } from '@/lib/career';
 import { normName } from '@/lib/names';
 import { getPhones, isValidPhone, openWhatsApp, relanceMessage, withArticle } from '@/lib/phone';
 import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
@@ -43,12 +44,13 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-
 export default function AdminInscriptions() {
   const ok = useAdminGuard();
   const base = useLoad(async () => {
-    const [regs, tournaments, fives, phones, identities] = await Promise.all([
+    const [regs, tournaments, fives, phones, identities, careers] = await Promise.all([
       backend.list<Registration>('registrations', { order: { column: 'created_at' } }),
       getTournaments(),
       backend.list<Five>('fives', { order: { column: 'date' } }).catch(() => [] as Five[]),
       getPhones(),
       backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
+      getCareersCached().catch(() => [] as Career[]),
     ]);
     const now = Date.now();
     const evs: Ev[] = [
@@ -79,7 +81,7 @@ export default function AdminInscriptions() {
           past: t.status === 'termine' || (!!t.date && new Date(t.date).getTime() < now - 86400_000),
         })),
     ].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
-    return { regs, evs, phones, identities };
+    return { regs, evs, phones, identities, careers };
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -150,7 +152,8 @@ export default function AdminInscriptions() {
           .filter((r) => r.tournament_id === ev?.id)
           .map((r, i) => ({
             id: r.id,
-            name: r.full_name,
+            // Nom corrigé par le Président (nom de la carte) plutôt que celui tapé à l'inscription
+            name: officialName(base.data!.careers, r.full_name, r.user_id),
             paid: !!r.paid,
             phone: [r.phone, phoneOf(r.user_id ?? null), phoneByName(r.full_name)].find((x) => !!x && isValidPhone(x)),
             note: r.manual ? 'Ajouté par le président' : r.message,

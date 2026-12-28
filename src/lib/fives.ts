@@ -1,4 +1,4 @@
-import { getCareersCached, type Career } from './career';
+import { getCareersCached, officialName, type Career } from './career';
 import { backend, FriendlyError } from './backend';
 import type { Five, FivePayment, FiveRating, FiveSignup, Profile } from './types';
 import { unarchiveNames } from './archive';
@@ -40,7 +40,7 @@ export async function getFive(id: string): Promise<FiveBundle | null> {
   const views: SignupView[] = signups.map((s) => ({
     ...s,
     pseudo:
-      s.guest_name ??
+      (s.guest_name ? officialName(careers, s.guest_name) : null) ??
       careers.find((c) => c.profile.id === s.user_id)?.cardName ??
       profiles.find((p) => p.id === s.user_id)?.pseudo ??
       'Joueur',

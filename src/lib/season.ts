@@ -1,5 +1,6 @@
 import { backend } from './backend';
 import { withoutTest } from './test-competition';
+import { normName } from './names';
 import { computeSeason, type SeasonData } from './season-calc';
 import type {
   Award,
@@ -57,6 +58,11 @@ export async function getSeason(): Promise<SeasonData> {
   const names = new Map<string, string>();
   for (const i of ids) if (`${i.first_name} ${i.last_name}`.trim()) names.set(i.id, `${i.first_name} ${i.last_name}`.trim());
   for (const c of cards) if (c.name?.trim()) names.set(c.id, c.name.trim());
+  const aliases = new Map<string, string>();
+  for (const c of cards) {
+    const k = c.name?.trim() ? `n:${normName(c.name)}` : null;
+    if (k && k !== c.id && !aliases.has(k)) aliases.set(k, c.id);
+  }
 
-  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names, callups });
+  return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names, callups, aliases });
 }

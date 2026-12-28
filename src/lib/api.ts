@@ -420,8 +420,14 @@ export interface LastEvent {
 }
 
 /** Noms des inscrits d'un tournoi (visibles par les membres ; téléphones et paiements restent au président). */
-export const getRegisteredNames = (tid: string) =>
-  backend.rpcRows<{ full_name: string; position: Registration['position'] }>('registered_names', { tid }).catch(() => []);
+export async function getRegisteredNames(tid: string) {
+  const [rows, names] = await Promise.all([
+    backend.rpcRows<{ full_name: string; position: Registration['position'] }>('registered_names', { tid }).catch(() => []),
+    getNameResolver().catch(() => null),
+  ]);
+  // Nom corrigé par le Président (nom de la carte) plutôt que celui tapé à l'inscription
+  return names ? rows.map((r) => ({ ...r, full_name: names(null, r.full_name) })) : rows;
+}
 
 /** Places des compétitions : nombre d'inscrits et ma place dans la liste (1 = premier inscrit). */
 export interface Spots {

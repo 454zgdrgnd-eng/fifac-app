@@ -70,11 +70,13 @@ export interface SeasonInput {
   monthly?: MonthlyAward[];
   /** Convocations de sélection (avec leurs joueurs) : points pour les convoqués qui ont confirmé. */
   callups?: { callup: Callup; players: CallupPlayer[] }[];
+  /** Nom corrigé d'une carte (« n:nouveau nom ») -> clé du joueur : noté sous son nouveau nom, c'est le même joueur. */
+  aliases?: Map<string, string>;
 }
 
 /** Calcul pur (testable) du classement de la saison. */
 export function computeSeason(
-  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [], names, callups = [] }: SeasonInput,
+  { tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly = [], names, callups = [], aliases }: SeasonInput,
   now = Date.now(),
 ): SeasonData {
   const start = new Date(SEASON.start).getTime();
@@ -99,8 +101,9 @@ export function computeSeason(
   const histName = new Map(profiles.filter((p) => p.player_key).map((p) => [p.id, '']));
   const get = (profileId: string | null | undefined, name: string) => {
     const byName = `n:${normName(name)}`;
-    const key = profileId || linked.get(byName) || byName;
-    const isProfile = key !== byName || !!profileId;
+    const alias = aliases?.get(byName);
+    const key = profileId || linked.get(byName) || (alias ? linked.get(alias) || alias : byName);
+    const isProfile = !!profileId || !key.startsWith('n:');
     // Le prénom et le nom de l'historique priment sur le pseudo du compte
     if (histName.has(key) && /\s/.test(name.trim()) && !profileId) histName.set(key, displayName(name));
     let s = map.get(key);

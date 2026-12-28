@@ -177,8 +177,15 @@ export async function getCareers(): Promise<Career[]> {
   const linked = new Map(profiles.filter((p) => p.player_key).map((p) => [`n:${p.player_key}`, p.id]));
   // Prénom et nom tels qu'écrits dans l'historique (pour la carte), par joueur
   const histName = new Map<string, string>();
+  // Nom corrigé par le Président (nom de la carte) : un joueur noté sous son nouveau nom reste le même joueur
+  const cardAlias = new Map<string, string>();
+  avatars.forEach((card, k) => {
+    if (k.startsWith('n:') && card.id !== k && !cardAlias.has(k)) cardAlias.set(k, card.id);
+  });
   const keyOfName = (name: string) => {
-    const key = linked.get(`n:${normName(name)}`) ?? `n:${normName(name)}`;
+    const n = `n:${normName(name)}`;
+    const alias = cardAlias.get(n);
+    const key = linked.get(n) ?? (alias ? (linked.get(alias) ?? alias) : n);
     if (!histName.has(key) && /\s/.test(name.trim())) histName.set(key, displayName(name));
     return key;
   };
@@ -418,7 +425,7 @@ export async function getAllTime() {
    les carrières déjà calculées (gardées sur le téléphone) : une seule petite requête au lieu de 18. */
 const STORE = 'fifac.careers.v1';
 /** À changer quand le calcul des carrières change, pour tout recalculer après une mise à jour de l'appli. */
-const CALC = '2026-12-21';
+const CALC = '2026-12-28';
 
 async function loadCareers(): Promise<Career[]> {
   const [row, me] = await Promise.all([
@@ -451,6 +458,16 @@ export function getCareersCached() {
   return careersCache.p;
 }
 
+/** Nom officiel (celui de la carte) d'un inscrit ou d'un invité : par son compte, sinon par son nom (ancien ou corrigé). */
+export function officialName(careers: Career[] | null | undefined, name: string, profileId?: string | null): string {
+  if (!careers?.length || !name?.trim()) return name;
+  const byId = profileId ? careers.find((c) => c.profile.id === profileId) : null;
+  if (byId) return byId.cardName;
+  const n = normName(name);
+  const c = careers.find((x) => x.profile.id === `n:${n}` || x.profile.player_key === n || normName(x.cardName) === n);
+  return c?.cardName ?? name;
+}
+
 /** Retrouve la carrière (donc la carte) d'un joueur cité par son nom, et son compte s'il en a un. */
 export function findCareer(careers: Career[], p: { name: string; profile_id?: string | null }): Career | null {
   const n = normName(p.name);
@@ -458,6 +475,7 @@ export function findCareer(careers: Career[], p: { name: string; profile_id?: st
     (p.profile_id && careers.find((c) => c.profile.id === p.profile_id)) ||
     careers.find((c) => c.profile.id === `n:${n}` || c.profile.player_key === n) ||
     careers.find((c) => normName(c.profile.pseudo) === n) ||
+    careers.find((c) => normName(c.cardName) === n) ||
     null
   );
 }

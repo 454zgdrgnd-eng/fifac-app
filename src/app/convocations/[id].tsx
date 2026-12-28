@@ -11,12 +11,31 @@ import { getMe } from '@/lib/api';
 import { cardsLine, getCallups, isLive, respondCallup, resultLine, scorersLine, type CallupView } from '@/lib/callups';
 import { confirm, toast } from '@/hooks/use-admin';
 import { normName } from '@/lib/names';
+import { getNameResolver } from '@/lib/official-names';
 import type { CallupPlayer } from '@/lib/types';
+
+/** Convocations avec le nom officiel des joueurs (nom de la carte, corrigé par le Président). */
+async function getCallupsNamed(id: string) {
+  const [d, names] = await Promise.all([getCallups(id), getNameResolver().catch(() => null)]);
+  if (!names) return d;
+  const fix = (p: CallupPlayer) => ({ ...p, name: names(p.profile_id, p.name) });
+  return {
+    ...d,
+    callups: d.callups.map((c) => ({
+      ...c,
+      players: c.players.map(fix),
+      list: c.list.map(fix),
+      teamA: c.teamA.map(fix),
+      teamB: c.teamB.map(fix),
+      reserves: c.reserves.map(fix),
+    })),
+  };
+}
 
 /** Convocations d'une sélection (Euro 2027…), de la plus récente à la première. */
 export default function Convocations() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading, refreshing, refresh } = useLoad(() => getCallups(id), [id], 60_000);
+  const { data, loading, refreshing, refresh } = useLoad(() => getCallupsNamed(id), [id], 60_000);
   const me = useLoad(getMe);
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Convocations introuvables" />;

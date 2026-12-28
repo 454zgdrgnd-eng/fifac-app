@@ -79,7 +79,7 @@ export default function FiveScreen() {
             <Ionicons name="trophy" size={22} color={C.gold} />
             <View style={{ flex: 1 }}>
               <T variant="label" style={{ color: C.gold }}>
-                Ligue FIFAC
+                FIFAC League
               </T>
               <T variant="small" style={{ color: C.muted }}>
                 Équipes, scores en direct et classement du soir

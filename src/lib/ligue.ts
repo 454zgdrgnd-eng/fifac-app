@@ -1,7 +1,7 @@
 /**
- * Ligue FIFAC : chaque five officiel devient un mini-championnat.
+ * FIFAC League : chaque five officiel devient un mini-championnat.
  * Équipes équilibrées, programme sur 1 ou 2 terrains, scores et buteurs en direct,
- * puis sur la saison : le Pichichi (meilleur buteur) et le Mur FIFAC (meilleur gardien).
+ * puis sur la saison : le meilleur buteur et le meilleur gardien.
  */
 import { SEASON } from '@/config';
 import { backend, FriendlyError } from './backend';
@@ -327,7 +327,7 @@ export async function cancelLeague(fiveId: string) {
   await backend.update('five_leagues', fiveId, { status: 'equipes', started_at: null });
 }
 
-/* ---------------- Saison : Pichichi et Mur FIFAC ---------------- */
+/* ---------------- Saison : meilleur buteur et meilleur gardien ---------------- */
 
 export interface LigueRow {
   key: string; // compte du joueur

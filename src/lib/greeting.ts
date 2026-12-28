@@ -1,6 +1,6 @@
 /**
  * Le message d'accueil : « Salam la légende, ça dit quoi ? 🔥 » par défaut,
- * et des messages selon le moment (anniversaire, lendemain de victoire en Ligue, jour de five officiel).
+ * et des messages selon le moment (anniversaire, lendemain de victoire en FIFAC League, jour de five officiel).
  */
 import { backend } from './backend';
 import { computeStandings, type FiveLeague, type LeagueGoal, type LeagueMatch } from './ligue';

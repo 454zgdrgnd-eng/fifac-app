@@ -124,7 +124,7 @@ function Dashboard() {
       })
       .filter((f) => signups.some((x) => x.five_id === f.id && x.user_id) && !ratings.some((r) => r.five_id === f.id))
       .sort((x, y) => y.date.localeCompare(x.date));
-    // Ligue FIFAC lancée mais pas clôturée, 2 h après le début du five
+    // FIFAC League lancée mais pas clôturée, 2 h après le début du five
     const toClose = fives.filter((f) => liveLeagues.some((l) => l.id === f.id) && new Date(f.date).getTime() < now - 2 * 3600_000);
     // Five noté mais pas encore d'équipe de la semaine publiée depuis
     const toTotw = fives
@@ -211,8 +211,8 @@ function Dashboard() {
                 icon="flag"
                 iconBg={C.goldSoft}
                 iconColor={C.gold}
-                title={`Clôturer la Ligue · ${dayMonth(f.date)}`}
-                value="Ligue FIFAC"
+                title={`Clôturer la FIFAC League · ${dayMonth(f.date)}`}
+                value="FIFAC League"
                 onPress={go(`/ligue/${f.id}`)}
               />
             ))}

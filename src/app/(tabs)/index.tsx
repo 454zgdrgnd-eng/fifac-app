@@ -20,7 +20,7 @@ export default function Home() {
   const { data, error, loading, refreshing, refresh } = useLoad(getHome, [], 30_000);
   const five = useLoad(getNextFive, [], 30_000);
   const me = useLoad(getMe);
-  const ligue = useLoad(getLiveLeague, [], 15_000); // soirée de Ligue FIFAC en direct
+  const ligue = useLoad(getLiveLeague, [], 15_000); // soirée de FIFAC League en direct
   const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
   const first = me.data?.identity?.first_name || me.data?.profile?.pseudo;
   const greeting = useLoad(() => getGreeting(me.data?.userId ?? null, me.data?.profile ?? null, first ?? null), [me.data?.userId, first]);

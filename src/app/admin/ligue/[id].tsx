@@ -26,7 +26,7 @@ import {
   type LeagueTeam,
 } from '@/lib/ligue';
 
-/** Président et admins : faire les équipes de la soirée et lancer la Ligue FIFAC. */
+/** Président et admins : faire les équipes de la soirée et lancer la FIFAC League. */
 export default function LigueEquipes() {
   const ok = useAdminGuard('staff');
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -224,7 +224,7 @@ function Builder({ data }: { data: LeagueBundle }) {
             ))}
             {!t.keeper && (
               <T variant="small" style={{ color: C.faint, marginTop: 2 }}>
-                Sans gardien fixe : pas de clean sheet pour le Mur FIFAC
+                Sans gardien fixe : pas de clean sheet pour le meilleur gardien
               </T>
             )}
           </View>
@@ -256,7 +256,7 @@ function Builder({ data }: { data: LeagueBundle }) {
             onPress={() =>
               act(
                 () => saveTeams(id, setup()),
-                () => toast('Équipes publiées ✅', 'Tout le monde peut les voir dans la Ligue FIFAC.'),
+                () => toast('Équipes publiées ✅', 'Tout le monde peut les voir dans la FIFAC League.'),
               )
             }
           />

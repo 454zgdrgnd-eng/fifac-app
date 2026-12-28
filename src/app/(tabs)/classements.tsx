@@ -40,7 +40,7 @@ export default function Classements() {
         onChange={setSection}
         options={[
           { value: 'saison', label: 'Saison' },
-          { value: 'ligue', label: 'Ligue FIFAC' },
+          { value: 'ligue', label: 'FIFAC League' },
           { value: 'palmares', label: 'Palmarès' },
         ]}
       />

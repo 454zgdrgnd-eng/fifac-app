@@ -27,7 +27,7 @@ import {
 
 type Pick = { kind: 'goal' | 'keeper'; match: LeagueMatch; side: 'home' | 'away' } | null;
 
-/** La soirée de Ligue FIFAC d'un five officiel : en direct pour tout le monde, scores rentrés par le Président et les admins. */
+/** La soirée de FIFAC League d'un five officiel : en direct pour tout le monde, scores rentrés par le Président et les admins. */
 export default function LigueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, reload, refresh, refreshing } = useLoad(() => getLeague(id), [id], 10_000);

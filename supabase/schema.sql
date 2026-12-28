@@ -2695,7 +2695,7 @@ on conflict (id) do update set v = greatest(public.data_versions.v, excluded.v),
 
 
 -- =====================================================================
---  FIFAC · mise à jour du 23 décembre 2026 : Ligue FIFAC
+--  FIFAC · mise à jour du 23 décembre 2026 : FIFAC League
 --  Chaque five officiel devient un mini-championnat : équipes, matchs,
 --  buteurs et gardiens. Sur la saison : le Pichichi et le Mur FIFAC.
 --  À coller dans Supabase → SQL Editor → Run (une seule fois).
@@ -2770,7 +2770,7 @@ create or replace function public.five_leagues_officiel() returns trigger
 language plpgsql as $$
 begin
   if coalesce((select kind from public.fives where id = new.id), 'entrainement') <> 'officiel' then
-    raise exception 'La Ligue FIFAC ne se joue qu''aux fives officiels.';
+    raise exception 'La FIFAC League ne se joue qu''aux fives officiels.';
   end if;
   return new;
 end $$;
@@ -2780,7 +2780,7 @@ create trigger five_leagues_officiel before insert on public.five_leagues
 
 
 -- =====================================================================
---  FIFAC · mise à jour du 23 décembre 2026 (2) : notifications de la Ligue FIFAC
+--  FIFAC · mise à jour du 23 décembre 2026 (2) : notifications de la FIFAC League
 --  · « Lancer la soirée » : chaque joueur reçoit son équipe
 --  · « Clôturer la soirée » : l'équipe gagnante reçoit « Ton équipe a gagné le five »
 --  À coller dans Supabase → SQL Editor → Run (une seule fois), APRÈS « 8 - mise a jour ligue fifac ».
@@ -2822,7 +2822,7 @@ begin
           perform public.send_push_to(
             users,
             '⚽ C''est parti !',
-            'Ligue FIFAC : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
+            'FIFAC League : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then
@@ -2860,7 +2860,7 @@ begin
           perform public.send_push_to(
             users,
             '🏆 Ton équipe a gagné le five !',
-            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la Ligue FIFAC. Bien joué la légende 🔥',
+            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la FIFAC League. Bien joué la légende 🔥',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then
@@ -2922,7 +2922,7 @@ revoke all on function public.send_five_reminders() from public, anon, authentic
 
 -- =====================================================================
 --  FIFAC · correctif du 27 décembre 2026
---  Ligue FIFAC : la notification « C'est parti, tu joues chez les … » pouvait partir
+--  FIFAC League : la notification « C'est parti, tu joues chez les … » pouvait partir
 --  en double quand les équipes avaient été publiées avant de lancer la soirée.
 --  À coller dans Supabase → SQL Editor → Run (une seule fois), après les fichiers 8 et 9.
 -- =====================================================================
@@ -2961,7 +2961,7 @@ begin
           perform public.send_push_to(
             users,
             '⚽ C''est parti !',
-            'Ligue FIFAC : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
+            'FIFAC League : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then
@@ -2999,7 +2999,7 @@ begin
           perform public.send_push_to(
             users,
             '🏆 Ton équipe a gagné le five !',
-            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la Ligue FIFAC. Bien joué la légende 🔥',
+            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la FIFAC League. Bien joué la légende 🔥',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then

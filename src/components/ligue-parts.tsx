@@ -7,12 +7,12 @@ import { Row, T } from '@/components/ui';
 import { C, Fonts, R, S } from '@/constants/theme';
 import type { LeaguePlayer, LeagueTeam, Standing } from '@/lib/ligue';
 
-/** En-tête « LIGUE FIFAC » (même style que « Histoire de la FIFAC »). */
+/** En-tête « FIFAC LEAGUE » (même style que « Histoire de la FIFAC »). */
 export function LigueHeader({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
     <View style={{ alignItems: 'center', gap: 6, paddingVertical: S.sm }}>
       <View style={styles.line} />
-      <Text style={styles.kicker}>LIGUE FIFAC</Text>
+      <Text style={styles.kicker}>FIFAC LEAGUE</Text>
       <Text style={styles.title}>{title}</Text>
       {!!sub && <T style={{ color: C.muted, textAlign: 'center' }}>{sub}</T>}
       {!!right && <View style={{ alignSelf: 'center' }}>{right}</View>}
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   pick: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
 });
 
-/** Accueil : la soirée de Ligue FIFAC en direct. */
+/** Accueil : la soirée de FIFAC League en direct. */
 export function LigueLiveCard({ data }: { data: import('@/lib/ligue').LeagueBundle }) {
   const league = data.league!;
   const live = data.matches.filter((m) => m.status === 'en_cours');
@@ -184,7 +184,7 @@ export function LigueLiveCard({ data }: { data: import('@/lib/ligue').LeagueBund
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ gap: 6 }}>
           <View style={styles.dot} />
-          <Text style={styles.liveKicker}>LIGUE FIFAC · EN DIRECT</Text>
+          <Text style={styles.liveKicker}>FIFAC LEAGUE · EN DIRECT</Text>
         </Row>
         <T variant="small" style={{ color: C.muted }}>
           {done}/{data.matches.length} matchs

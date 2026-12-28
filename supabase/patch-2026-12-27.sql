@@ -1,6 +1,6 @@
 -- =====================================================================
 --  FIFAC · correctif du 27 décembre 2026
---  Ligue FIFAC : la notification « C'est parti, tu joues chez les … » pouvait partir
+--  FIFAC League : la notification « C'est parti, tu joues chez les … » pouvait partir
 --  en double quand les équipes avaient été publiées avant de lancer la soirée.
 --  À coller dans Supabase → SQL Editor → Run (une seule fois), après les fichiers 8 et 9.
 -- =====================================================================
@@ -39,7 +39,7 @@ begin
           perform public.send_push_to(
             users,
             '⚽ C''est parti !',
-            'Ligue FIFAC : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
+            'FIFAC League : tu joues chez les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || '. Suis les scores en direct.',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then
@@ -77,7 +77,7 @@ begin
           perform public.send_push_to(
             users,
             '🏆 Ton équipe a gagné le five !',
-            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la Ligue FIFAC. Bien joué la légende 🔥',
+            'Les ' || (t ->> 'name') || ' ' || public.five_league_emoji(t ->> 'name') || ' finissent 1ers de la FIFAC League. Bien joué la légende 🔥',
             jsonb_build_object('url', '/ligue/' || new.id)
           );
         exception when others then

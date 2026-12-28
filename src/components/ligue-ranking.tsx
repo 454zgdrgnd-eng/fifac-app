@@ -12,7 +12,7 @@ import { getLigueSeason } from '@/lib/ligue';
 
 type View_ = 'pichichi' | 'mur' | 'bilan';
 
-/** Onglet « Ligue FIFAC » des classements : le Pichichi, le Mur FIFAC et les vainqueurs de chaque soirée. */
+/** Onglet « FIFAC League » des classements : le meilleur buteur, le meilleur gardien et le bilan des joueurs. */
 export function LigueRanking() {
   const { data } = useLoad(getLigueSeason);
   const [view, setView] = useState<View_>('pichichi');
@@ -25,7 +25,7 @@ export function LigueRanking() {
       <Card gold style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.xl }}>
         <Text style={{ fontSize: 36 }}>⚽</Text>
         <T variant="h2" style={{ textAlign: 'center' }}>
-          La Ligue FIFAC démarre bientôt
+          La FIFAC League démarre bientôt
         </T>
         <T style={{ color: C.muted, textAlign: 'center' }}>
           {d
@@ -33,7 +33,7 @@ export function LigueRanking() {
             : 'Le classement démarre au premier five officiel.'}
         </T>
         <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
-          À chaque five officiel : des équipes, des matchs, et ici le Pichichi, le Mur FIFAC et le bilan de chaque joueur.
+          À chaque five officiel : des équipes, des matchs, et ici le meilleur buteur, le meilleur gardien et le bilan de chaque joueur.
         </T>
       </Card>
     );
@@ -49,8 +49,8 @@ export function LigueRanking() {
         value={view}
         onChange={setView}
         options={[
-          { value: 'pichichi', label: 'Pichichi' },
-          { value: 'mur', label: 'Mur FIFAC' },
+          { value: 'pichichi', label: 'Meilleur buteur' },
+          { value: 'mur', label: 'Meilleur gardien' },
           { value: 'bilan', label: 'Bilan' },
         ]}
       />
@@ -59,7 +59,7 @@ export function LigueRanking() {
         <>
           {data.pichichi[0] && (
             <PlayerHighlight
-              label="En tête du Pichichi"
+              label="En tête des buteurs"
               icon="flame"
               name={data.pichichi[0].name}
               id={data.pichichi[0].key}
@@ -70,7 +70,7 @@ export function LigueRanking() {
           )}
           <Card style={{ gap: S.sm }}>
             <T variant="label" style={{ color: C.gold }}>
-              Pichichi · meilleur buteur de la Ligue
+              Meilleur buteur de la FIFAC League
             </T>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Joueur</Text>
@@ -92,11 +92,11 @@ export function LigueRanking() {
                 </Row>
               </Pressable>
             ))}
-            {!data.pichichi.length && <T style={{ color: C.muted }}>Aucun but en Ligue FIFAC pour l&apos;instant.</T>}
+            {!data.pichichi.length && <T style={{ color: C.muted }}>Aucun but en FIFAC League pour l&apos;instant.</T>}
             {!!data.pichichi.length && (
               <Legend
                 items={[
-                  ['MJ', 'matchs joués en Ligue'],
+                  ['MJ', 'matchs joués en FIFAC League'],
                   ['Ratio', 'buts par match'],
                 ]}
               />
@@ -109,7 +109,7 @@ export function LigueRanking() {
         <>
           {data.mur[0] && (
             <PlayerHighlight
-              label="En tête du Mur FIFAC"
+              label="En tête des gardiens"
               icon="hand-left"
               name={data.mur[0].name}
               id={data.mur[0].key}
@@ -120,7 +120,7 @@ export function LigueRanking() {
           )}
           <Card style={{ gap: S.sm }}>
             <T variant="label" style={{ color: C.gold }}>
-              Mur FIFAC · meilleur gardien de la Ligue
+              Meilleur gardien de la FIFAC League
             </T>
             <Row style={styles.head}>
               <Text style={[styles.h, { flex: 1 }]}>Gardien</Text>
@@ -204,7 +204,7 @@ export function LigueRanking() {
             ))}
             <Legend
               items={[
-                ['MJ', 'matchs joués en Ligue'],
+                ['MJ', 'matchs joués en FIFAC League'],
                 ['G / N / P', 'matchs gagnés, nuls, perdus'],
                 ['🏆', 'fives gagnés (son équipe finit 1re du five)'],
               ]}

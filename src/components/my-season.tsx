@@ -68,11 +68,11 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
         ...((data.keeper && data.mur
           ? [
               ['Clean sheets', String(data.mur.cleanSheets)],
-              ['Mur FIFAC', data.murRank === 1 ? '1er' : `${data.murRank}e`],
+              ['Rang gardiens', data.murRank === 1 ? '1er' : `${data.murRank}e`],
             ]
           : [
               ['Buts', String(lg.goals)],
-              ['Pichichi', data.pichichi ? (data.pichichi === 1 ? '1er' : `${data.pichichi}e`) : '–'],
+              ['Rang buteurs', data.pichichi ? (data.pichichi === 1 ? '1er' : `${data.pichichi}e`) : '–'],
             ]) as [string, string][]),
         ['Bilan G-N-P', `${lg.won}-${lg.drawn}-${lg.lost}`],
         ['Fives gagnés', `${lg.fivesWon} 🏆`],
@@ -102,7 +102,7 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
         <>
           <View style={styles.sep} />
           <T variant="label" style={{ color: C.gold }}>
-            Ligue FIFAC · {lg.matches} match{lg.matches > 1 ? 's' : ''}
+            FIFAC League · {lg.matches} match{lg.matches > 1 ? 's' : ''}
           </T>
           <View style={styles.grid}>
             {ligueStats.map(([label, value]) => (

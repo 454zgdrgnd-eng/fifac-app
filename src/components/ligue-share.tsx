@@ -19,7 +19,7 @@ export function LigueResultPoster({ data }: { data: LeagueBundle }) {
   const date = new Date(data.b.five.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const text = [
-    `🏆 Ligue FIFAC · ${date}`,
+    `🏆 FIFAC League · ${date}`,
     `Les ${winner.name} gagnent le five ! (${top.pts} pts)`,
     ...data.standings.map((r, i) => `${i + 1}. ${league.teams[r.team]?.name} · ${r.pts} pts`),
     scorer ? `⚽ Meilleur buteur : ${scorer.name} (${scorer.goals})` : '',
@@ -46,7 +46,7 @@ export function LigueResultPoster({ data }: { data: LeagueBundle }) {
         <View style={[styles.band, { backgroundColor: winner.color }]} />
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Logo width={110} />
-          <Text style={styles.kicker}>LIGUE FIFAC</Text>
+          <Text style={styles.kicker}>FIFAC LEAGUE</Text>
           <Text style={styles.date}>{date.charAt(0).toUpperCase() + date.slice(1)}</Text>
         </View>
         <View style={{ alignItems: 'center', gap: 4, marginVertical: S.md }}>

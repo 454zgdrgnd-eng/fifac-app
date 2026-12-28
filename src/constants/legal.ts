@@ -5,7 +5,7 @@ export interface LegalSection {
   paragraphs: string[];
 }
 
-export const LEGAL_UPDATED = '16 décembre 2026';
+export const LEGAL_UPDATED = '28 décembre 2026';
 
 export const RULES: LegalSection[] = [
   {
@@ -56,7 +56,7 @@ export const PRIVACY: LegalSection[] = [
       'Ton adresse e-mail, pour te connecter avec un code (sans mot de passe).',
       "Ton pseudo, ton poste, ta photo de profil, ton prénom et nom, et ton numéro de téléphone (obligatoire, pour l'organisation des inscriptions et des paiements). Ton prénom et nom servent à te relier à ton palmarès et peuvent apparaître sur ta carte de joueur et dans les classements de la communauté.",
       "Ce que tu publies : photos, vidéos, commentaires, « j'aime », votes et pronos.",
-      "Tes inscriptions aux tournois et aux fives : nom, téléphone (pour que l'organisation te joigne), message éventuel et statut du paiement. Le paiement lui-même se fait chez Revolut : nous ne voyons jamais tes coordonnées bancaires.",
+      "Tes inscriptions aux tournois et aux fives : nom, téléphone (pour que l'organisation te joigne), message éventuel et statut du paiement. Aux fives officiels, ton équipe du jour, tes matchs, tes buts et, si tu es gardien, tes clean sheets (FIFAC League). Le paiement lui-même se fait en dehors de l'appli (Revolut, Wero ou virement) : nous ne voyons jamais tes coordonnées bancaires.",
       "Tes réponses aux convocations de la sélection (présent ou non), et le motif éventuel d'un refus.",
       "Si tu les acceptes, un identifiant de notifications pour t'envoyer les alertes de l'appli.",
       "En cas de bug, un rapport technique (message d'erreur, écran, type de téléphone, version de l'appli), relié à ton compte, pour corriger le problème. Il ne contient ni tes photos ni tes messages.",

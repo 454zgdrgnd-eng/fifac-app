@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import { CardValuesEditor, fromValues, toValues } from '@/components/card-values';
 import { CareerCard } from '@/components/fut-card';
+import { PalmaresBox } from '@/components/palmares-link';
 import { Button, Card, Chips, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
@@ -40,6 +41,7 @@ export default function AdminCarte() {
     <Editor
       key={c.profile.id}
       c={c}
+      careers={data.careers}
       reload={reload}
       isAdmin={data.admins.includes(c.profile.id)}
       isMe={c.profile.id === data.me}
@@ -52,6 +54,7 @@ export default function AdminCarte() {
 /** Tout ce qui concerne un joueur au même endroit : sa carte, ses cartes spéciales, son compte. */
 function Editor({
   c,
+  careers,
   reload,
   isAdmin,
   isMe,
@@ -59,6 +62,7 @@ function Editor({
   phone: savedPhone,
 }: {
   c: Career;
+  careers: Career[];
   reload: () => void;
   isAdmin: boolean;
   isMe: boolean;
@@ -106,6 +110,7 @@ function Editor({
           Carte {CARD_KINDS[c.baseKind].name} à la place de sa carte or, tant qu&apos;il a ce rôle.
         </T>
       )}
+      <PalmaresBox c={c} careers={careers} reload={reload} />
       <Card style={{ gap: S.md }}>
         <T variant="label">Sa carte</T>
         <Field

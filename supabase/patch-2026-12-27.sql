@@ -139,3 +139,29 @@ create policy "pronostiquer" on public.predictions for insert
 -- Fonctions internes (utilisées par les notifications) : plus appelables directement
 revoke execute on function public.first_name_of(uuid) from public, anon, authenticated;
 revoke execute on function public.mentioned_in(text, uuid) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Palmarès : un joueur dont le Président a corrigé le nom sur la carte
+-- (faute de frappe dans l'historique) est relié à son ancien palmarès
+-- quand il s'inscrit avec le bon nom.
+-- ---------------------------------------------------------------------
+create or replace function public.guard_player_key() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare ident text;
+begin
+  if new.player_key is not distinct from old.player_key or new.player_key is null or public.is_admin() then
+    return new;
+  end if;
+  select public.pseudo_key(first_name || last_name) into ident from public.profile_identities where id = new.id;
+  if ident is not distinct from new.player_key then
+    return new;
+  end if;
+  -- Nom corrigé par le Président sur la carte de ce joueur de l'historique
+  if exists (
+    select 1 from public.player_cards c
+    where c.id = 'n:' || new.player_key and c.name is not null and public.pseudo_key(c.name) = ident
+  ) then
+    return new;
+  end if;
+  raise exception 'Ce nom ne correspond pas à ton identité.';
+end $$;

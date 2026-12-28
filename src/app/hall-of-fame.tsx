@@ -66,9 +66,9 @@ function Line({ c }: { c: Career }) {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1 }}>
           <Text style={styles.rating}>{c.rating}</Text>
-          <Face name={c.profile.pseudo} id={c.profile.id} size={36} />
+          <Face name={c.cardName || c.profile.pseudo} id={c.profile.id} size={36} />
           <View style={{ flex: 1 }}>
-            <T variant="h3">{c.profile.pseudo}</T>
+            <T variant="h3">{c.cardName || c.profile.pseudo}</T>
             <T variant="small" style={{ color: C.muted }}>
               {plural(c.titles.length, 'titre')} · {plural(c.awards.length, 'récompense')} · {plural(c.weekly, 'sélection')}
             </T>

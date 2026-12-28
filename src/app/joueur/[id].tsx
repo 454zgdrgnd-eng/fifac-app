@@ -31,7 +31,7 @@ export default function Joueur() {
   };
   return (
     <Screen>
-      <Stack.Screen options={{ title: c.profile.pseudo }} />
+      <Stack.Screen options={{ title: c.cardName || c.profile.pseudo }} />
       <CareerView c={c} onPhoto={canEdit ? changePhoto : undefined} />
       {/* Sa saison : visible par le Président et les admins seulement */}
       {!!me.data?.isStaff && c.hasAccount && me.data.userId !== c.profile.id && <MySeason c={c} userId={c.profile.id} own={false} />}

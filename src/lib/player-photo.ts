@@ -4,6 +4,7 @@ import { backend, FriendlyError } from './backend';
 import { dataVersion } from './data-version';
 import { setBusy } from './busy';
 import { normName } from './names';
+import { getNameResolver } from './official-names';
 import { canLift, liftSubject, trimCutout } from './subject-lift';
 import type { CardType, MonthlyAward, PlayerCardData, Profile, SpecialCard, WeeklyTeam } from './types';
 
@@ -65,6 +66,22 @@ export async function cardDataMap() {
     if (byId) map.set(`n:${p.player_key}`, byId);
     else if (byName) map.set(p.id, byName);
   });
+  // Nom corrigé par le Président (nom de la carte) : la carte se retrouve aussi par ce nom
+  cards.forEach((c) => {
+    const alias = c.name?.trim() ? `n:${normName(c.name)}` : null;
+    if (alias && !map.has(alias)) map.set(alias, map.get(c.id) ?? c);
+  });
+  return map;
+}
+
+/** Photo de profil : retrouvable aussi par le nom corrigé de la carte. */
+async function profileAliases(map: Map<string, string>, profiles: Profile[]) {
+  const cards = await backend.list<PlayerCardData>('player_cards').catch(() => [] as PlayerCardData[]);
+  profiles.forEach((p) => {
+    if (!p.avatar_url) return;
+    const name = cards.find((c) => c.id === p.id || (!!p.player_key && c.id === `n:${p.player_key}`))?.name?.trim();
+    if (name && !map.has(`n:${normName(name)}`)) map.set(`n:${normName(name)}`, p.avatar_url);
+  });
   return map;
 }
 
@@ -87,7 +104,7 @@ export async function getFaces() {
     map.set(p.id, p.avatar_url);
     if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
   });
-  return map;
+  return profileAliases(map, profiles);
 }
 
 let facesCache: { at: number; v: number; p: Promise<Map<string, string>> } | null = null;
@@ -117,7 +134,7 @@ export async function avatarMap() {
     map.set(p.id, p.avatar_url);
     if (p.player_key) map.set(`n:${p.player_key}`, p.avatar_url);
   });
-  return map;
+  return profileAliases(map, profiles);
 }
 
 /** Photo d'un joueur : son compte d'abord, sinon son nom. */
@@ -181,7 +198,8 @@ export async function getMonthlyAwards(): Promise<MonthlyAward[]> {
     backend.list<MonthlyAward>('monthly_awards', { order: { column: 'month', ascending: false } }),
     avatarMap(),
   ]);
-  return rows.map((m) => ({ ...m, photo_url: m.photo_url ?? photoFor(avatars, m.name, m.profile_id) }));
+  const names = await getNameResolver();
+  return rows.map((m) => ({ ...m, photo_url: m.photo_url ?? photoFor(avatars, m.name, m.profile_id), name: names(m.profile_id, m.name) }));
 }
 
 export const monthLabel = (month: string) => {

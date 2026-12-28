@@ -109,12 +109,15 @@ function Editor({
       <Card style={{ gap: S.md }}>
         <T variant="label">Sa carte</T>
         <Field
-          label="Prénom et nom sur la carte"
+          label="Prénom et nom (nom officiel)"
           value={cardName}
           onChangeText={setCardNameText}
           placeholder={c.cardName}
           autoCapitalize="words"
         />
+        <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+          Corrigé ici, il change partout : carte, stats, feuilles de match, équipe de la semaine, joueurs du mois, palmarès.
+        </T>
         <T variant="small" style={{ color: C.muted }}>
           Poste
         </T>

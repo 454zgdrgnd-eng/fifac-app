@@ -2,6 +2,7 @@ import { DEMO_MODE } from '@/config';
 
 import { backend, FriendlyError } from './backend';
 import { normName } from './names';
+import { getNameResolver, withNames, type NameResolver } from './official-names';
 import { avatarMap, getMonthlyAwards, withAvatars, withTotw } from './player-photo';
 import type {
   Article,
@@ -47,11 +48,12 @@ export async function getTournamentBundle(id: string): Promise<TournamentBundle 
   ]);
   const teamIds = teams.map((t) => t.id);
   const matchIds = matches.map((m) => m.id);
-  const [players, goals] = await Promise.all([
+  const [rawPlayers, goals, names] = await Promise.all([
     teamIds.length ? backend.list<Player>('players', { in: { column: 'team_id', values: teamIds } }) : [],
     matchIds.length ? backend.list<Goal>('goals', { in: { column: 'match_id', values: matchIds } }) : [],
+    getNameResolver(),
   ]);
-  return { tournament, teams, players, matches, goals, awards };
+  return { tournament, teams, players: withNames(rawPlayers, names), matches, goals, awards };
 }
 
 export interface MatchBundle {
@@ -67,15 +69,16 @@ export interface MatchBundle {
 export async function getMatchBundle(id: string): Promise<MatchBundle | null> {
   const match = await backend.get<Match>('matches', id);
   if (!match) return null;
-  const [tournament, home, away, players, goals, votes] = await Promise.all([
+  const [tournament, home, away, rawPlayers, goals, votes, names] = await Promise.all([
     getTournament(match.tournament_id),
     backend.get<Team>('teams', match.home_team_id),
     backend.get<Team>('teams', match.away_team_id),
     backend.list<Player>('players', { in: { column: 'team_id', values: [match.home_team_id, match.away_team_id] } }),
     backend.list<Goal>('goals', { eq: { match_id: id }, order: { column: 'minute' } }),
     backend.list<Vote>('motm_votes', { eq: { match_id: id } }).catch(() => [] as Vote[]), // visibles par les organisateurs seulement
+    getNameResolver(),
   ]);
-  return { match, tournament, home, away, players, goals, votes };
+  return { match, tournament, home, away, players: withNames(rawPlayers, names), goals, votes };
 }
 
 export const getArticles = (limit?: number) =>
@@ -83,12 +86,17 @@ export const getArticles = (limit?: number) =>
 
 export const getArticle = (id: string) => backend.get<Article>('articles', id);
 
-export const getWeeklyTeams = async () => {
-  const [teams, avatars] = await Promise.all([
+/** Équipes de la semaine avec le nom officiel (nom de la carte) de chaque joueur. */
+const weeklyNames = (teams: WeeklyTeam[], names: NameResolver) =>
+  teams.map((w) => ({ ...w, players: w.players.map((p) => ({ ...p, name: names(p.profile_id, p.name) })) }));
+
+export const getWeeklyTeams = async (): Promise<WeeklyTeam[]> => {
+  const [teams, avatars, names] = await Promise.all([
     backend.list<WeeklyTeam>('weekly_teams', { order: { column: 'date', ascending: false } }),
     avatarMap(),
+    getNameResolver(),
   ]);
-  return withTotw(withAvatars(teams, avatars));
+  return weeklyNames(await withTotw(withAvatars(teams, avatars)), names);
 };
 
 export interface HomeData {
@@ -112,9 +120,10 @@ export async function getHome(): Promise<HomeData> {
     getMonthlyAwards().catch(() => [] as MonthlyAward[]),
     avatarMap(),
   ]);
+  const names = await getNameResolver();
   const teamIds = [...new Set([...live, ...recent].flatMap((m) => [m.home_team_id, m.away_team_id]))];
   const teams = teamIds.length ? await backend.list<Team>('teams', { in: { column: 'id', values: teamIds } }) : [];
-  const weekly = await withTotw(withAvatars(weeklyRaw, avatars));
+  const weekly = weeklyNames(await withTotw(withAvatars(weeklyRaw, avatars)), names);
   const lastMonth = monthlyAll[0]?.month;
   const monthly = monthlyAll.filter((m) => m.month === lastMonth);
   return {
@@ -534,7 +543,11 @@ export async function getLastEvent(): Promise<LastEvent | null> {
     backend.list<Award>('awards', { eq: { tournament_id: t.id } }),
   ]);
   const teamName = (id: string | null) => teams.find((x) => x.id === id)?.name ?? null;
-  const playerName = (id: string | null | undefined) => players.find((p) => p.id === id)?.name ?? null;
+  const names = await getNameResolver();
+  const playerName = (id: string | null | undefined) => {
+    const p = players.find((x) => x.id === id);
+    return p ? names(p.profile_id, p.name) : null;
+  };
   const f = matches.find((m) => isFinal(m.stage) && m.status === 'termine');
   const champion =
     teamName(t.winner_team_id ?? null) ??

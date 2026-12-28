@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { LigueRanking } from '@/components/ligue-ranking';
+import { getNameResolver } from '@/lib/official-names';
 import { PlayerHighlight } from '@/components/player-highlight';
 import { keeperLine, Legend, seasonLine, StatsLegend, TitleBadges } from '@/components/season-lines';
 import { Card, Chips, DemoBanner, Empty, Loading, Row, Screen, Segmented, T, type IconName } from '@/components/ui';
@@ -201,8 +202,16 @@ export default function Classements() {
 }
 
 function PastSeasons() {
-  const { data } = useLoad(() => backend.list<SeasonAward>('season_awards', { order: { column: 'season', ascending: false } }));
-  if (!data) return <Loading />;
+  const { data: loaded } = useLoad(async () => {
+    const [rows, names] = await Promise.all([
+      backend.list<SeasonAward>('season_awards', { order: { column: 'season', ascending: false } }),
+      getNameResolver(),
+    ]);
+    return { rows, names };
+  });
+  if (!loaded) return <Loading />;
+  const data = loaded.rows;
+  const shown = (s: SeasonAward) => displayName(loaded.names(s.profile_id, s.player_name));
   if (!data.length) return <Empty icon="trophy-outline" title="Pas encore de saison terminée" />;
   const seasons = [...new Set(data.map((s) => s.season))];
   const openAward = (s: SeasonAward) =>
@@ -237,7 +246,7 @@ function PastSeasons() {
                             {first && <Ionicons name="trophy" size={26} color={C.gold} />}
                             <Face name={s.player_name} id={s.profile_id} size={first ? 74 : 54} />
                             <Text style={[styles.podiumName, first && { fontSize: 16, color: C.text }]} numberOfLines={2}>
-                              {displayName(s.player_name)}
+                              {shown(s)}
                             </Text>
                           </>
                         ) : null}
@@ -262,7 +271,7 @@ function PastSeasons() {
                     </Row>
                     <Face name={s.player_name} id={s.profile_id} size={58} />
                     <T variant="h3" style={{ textAlign: 'center' }} numberOfLines={2}>
-                      {displayName(s.player_name)}
+                      {shown(s)}
                     </T>
                   </Card>
                 ))}

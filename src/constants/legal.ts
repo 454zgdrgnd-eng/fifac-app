@@ -73,7 +73,7 @@ export const PRIVACY: LegalSection[] = [
     title: 'Qui peut les voir',
     paragraphs: [
       "Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone, le statut de tes paiements et le motif d'un refus de convocation ne sont visibles que par toi et par le président de la FIFAC. Les autres membres voient seulement si tu as confirmé ou décliné une convocation. Les rapports de bugs ne sont lus que par le président.",
-      "Tes pronos restent cachés jusqu'au début du match ou à la fermeture du pari.",
+      "Tes pronos restent cachés jusqu'au début du match ou à la fermeture du prono.",
     ],
   },
   {

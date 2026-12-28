@@ -36,14 +36,14 @@ export default function Pronos() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       {me.data?.isStaff && (
-        <Button title="Gérer les paris (admins)" icon="settings-outline" variant="ghost" onPress={() => router.push('/admin/paris')} />
+        <Button title="Gérer les pronos (admins)" icon="settings-outline" variant="ghost" onPress={() => router.push('/admin/paris')} />
       )}
       <Chips<Tab>
         value={tab}
         onChange={setTab}
         options={[
           { value: 'a_venir', label: `À jouer${toPlay ? ` (${toPlay})` : ''}` },
-          { value: 'resultats', label: 'Anciens paris' },
+          { value: 'resultats', label: 'Anciens pronos' },
           { value: 'classement', label: 'Classement' },
         ]}
       />
@@ -68,7 +68,7 @@ export default function Pronos() {
                       {group.title}
                     </T>
                     <T variant="small" style={{ color: left ? C.gold : C.green }}>
-                      {items.length} pari{items.length > 1 ? 's' : ''} · {left ? `${left} à jouer` : 'tout est joué ✓'}
+                      {items.length} prono{items.length > 1 ? 's' : ''} · {left ? `${left} à jouer` : 'tout est joué ✓'}
                     </T>
                   </View>
                   <Ionicons name="chevron-forward" size={20} color={C.gold} />
@@ -89,7 +89,7 @@ export default function Pronos() {
             </>
           )}
           {!groups.length && !data.upcoming.length && (
-            <Empty icon="football-outline" title="Rien à jouer pour l'instant" text="Les prochains paris de la FIFAC apparaîtront ici." />
+            <Empty icon="football-outline" title="Rien à jouer pour l'instant" text="Les prochains pronos de la FIFAC apparaîtront ici." />
           )}
         </>
       )}
@@ -122,11 +122,11 @@ export default function Pronos() {
                   </Row>
                   {b.mine ? (
                     <T variant="small" style={{ color: C.muted }} numberOfLines={2}>
-                      Mon pari : {b.mine.picks.map((p) => label(b, p)).join(', ')}
+                      Mon prono : {b.mine.picks.map((p) => label(b, p)).join(', ')}
                     </T>
                   ) : (
                     <T variant="small" style={{ color: C.faint }}>
-                      Tu n&apos;as pas parié sur celui-ci.
+                      Tu n&apos;as pas joué sur celui-ci.
                     </T>
                   )}
                   {b.bet.status === 'regle' && !!b.bet.answer?.length && (
@@ -159,8 +159,8 @@ export default function Pronos() {
           {!oldBets.length && !data.past.length && (
             <Empty
               icon="time-outline"
-              title="Pas encore d'ancien pari"
-              text="Les paris fermés et ce qu'ils t'ont rapporté apparaîtront ici."
+              title="Pas encore d'ancien prono"
+              text="Les pronos fermés et ce qu'ils t'ont rapporté apparaîtront ici."
             />
           )}
         </>
@@ -185,7 +185,7 @@ export default function Pronos() {
                   <T variant="small" style={{ color: C.muted }}>
                     {r.played ? `${r.played} joué${r.played > 1 ? 's' : ''}` : 'Pas encore joué'}
                     {r.exact ? ` · ${r.exact} score${r.exact > 1 ? 's' : ''} exact${r.exact > 1 ? 's' : ''}` : ''}
-                    {r.won ? ` · ${r.won} pari${r.won > 1 ? 's' : ''} gagné${r.won > 1 ? 's' : ''}` : ''}
+                    {r.won ? ` · ${r.won} prono${r.won > 1 ? 's' : ''} gagné${r.won > 1 ? 's' : ''}` : ''}
                   </T>
                 </View>
               </Row>

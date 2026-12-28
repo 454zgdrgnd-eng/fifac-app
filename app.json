@@ -13,7 +13,8 @@
       "supportsTablet": false,
       "icon": "./assets/images/icon.png",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "La FIFAC enregistre dans tes photos les images que tu choisis de garder, comme l'affiche du résultat d'un five."
       },
       "appleTeamId": "ZQZH28685Z"
     },

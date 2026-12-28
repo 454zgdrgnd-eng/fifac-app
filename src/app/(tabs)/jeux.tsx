@@ -29,10 +29,13 @@ export default function Jeux() {
       <Game
         icon="analytics"
         title="Pronos FIFAC"
-        text="Paris de la FIFAC et scores des matchs"
+        text="Pronos spéciaux et scores des matchs"
         badge={nP ? `${nP} à jouer` : 'Classement'}
         onPress={() => router.push('/jeux/pronos')}
       />
+      <T variant="small" style={{ color: C.faint, textAlign: 'center', marginTop: S.sm }}>
+        Jeux gratuits entre membres : on gagne des points et des pièces virtuelles, jamais d&apos;argent. Rien ne s&apos;achète.
+      </T>
     </Screen>
   );
 }

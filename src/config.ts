@@ -32,6 +32,9 @@ export const PAY_DEFAULTS = {
 };
 
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
+/** Lien de l'app sur l'App Store (à remplir une fois publiée). */
+export const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL ?? '';
+
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 
 /** Nom complet de l'association (affiché sous le logo). */

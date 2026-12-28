@@ -42,7 +42,7 @@ export default function Pari() {
   const [busy, setBusy] = useState(false);
   if ((loading && !data) || !players.data) return <Loading />;
   const v = data?.view;
-  if (!v) return <Empty icon="help-circle-outline" title="Pari introuvable" text="Il a peut-être été supprimé." />;
+  if (!v) return <Empty icon="help-circle-outline" title="Prono introuvable" text="Il a peut-être été supprimé." />;
   const { bet, mine, open } = v;
   const tpl = BET_TEMPLATES[bet.category];
   const isPlayers = bet.kind === 'players';
@@ -51,7 +51,7 @@ export default function Pari() {
   const right = new Set((bet.answer ?? []).map(label));
 
   const validate = () =>
-    confirm('Valider ton pari ?', 'Une fois validé, tu ne pourras plus le changer.', async () => {
+    confirm('Valider ton prono ?', 'Une fois validé, tu ne pourras plus le changer.', async () => {
       setBusy(true);
       try {
         await placeBet(bet, picks);
@@ -89,10 +89,10 @@ export default function Pari() {
             ? 'Résultat donné'
             : open
               ? bet.closes_at
-                ? `Paris ouverts jusqu'au ${fmtDate(bet.closes_at, true)}`
-                : 'Paris ouverts'
-              : 'Paris fermés · résultat à venir'}
-          {` · ${v.players} pari${v.players > 1 ? 's' : ''}`}
+                ? `Pronos ouverts jusqu'au ${fmtDate(bet.closes_at, true)}`
+                : 'Pronos ouverts'
+              : 'Pronos fermés · résultat à venir'}
+          {` · ${v.players} prono${v.players > 1 ? 's' : ''}`}
         </T>
       </Card>
 
@@ -108,10 +108,10 @@ export default function Pari() {
         </>
       )}
 
-      {/* Mon pari, définitif */}
+      {/* Mon prono, définitif */}
       {mine ? (
         <>
-          <SectionTitle>Ton pari</SectionTitle>
+          <SectionTitle>Ton prono</SectionTitle>
           <Card style={{ gap: S.sm }}>
             {mine.picks.map((p, i) => (
               <Pick
@@ -139,7 +139,7 @@ export default function Pari() {
             </T>
           </Row>
           {!me.data?.profile ? (
-            <Button title="Connecte-toi pour parier" icon="person-circle-outline" onPress={() => router.push('/profil')} />
+            <Button title="Connecte-toi pour jouer" icon="person-circle-outline" onPress={() => router.push('/profil')} />
           ) : (
             <>
               <BetPicker
@@ -156,7 +156,7 @@ export default function Pari() {
                 </T>
               )}
               <Button
-                title="Valider mon pari (définitif)"
+                title="Valider mon prono (définitif)"
                 icon="lock-closed"
                 onPress={validate}
                 loading={busy}
@@ -166,7 +166,7 @@ export default function Pari() {
           )}
         </>
       ) : (
-        bet.status !== 'regle' && <Empty icon="lock-closed-outline" title="Les paris sont fermés" text="Tu n'as pas parié sur celui-ci." />
+        bet.status !== 'regle' && <Empty icon="lock-closed-outline" title="Les pronos sont fermés" text="Tu n'as pas joué sur celui-ci." />
       )}
 
       {/* Président */}
@@ -186,7 +186,7 @@ export default function Pari() {
               <>
                 {open && (
                   <Button
-                    title="Fermer les paris maintenant"
+                    title="Fermer les pronos maintenant"
                     icon="lock-closed-outline"
                     variant="ghost"
                     onPress={() => run(() => closeBet(bet.id))}
@@ -212,7 +212,7 @@ export default function Pari() {
                   icon="checkmark-done"
                   disabled={!answer.length}
                   onPress={() =>
-                    confirm('Donner les points ?', 'Les paris se ferment et chacun reçoit ses points.', () =>
+                    confirm('Donner les points ?', 'Les pronos se ferment et chacun reçoit ses points.', () =>
                       run(() => settleBet(bet.id, answer)),
                     )
                   }
@@ -231,11 +231,11 @@ export default function Pari() {
               />
             )}
             <Button
-              title="Supprimer ce pari"
+              title="Supprimer ce prono"
               icon="trash-outline"
               variant="danger"
               onPress={() =>
-                confirm('Supprimer ce pari ?', 'Les paris des membres sont supprimés avec.', async () => {
+                confirm('Supprimer ce prono ?', 'Les pronos des membres sont supprimés avec.', async () => {
                   await deleteBet(bet.id);
                   router.back();
                 })
@@ -270,7 +270,7 @@ function OddsBlock({
       </T>
       <OddsEditor items={items} base={base} value={odds} onChange={setOdds_} />
       <T variant="small" style={{ color: C.faint }}>
-        Les paris déjà validés gardent les points du moment où ils ont été faits.
+        Les pronos déjà validés gardent les points du moment où ils ont été faits.
       </T>
       <Button
         title="Enregistrer les points"

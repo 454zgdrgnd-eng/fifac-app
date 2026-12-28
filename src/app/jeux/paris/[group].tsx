@@ -17,14 +17,14 @@ export default function ParisGroupe() {
     data.bets.filter((b) => b.open),
     (id) => data.tNames[id] ?? null,
   ).find((x) => x.group.key === group);
-  if (!g) return <Empty icon="lock-closed-outline" title="Plus de pari ouvert ici" text="Retrouve-les dans Anciens paris." />;
+  if (!g) return <Empty icon="lock-closed-outline" title="Plus de prono ouvert ici" text="Retrouve-les dans Anciens pronos." />;
   const left = g.items.filter((b) => !b.mine).length;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: g.group.title }} />
       <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-        {left ? `${left} pari${left > 1 ? 's' : ''} à jouer` : 'Tu as tout joué ✓'} · une fois validé, un pari ne change plus.
+        {left ? `${left} prono${left > 1 ? 's' : ''} à jouer` : 'Tu as tout joué ✓'} · une fois validé, un prono ne change plus.
       </T>
       {[...g.items.filter((b) => !b.mine), ...g.items.filter((b) => b.mine)].map((b) => (
         <BetCard key={b.bet.id} b={b} />

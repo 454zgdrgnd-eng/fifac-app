@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { APP_VERSION } from '@/config';
+import { APP_STORE_URL, APP_VERSION } from '@/config';
 import { C, S } from '@/constants/theme';
 import { backend } from '@/lib/backend';
 
@@ -25,7 +25,8 @@ export function UpdateGate() {
     };
   }, []);
   if (!old) return null;
-  const open = () => Linking.openURL('itms-beta://').catch(() => Linking.openURL('https://testflight.apple.com/'));
+  // Page de l'app sur l'App Store (une fois publiée), sinon l'App Store tout court
+  const open = () => Linking.openURL(APP_STORE_URL || 'itms-apps://apps.apple.com/').catch(() => {});
   return (
     <View style={styles.wrap}>
       <Ionicons name="rocket-outline" size={56} color={C.gold} />
@@ -33,10 +34,9 @@ export function UpdateGate() {
         Nouvelle version disponible
       </T>
       <T style={{ color: C.muted, textAlign: 'center' }}>
-        La FIFAC a fait peau neuve. Mets à jour l&apos;appli dans TestFlight pour continuer, sinon certains écrans risquent de ne plus
-        marcher.
+        La FIFAC a fait peau neuve. Mets à jour l&apos;appli pour continuer, sinon certains écrans risquent de ne plus marcher.
       </T>
-      <Button title="Mettre à jour dans TestFlight" icon="download-outline" onPress={open} />
+      <Button title="Mettre à jour" icon="download-outline" onPress={open} />
     </View>
   );
 }

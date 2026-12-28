@@ -59,7 +59,7 @@ function StaffDashboard() {
       <View style={{ alignItems: 'center', gap: 4, paddingVertical: S.md }}>
         <T variant="h2">Espace admin 🪖</T>
         <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
-          Tu aides le Président sur l&apos;Actu, les notes du five et les paris.
+          Tu aides le Président sur l&apos;Actu, les notes du five et les pronos.
         </T>
       </View>
       <ListGroup title="Actu">
@@ -83,7 +83,7 @@ function StaffDashboard() {
         )}
       </ListGroup>
       <ListGroup title="Jeux">
-        <ListRow icon="analytics" title="Paris des Pronos FIFAC" value="créer, régler, supprimer" onPress={go('/admin/paris')} />
+        <ListRow icon="analytics" title="Pronos spéciaux FIFAC" value="créer, régler, supprimer" onPress={go('/admin/paris')} />
       </ListGroup>
       <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
         Pour supprimer un commentaire ou une publication du fil : appuie sur « ⋯ » à côté.
@@ -289,7 +289,7 @@ function Dashboard() {
       </ListGroup>
 
       <ListGroup title="Jeux">
-        <ListRow icon="analytics" title="Paris des Pronos FIFAC" onPress={go('/admin/paris')} />
+        <ListRow icon="analytics" title="Pronos spéciaux FIFAC" onPress={go('/admin/paris')} />
       </ListGroup>
 
       <ListGroup title="Contenu">

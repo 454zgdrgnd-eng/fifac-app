@@ -99,7 +99,7 @@ export default function AdminParis() {
         five_id: fid,
       });
       success();
-      toast('Pari créé', 'Il est en ligne dans Jeux > Pronos FIFAC.');
+      toast('Prono créé', 'Il est en ligne dans Jeux > Pronos FIFAC.');
       setCat(null);
       setCloses('');
       reload();
@@ -225,12 +225,18 @@ export default function AdminParis() {
               )}
             </>
           )}
-          <DateField label="Fin des paris (facultatif)" value={closes} onChangeText={setCloses} preview={previewDateTime(closes)} />
-          <Button title="Mettre le pari en ligne" icon="send" onPress={create} loading={busy} disabled={!title.trim() || needsTournament} />
+          <DateField label="Fin des pronos (facultatif)" value={closes} onChangeText={setCloses} preview={previewDateTime(closes)} />
+          <Button
+            title="Mettre le prono en ligne"
+            icon="send"
+            onPress={create}
+            loading={busy}
+            disabled={!title.trim() || needsTournament}
+          />
         </Card>
       )}
 
-      <List title="À régler (paris fermés)" items={toSettle} hint="Donne la bonne réponse pour distribuer les points." />
+      <List title="À régler (pronos fermés)" items={toSettle} hint="Donne la bonne réponse pour distribuer les points." />
       <List title="Ouverts" items={open} />
       <List title="Terminés" items={done} />
     </Screen>
@@ -269,7 +275,7 @@ function List({ title, items, hint }: { title: string; items: BetView[]; hint?: 
               {BET_TEMPLATES[b.bet.category].label}
             </T>
             <T variant="small" style={{ color: C.muted }}>
-              {b.players} pari{b.players > 1 ? 's' : ''}
+              {b.players} prono{b.players > 1 ? 's' : ''}
             </T>
           </Row>
           <T style={{ fontWeight: '800' }}>{b.bet.title}</T>

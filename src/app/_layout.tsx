@@ -148,9 +148,9 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/manager/index" options={{ title: 'FIFAC Manager' }} />
           <Stack.Screen name="jeux/manager/[id]" options={{ title: 'Ligue' }} />
           <Stack.Screen name="jeux/pronos" options={{ title: 'Pronos FIFAC' }} />
-          <Stack.Screen name="jeux/pari/[id]" options={{ title: 'Pari' }} />
-          <Stack.Screen name="jeux/paris/[group]" options={{ title: 'Paris' }} />
-          <Stack.Screen name="admin/paris" options={{ title: 'Paris des Pronos' }} />
+          <Stack.Screen name="jeux/pari/[id]" options={{ title: 'Prono' }} />
+          <Stack.Screen name="jeux/paris/[group]" options={{ title: 'Pronos' }} />
+          <Stack.Screen name="admin/paris" options={{ title: 'Pronos spéciaux' }} />
           <Stack.Screen name="admin/membres" options={{ title: "Membres de l'appli" }} />
           <Stack.Screen name="admin/erreurs" options={{ title: "Rapports d'erreurs" }} />
           <Stack.Screen name="admin/convocations" options={{ title: 'Convocations' }} />

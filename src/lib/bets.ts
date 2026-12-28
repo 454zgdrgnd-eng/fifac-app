@@ -293,12 +293,12 @@ export interface BetGroup {
 
 export function groupOf(b: Bet, tournamentName: (id: string) => string | null): BetGroup {
   if (b.tournament_id)
-    return { key: `t:${b.tournament_id}`, title: `Paris · ${tournamentName(b.tournament_id) ?? 'Compétition'}`, icon: 'trophy' };
+    return { key: `t:${b.tournament_id}`, title: `Pronos · ${tournamentName(b.tournament_id) ?? 'Compétition'}`, icon: 'trophy' };
   if (b.category === 'totw') return { key: 'c:totw', title: 'Équipe de la semaine', icon: 'people' };
   if (b.category === 'potm' || b.category === 'gotm') return { key: 'c:month', title: 'Joueurs du mois', icon: 'star' };
   if (b.category === 'ballon' || b.category === 'soulier' || b.category === 'yashin')
     return { key: 'c:season', title: 'Trophées de la saison', icon: 'medal' };
-  return { key: 'c:other', title: 'Autres paris', icon: 'help-circle' };
+  return { key: 'c:other', title: 'Autres pronos', icon: 'help-circle' };
 }
 
 export interface PlayerChoice {
@@ -438,12 +438,12 @@ export async function getBet(id: string) {
 /** Valider son pari : définitif, on ne peut plus le changer ensuite. */
 export async function placeBet(bet: Bet, picks: string[]) {
   const me = await backend.userId();
-  if (!me) throw new FriendlyError('Connecte-toi pour parier.');
-  if (!betIsOpen(bet)) throw new FriendlyError('Trop tard, les paris sont fermés.');
+  if (!me) throw new FriendlyError('Connecte-toi pour jouer.');
+  if (!betIsOpen(bet)) throw new FriendlyError('Trop tard, les pronos sont fermés.');
   const uniq = [...new Set(picks)];
   if (uniq.length !== bet.pick_count) throw new FriendlyError(`Choisis ${bet.pick_count} réponse${bet.pick_count > 1 ? 's' : ''}.`);
   const mine = await backend.list<BetEntry>('bet_entries', { eq: { bet_id: bet.id, user_id: me } });
-  if (mine.length) throw new FriendlyError('Tu as déjà validé ce pari : il ne peut plus être changé.');
+  if (mine.length) throw new FriendlyError('Tu as déjà validé ce prono : il ne peut plus être changé.');
   const careers = await getCareersCached().catch(() => [] as Career[]);
   await backend.insert('bet_entries', {
     bet_id: bet.id,
@@ -457,7 +457,7 @@ export async function placeBet(bet: Bet, picks: string[]) {
 /* ---------- Président ---------- */
 
 export async function createBet(b: Omit<Bet, 'id' | 'status' | 'answer' | 'created_at'>) {
-  if (!b.title.trim()) throw new FriendlyError('Donne un titre au pari.');
+  if (!b.title.trim()) throw new FriendlyError('Donne un titre au prono.');
   if (b.kind !== 'players' && (!b.options || b.options.length < 2)) throw new FriendlyError('Ajoute au moins 2 choix.');
   if (b.pick_count < 1) throw new FriendlyError('Au moins 1 choix à faire.');
   if (b.kind !== 'players' && b.options && b.options.length <= b.pick_count)

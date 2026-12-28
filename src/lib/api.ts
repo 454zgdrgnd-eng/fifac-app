@@ -177,10 +177,20 @@ export async function linkHistory(userId: string, first: string, last: string): 
     ...weekly.flatMap((w) => w.players.map((p) => p.name)),
     ...monthly.map((m) => m.name),
   ];
-  if (!names.some((n) => n && normName(n) === key)) return null;
-  if (profiles.some((p) => p.id !== userId && p.player_key === key)) return null;
-  await backend.update('profiles', userId, { player_key: key });
-  return key;
+  let found: string | null = names.some((n) => n && normName(n) === key) ? key : null;
+  if (!found) {
+    // Nom corrigé par le Président sur la carte d'un joueur de l'historique (ex. faute de frappe à l'époque) :
+    // on retrouve le joueur par le nom de sa carte
+    const cards = await backend
+      .list<{ id: string; name: string | null }>('player_cards', { columns: 'id,name' })
+      .catch(() => [] as { id: string; name: string | null }[]);
+    const card = cards.find((c) => c.id.startsWith('n:') && !!c.name && normName(c.name) === key);
+    if (card) found = card.id.slice(2);
+  }
+  if (!found) return null;
+  if (profiles.some((p) => p.id !== userId && p.player_key === found)) return null;
+  await backend.update('profiles', userId, { player_key: found });
+  return found;
 }
 
 let linkTried = false;

@@ -464,6 +464,8 @@ export function findCareer(careers: Career[], p: { name: string; profile_id?: st
 
 /** Pseudo à afficher à côté du prénom et du nom, s'il est différent. */
 export function nickOf(c: Career): string | null {
+  // Joueur de l'historique sans compte : pas de pseudo (sinon on verrait l'ancien nom des feuilles de match)
+  if (c.profile.id.startsWith('n:')) return null;
   const nick = c.profile.pseudo?.trim();
   return nick && normName(nick) !== normName(c.cardName) ? nick : null;
 }

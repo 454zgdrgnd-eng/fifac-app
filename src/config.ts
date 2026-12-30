@@ -33,7 +33,7 @@ export const PAY_DEFAULTS = {
 
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 /** Lien de l'app sur l'App Store (à remplir une fois publiée). */
-export const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL ?? '';
+export const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/fifac/id6848370566';
 
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
 

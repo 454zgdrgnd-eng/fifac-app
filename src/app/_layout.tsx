@@ -137,6 +137,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/historique" options={{ title: 'Historique' }} />
           <Stack.Screen name="admin/course-trophees" options={{ title: 'Course aux trophées' }} />
           <Stack.Screen name="photo/likes/[id]" options={{ title: "J'aime" }} />
+          <Stack.Screen name="article/likes/[id]" options={{ title: "J'aime" }} />
           <Stack.Screen name="admin/cartes-speciales/index" options={{ title: 'Cartes FIFAC' }} />
           <Stack.Screen name="admin/cartes-speciales/[type]" options={{ title: 'Donner une carte' }} />
           <Stack.Screen name="admin/moderation" options={{ title: 'Signalements' }} />

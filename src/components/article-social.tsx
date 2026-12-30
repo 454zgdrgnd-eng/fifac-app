@@ -9,7 +9,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useNames } from '@/hooks/use-names';
 import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
-import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, type CommentView } from '@/lib/social';
+import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, unhideAll, type CommentView } from '@/lib/social';
 import { Face } from './face';
 import { MentionInput, MentionText } from './mention';
 import { Button, Row } from './ui';
@@ -110,17 +110,26 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
   return (
     <View style={{ gap: S.md }}>
       <View style={styles.bar}>
-        <Pressable onPress={like} hitSlop={8} style={styles.action}>
-          <Ionicons name={s?.likedByMe ? 'heart' : 'heart-outline'} size={24} color={s?.likedByMe ? C.live : C.text} />
-          <Text style={styles.count}>{s?.likes ?? 0}</Text>
-        </Pressable>
+        <View style={styles.action}>
+          <Pressable onPress={like} hitSlop={8} accessibilityLabel={s?.likedByMe ? "Retirer mon j'aime" : "J'aime"}>
+            <Ionicons name={s?.likedByMe ? 'heart' : 'heart-outline'} size={24} color={s?.likedByMe ? C.live : C.text} />
+          </Pressable>
+          {/* Toucher le nombre : voir qui a aimé */}
+          <Pressable
+            hitSlop={8}
+            disabled={!s?.likes}
+            accessibilityLabel="Voir qui a aimé"
+            onPress={() => router.push({ pathname: '/article/likes/[id]', params: { id: articleId } })}>
+            <Text style={styles.count}>{s?.likes ?? 0}</Text>
+          </Pressable>
+        </View>
         <Pressable onPress={() => collapsible && setOpen(!open)} hitSlop={8} style={styles.action} disabled={!collapsible}>
           <Ionicons
             name={open && collapsible ? 'chatbubble' : 'chatbubble-outline'}
             size={22}
             color={open && collapsible ? C.gold : C.text}
           />
-          <Text style={styles.count}>{s?.comments.length ?? 0}</Text>
+          <Text style={styles.count}>{(s?.comments.length ?? 0) + (s?.hiddenComments ?? 0)}</Text>
         </Pressable>
         {collapsible && !open && (s?.comments.length ?? 0) > 0 && (
           <Pressable onPress={() => setOpen(true)} hitSlop={8}>
@@ -149,6 +158,20 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
               </View>
             </View>
           ))}
+
+          {!!s?.hiddenComments && (
+            <Pressable
+              hitSlop={8}
+              onPress={async () => {
+                await unhideAll();
+                social.reload();
+              }}>
+              <Text style={styles.time}>
+                {s.hiddenComments === 1 ? '1 commentaire masqué' : `${s.hiddenComments} commentaires masqués`} (membres que tu as masqués) ·{' '}
+                <Text style={{ color: C.gold, fontWeight: '700' }}>Réafficher</Text>
+              </Text>
+            </Pressable>
+          )}
 
           {canPost ? (
             <View style={styles.inputRow}>

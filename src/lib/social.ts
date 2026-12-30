@@ -12,14 +12,17 @@ export interface ArticleSocial {
   likes: number;
   likedByMe: boolean;
   comments: CommentView[];
+  /** Commentaires de membres que l'utilisateur a masqués (comptés dans le total mais pas affichés). */
+  hiddenComments: number;
 }
 
-const HIDDEN_KEY = 'fifac.hidden_users';
+/** Liste propre à chaque compte : changer de compte sur le même téléphone ne garde pas les masquages de l'autre. */
+const hiddenKey = async () => `fifac.hidden_users.${(await backend.userId().catch(() => null)) ?? 'invite'}`;
 
-/** Joueurs masqués par l'utilisateur (sur ce téléphone). */
+/** Joueurs masqués par l'utilisateur (sur ce téléphone, pour ce compte). */
 export async function hiddenUsers(): Promise<string[]> {
   try {
-    return JSON.parse((await AsyncStorage.getItem(HIDDEN_KEY)) ?? '[]');
+    return JSON.parse((await AsyncStorage.getItem(await hiddenKey())) ?? '[]');
   } catch {
     return [];
   }
@@ -27,11 +30,11 @@ export async function hiddenUsers(): Promise<string[]> {
 
 export async function hideUser(userId: string) {
   const list = await hiddenUsers();
-  if (!list.includes(userId)) await AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...list, userId]));
+  if (!list.includes(userId)) await AsyncStorage.setItem(await hiddenKey(), JSON.stringify([...list, userId]));
 }
 
 export async function unhideAll() {
-  await AsyncStorage.removeItem(HIDDEN_KEY);
+  await AsyncStorage.removeItem(await hiddenKey());
 }
 
 export async function getArticleSocial(articleId: string): Promise<ArticleSocial> {
@@ -45,10 +48,31 @@ export async function getArticleSocial(articleId: string): Promise<ArticleSocial
   return {
     likes: likes.length,
     likedByMe: !!me && likes.some((l) => l.user_id === me),
+    hiddenComments: comments.filter((c) => hidden.includes(c.user_id)).length,
     comments: comments
       .filter((c) => !hidden.includes(c.user_id))
       .map((c) => ({ ...c, pseudo: profiles.find((p) => p.id === c.user_id)?.pseudo ?? 'Joueur' })),
   };
+}
+
+/** Qui a aimé un article du Journal, le plus récent d'abord. */
+export async function getArticleLikers(articleId: string) {
+  const [likes, profiles, hidden] = await Promise.all([
+    backend.list<ArticleLike>('article_likes', { eq: { article_id: articleId } }),
+    backend.list<Profile>('profiles'),
+    hiddenUsers(),
+  ]);
+  // Import à la demande : career dépend déjà (indirectement) de ce fichier
+  const { findCareer, getCareersCached } = await import('./career');
+  const careers = await getCareersCached().catch(() => []);
+  const nameOf = (pseudo: string, userId: string) => findCareer(careers, { name: pseudo, profile_id: userId })?.cardName ?? pseudo;
+  return likes
+    .filter((l) => !hidden.includes(l.user_id))
+    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    .map((l) => {
+      const pseudo = profiles.find((x) => x.id === l.user_id)?.pseudo ?? 'Joueur';
+      return { id: l.user_id, pseudo, name: nameOf(pseudo, l.user_id) };
+    });
 }
 
 /** Compteurs pour la liste du Journal. */

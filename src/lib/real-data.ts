@@ -749,6 +749,7 @@ export function createRealDb(): DemoDb {
     admins: [],
     fives: [],
     five_signups: [],
+    member_activity: [],
     five_payments: [],
     five_ratings: [],
     predictions: [],

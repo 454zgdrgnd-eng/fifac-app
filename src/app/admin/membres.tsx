@@ -15,7 +15,7 @@ import { getPhones } from '@/lib/phone';
 import type { AdminRow, Identity, Member, Profile, Tournament, TournamentReferee } from '@/lib/types';
 import { MemberName } from '@/components/member-name';
 
-type Filter = 'tous' | 'semaine' | 'sans_code';
+type Filter = 'tous' | 'semaine' | 'sans_code' | 'inactifs';
 
 interface MemberRow {
   id: string;
@@ -27,10 +27,11 @@ interface MemberRow {
   linked: boolean; // relié à son palmarès d'avant l'appli
   recent: boolean; // arrivé ces 7 derniers jours
   phone: string | null; // privé : visible seulement par le Président
+  lastSeen: string | null; // dernière ouverture de l'appli (privé : Président seul)
 }
 
 async function getMembers(): Promise<MemberRow[]> {
-  const [profiles, members, ids, admins, refs, careers, phones, tournaments] = await Promise.all([
+  const [profiles, members, ids, admins, refs, careers, phones, tournaments, activity] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Member>('members').catch(() => [] as Member[]),
     backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
@@ -39,6 +40,7 @@ async function getMembers(): Promise<MemberRow[]> {
     getCareers(),
     getPhones(),
     backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
+    backend.list<{ id: string; last_seen_at: string }>('member_activity').catch(() => [] as { id: string; last_seen_at: string }[]),
   ]);
   const weekAgo = Date.now() - 7 * 86_400_000;
   return profiles
@@ -55,9 +57,25 @@ async function getMembers(): Promise<MemberRow[]> {
         referee: refs.some((r) => r.profile_id === p.id && tournaments.some((t) => t.id === r.tournament_id)),
         linked: !!p.player_key,
         phone: phones.find((x) => x.id === p.id)?.phone ?? null,
+        lastSeen: activity.find((a) => a.id === p.id)?.last_seen_at ?? null,
       };
     })
     .sort((a, b) => (b.joinedAt ?? '').localeCompare(a.joinedAt ?? '') || a.name.localeCompare(b.name, 'fr'));
+}
+
+const INACTIVE_DAYS = 30;
+const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000) : null);
+const isInactive = (m: MemberRow) => !m.admin && (daysSince(m.lastSeen) ?? INACTIVE_DAYS) >= INACTIVE_DAYS;
+
+/** « Actif aujourd'hui », « Actif hier », « Il y a 5 jours », « Il y a 2 mois »… */
+function seenLabel(iso: string | null) {
+  const d = daysSince(iso);
+  if (d === null) return 'Pas encore d’activité enregistrée';
+  if (d <= 0) return 'Actif aujourd’hui';
+  if (d === 1) return 'Actif hier';
+  if (d < 30) return `Actif il y a ${d} jours`;
+  const m = Math.floor(d / 30);
+  return m < 12 ? `Actif il y a ${m} mois` : 'Actif il y a plus d’un an';
 }
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -72,10 +90,15 @@ export default function AdminMembres() {
 
   const thisWeek = data.filter((m) => m.recent).length;
   const noCode = data.filter((m) => !m.joinedAt && !m.admin).length;
+  const inactive = data.filter(isInactive).length;
   const nq = normName(q);
   const rows = data
     .filter((m) => !nq || normName(`${m.name} ${m.pseudo}`).includes(nq))
-    .filter((m) => (filter === 'semaine' ? m.recent : filter === 'sans_code' ? !m.joinedAt && !m.admin : true));
+    .filter((m) =>
+      filter === 'semaine' ? m.recent : filter === 'sans_code' ? !m.joinedAt && !m.admin : filter === 'inactifs' ? isInactive(m) : true,
+    )
+    // Inactifs : ceux qui n'ont pas ouvert l'appli depuis le plus longtemps en premier
+    .sort((a, b) => (filter === 'inactifs' ? (a.lastSeen ?? '').localeCompare(b.lastSeen ?? '') : 0));
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
@@ -98,6 +121,7 @@ export default function AdminMembres() {
           { value: 'tous', label: 'Tous' },
           { value: 'semaine', label: 'Nouveaux (7 jours)' },
           { value: 'sans_code', label: 'Code pas entré' },
+          { value: 'inactifs', label: `Inactifs (${inactive})` },
         ]}
       />
       <Card style={{ gap: 0, paddingVertical: S.xs }}>
@@ -112,6 +136,7 @@ export default function AdminMembres() {
                   {m.joinedAt ? `A rejoint le ${fmt(m.joinedAt)}` : m.admin ? 'Organisateur' : "N'a pas encore entré le code"}
                 </Text>
                 <Text style={styles.sub}>{m.phone ? `📱 ${m.phone}` : '📱 Pas encore de numéro'}</Text>
+                <Text style={[styles.sub, isInactive(m) && { color: C.faint }]}>🕒 {seenLabel(m.lastSeen)}</Text>
                 <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                   {m.admin && <Badge text="Président / admin 🪖" gold />}
                   {m.referee && <Badge text="Arbitre" />}

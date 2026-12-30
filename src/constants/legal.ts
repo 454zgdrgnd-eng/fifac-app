@@ -5,7 +5,7 @@ export interface LegalSection {
   paragraphs: string[];
 }
 
-export const LEGAL_UPDATED = '28 décembre 2026';
+export const LEGAL_UPDATED = '30 décembre 2026';
 
 export const RULES: LegalSection[] = [
   {
@@ -60,6 +60,7 @@ export const PRIVACY: LegalSection[] = [
       "Tes réponses aux convocations de la sélection (présent ou non), et le motif éventuel d'un refus.",
       "Si tu les acceptes, un identifiant de notifications pour t'envoyer les alertes de l'appli.",
       "En cas de bug, un rapport technique (message d'erreur, écran, type de téléphone, version de l'appli), relié à ton compte, pour corriger le problème. Il ne contient ni tes photos ni tes messages.",
+      "La date de ta dernière ouverture de l'appli, pour que le président sache qui est actif. Seule la plus récente est gardée, et elle est effacée avec ton compte.",
       "Si tu l'autorises, l'appli ajoute à ton calendrier les tournois et fives auxquels tu t'inscris. Elle ne lit pas ton calendrier.",
     ],
   },
@@ -72,7 +73,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Qui peut les voir',
     paragraphs: [
-      "Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone, le statut de tes paiements et le motif d'un refus de convocation ne sont visibles que par toi et par le président de la FIFAC. Les autres membres voient seulement si tu as confirmé ou décliné une convocation. Les rapports de bugs ne sont lus que par le président.",
+      "Les membres de la FIFAC voient ton pseudo, ta photo, ta carte, tes publications et tes résultats. Ton e-mail, ton téléphone, le statut de tes paiements et le motif d'un refus de convocation ne sont visibles que par toi et par le président de la FIFAC. Les autres membres voient seulement si tu as confirmé ou décliné une convocation. Les rapports de bugs et la date de ta dernière ouverture de l'appli ne sont vus que par le président.",
       "Tes pronos restent cachés jusqu'au début du match ou à la fermeture du prono.",
     ],
   },

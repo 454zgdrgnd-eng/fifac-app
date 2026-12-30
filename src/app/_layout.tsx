@@ -15,6 +15,7 @@ import { backend } from '@/lib/backend';
 import { trimOldCutouts } from '@/lib/player-photo';
 import { installErrorReporting, reportError, setCurrentScreen } from '@/lib/error-report';
 import { claimPresidencyIfEmpty } from '@/lib/president';
+import '@/lib/activity';
 
 // Les bugs chez les membres remontent au président (Espace président > Rapports d'erreurs)
 installErrorReporting();

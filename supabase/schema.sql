@@ -3087,3 +3087,35 @@ begin
   end if;
   raise exception 'Ce nom ne correspond pas à ton identité.';
 end $$;
+
+-- FIFAC · 30 décembre 2026 : dernière activité des membres
+-- À chaque ouverture de l'appli, l'heure est notée (au plus une fois toutes les 10 minutes).
+-- Seul le Président la lit (Espace président > Membres). Le membre ne peut que mettre à jour la sienne,
+-- via la fonction touch_activity(). La ligne disparaît avec le compte.
+-- Le fichier peut être relancé sans risque.
+
+create table if not exists public.member_activity (
+  id uuid primary key references auth.users (id) on delete cascade,
+  last_seen_at timestamptz not null default now()
+);
+
+alter table public.member_activity enable row level security;
+
+drop policy if exists "activite lue par le president" on public.member_activity;
+create policy "activite lue par le president" on public.member_activity
+  for select using (public.is_admin());
+
+-- Aucune écriture directe : seulement par la fonction ci-dessous, pour soi-même
+revoke insert, update, delete on public.member_activity from anon, authenticated;
+
+create or replace function public.touch_activity() returns void
+language sql security definer set search_path = public as $$
+  insert into public.member_activity (id, last_seen_at)
+  select auth.uid(), now()
+  where auth.uid() is not null
+  on conflict (id) do update set last_seen_at = excluded.last_seen_at
+  where public.member_activity.last_seen_at < now() - interval '5 minutes';
+$$;
+
+revoke all on function public.touch_activity() from public, anon;
+grant execute on function public.touch_activity() to authenticated;

@@ -75,6 +75,7 @@ export interface DemoDb {
   admins: AdminRow[];
   fives: Five[];
   five_signups: FiveSignup[];
+  member_activity: { id: string; last_seen_at: string }[];
   five_payments: FivePayment[];
   five_ratings: FiveRating[];
   predictions: Prediction[];
@@ -724,6 +725,7 @@ export function createDemoDb(): DemoDb {
         status: 'ouvert',
       },
     ],
+    member_activity: [],
     five_signups: [
       ...pastSignups,
       ...['prof-karim', 'prof-hadi', 'prof-rayane', 'prof-moussa', 'prof-yassine'].map((u, i) => ({

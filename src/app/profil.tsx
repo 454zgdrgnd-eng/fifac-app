@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 
 import { CareerView } from '@/components/career-view';
 import { MySeason } from '@/components/my-season';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
-import { DEMO_MODE, REVIEW_EMAIL } from '@/config';
+import { CONTACT_EMAIL, DEMO_MODE, REVIEW_EMAIL } from '@/config';
 import { C, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -22,6 +22,17 @@ import { enablePush } from '@/lib/push';
 import { POSITIONS, type Position } from '@/lib/types';
 import { isValidPhone, savePhone } from '@/lib/phone';
 import { cleanBirthday, showBirthday } from '@/lib/birthday';
+
+/** Ouvre un e-mail tout prêt pour demander un code d'invitation à la FIFAC. */
+function askInviteCode() {
+  const subject = encodeURIComponent("Demande de code d'invitation FIFAC");
+  const body = encodeURIComponent(
+    "Salam la FIFAC,\n\nJ'aimerais rejoindre la communauté sur l'appli. Pouvez-vous m'envoyer un code d'invitation ?\n\nPrénom et nom :\nTéléphone :\n\nMerci !",
+  );
+  Linking.openURL(`mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`).catch(() =>
+    toast('E-mail', `Écris à ${CONTACT_EMAIL} pour demander ton code.`),
+  );
+}
 
 export default function ProfilTab() {
   const me = useLoad(getMe);
@@ -211,6 +222,12 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
             <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
               L&apos;appli est réservée à la communauté FIFAC.
             </T>
+            {/* Quelqu'un qui a trouvé l'appli sur l'App Store sans code : il peut le demander en un geste */}
+            <Pressable onPress={askInviteCode} hitSlop={8} accessibilityRole="link">
+              <T variant="small" style={{ color: C.gold, fontWeight: '700' }}>
+                Pas de code ? Demande-le à la FIFAC ›
+              </T>
+            </Pressable>
           </>
         )}
         <Row>

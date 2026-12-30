@@ -33,6 +33,8 @@ export const PAY_DEFAULTS = {
 
 /** Lien de la politique de confidentialité (obligatoire pour l'App Store). */
 /** Lien de l'app sur l'App Store (à remplir une fois publiée). */
+/** Contact de la FIFAC (demande de code d'invitation, données personnelles…). */
+export const CONTACT_EMAIL = 'Lafifac1@gmail.com';
 export const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/fifac/id6848370566';
 
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';

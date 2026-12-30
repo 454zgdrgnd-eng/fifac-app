@@ -9,7 +9,7 @@ import { Button, Card, Chips, Empty, Field, Loading, Row, Screen, T } from '@/co
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
-import { getCareersCached, officialName, type Career } from '@/lib/career';
+import { findCareer, getCareersCached, officialName, type Career } from '@/lib/career';
 import { normName } from '@/lib/names';
 import { getPhones, isValidPhone, openWhatsApp, relanceMessage, withArticle } from '@/lib/phone';
 import { addManualRegistration, fmtEuros, fmtPrice, getTournaments, priceAmount } from '@/lib/api';
@@ -88,6 +88,7 @@ export default function AdminInscriptions() {
   const [newName, setNewName] = useState('');
   const [newProfile, setNewProfile] = useState<string | null>(null);
   const [newPhone, setNewPhone] = useState('');
+  const [autoPhone, setAutoPhone] = useState(false);
   const [newPaid, setNewPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [relance, setRelance] = useState(false);
@@ -116,9 +117,14 @@ export default function AdminInscriptions() {
   // Inscrits importés (nom seulement) : on retrouve leur compte par le prénom et le nom, puis le numéro de leur profil
   const phoneByName = (name: string) => {
     const k = normName(name);
-    const id = base.data!.identities.find((i) => normName(`${i.first_name} ${i.last_name}`) === k)?.id;
-    return id ? phoneOf(id) : undefined;
+    const id =
+      base.data!.identities.find((i) => normName(`${i.first_name} ${i.last_name}`) === k)?.id ??
+      // sinon par son nom officiel (carte), son pseudo ou son ancien nom
+      findCareer(base.data!.careers, { name })?.profile.id;
+    return id && !id.startsWith('n:') ? phoneOf(id) : undefined;
   };
+  // Ajout à la main : numéro repris tout seul du compte du joueur
+  const phoneFor = (name: string, pid: string | null) => (pid && !pid.startsWith('n:') ? phoneOf(pid) : undefined) ?? phoneByName(name);
   // Relance WhatsApp : message déjà écrit, il reste à appuyer sur Envoyer
   const price = fmtPrice(ev?.price);
   const whatsapp = (l: Line) => {
@@ -155,7 +161,7 @@ export default function AdminInscriptions() {
             // Nom corrigé par le Président (nom de la carte) plutôt que celui tapé à l'inscription
             name: officialName(base.data!.careers, r.full_name, r.user_id),
             paid: !!r.paid,
-            phone: [r.phone, phoneOf(r.user_id ?? null), phoneByName(r.full_name)].find((x) => !!x && isValidPhone(x)),
+            phone: [r.phone, phoneOf(r.user_id ?? null), phoneByName(r.full_name)].find((x): x is string => !!x && isValidPhone(x)),
             note: r.manual ? 'Ajouté par le président' : r.message,
             // Places limitées : au-delà, liste d'attente (le premier passe automatiquement si quelqu'un est retiré)
             waiting: !!ev?.capacity && i >= ev.capacity,
@@ -182,11 +188,12 @@ export default function AdminInscriptions() {
     try {
       if (ev.kind === 'five')
         await addManualFiveSignup(ev.id, newName, newProfile && !newProfile.startsWith('n:') ? newProfile : null, newPaid);
-      else await addManualRegistration(ev.id, newName, newPhone, newPaid);
+      else await addManualRegistration(ev.id, newName, newPhone, newPaid, newProfile);
       toast('Inscrit ajouté', `${newName.trim()} est dans la liste.`);
       setNewName('');
       setNewProfile(null);
       setNewPhone('');
+      setAutoPhone(false);
       setNewPaid(false);
       setAdding(false);
       reload();
@@ -285,16 +292,29 @@ export default function AdminInscriptions() {
             onChange={(n, pid) => {
               setNewName(n);
               setNewProfile(pid);
+              const tel = phoneFor(n, pid);
+              setNewPhone(tel ?? '');
+              setAutoPhone(!!tel);
             }}
           />
           {ev?.kind === 'tournoi' && (
-            <Field
-              label="Téléphone (facultatif)"
-              value={newPhone}
-              onChangeText={setNewPhone}
-              keyboardType="phone-pad"
-              placeholder="06 12 34 56 78"
-            />
+            <>
+              <Field
+                label="Téléphone (facultatif)"
+                value={newPhone}
+                onChangeText={(t) => {
+                  setNewPhone(t);
+                  setAutoPhone(false);
+                }}
+                keyboardType="phone-pad"
+                placeholder="06 12 34 56 78"
+              />
+              {autoPhone && !!newPhone && (
+                <T variant="small" style={{ color: C.green, marginTop: -S.sm }}>
+                  📱 Numéro repris de son compte
+                </T>
+              )}
+            </>
           )}
           {!!ev?.price && (
             <Pressable

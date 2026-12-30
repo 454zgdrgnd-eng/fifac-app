@@ -101,7 +101,7 @@ export interface Registration {
   id: string;
   tournament_id: string;
   full_name: string;
-  phone: string;
+  phone: string | null;
   position: Position | null;
   message: string | null;
   created_at: string;

@@ -286,22 +286,37 @@ export async function getMyRegistrations(): Promise<Registration[]> {
   return [...mine, ...byName.filter((r) => !mine.some((m) => m.tournament_id === r.tournament_id))];
 }
 
-/** Président : inscription ajoutée à la main (quelqu'un sans compte, ou inscrit par téléphone). */
-export async function addManualRegistration(tournamentId: string, fullName: string, phone: string, paid: boolean) {
+/**
+ * Président : inscription ajoutée à la main (quelqu'un sans compte, ou inscrit par téléphone).
+ * Si le joueur a un compte, l'inscription lui est reliée (il la voit dans l'appli) et son numéro est repris tout seul.
+ */
+export async function addManualRegistration(
+  tournamentId: string,
+  fullName: string,
+  phone: string,
+  paid: boolean,
+  profileId?: string | null,
+) {
   if (fullName.trim().length < 2) throw new FriendlyError('Écris le prénom et le nom.');
-  unarchiveNames([{ name: fullName }]); // inscrit à une compétition : il sort des archives
+  const account = profileId && !profileId.startsWith('n:') ? profileId : null;
   const all = await backend.list<Registration>('registrations', { eq: { tournament_id: tournamentId } });
-  if (all.some((r) => r.full_name.trim().toLowerCase() === fullName.trim().toLowerCase()))
+  if (all.some((r) => r.full_name.trim().toLowerCase() === fullName.trim().toLowerCase() || (account && r.user_id === account)))
     throw new FriendlyError(`${fullName.trim()} est déjà inscrit.`);
+  let tel = phone.trim();
+  if (!tel && account) {
+    const phones = await backend.list<{ id: string; phone: string }>('profile_phones', { eq: { id: account } }).catch(() => []);
+    tel = phones[0]?.phone ?? '';
+  }
+  unarchiveNames([{ name: fullName, profile_id: account }]); // inscrit à une compétition : il sort des archives
   await backend.insert('registrations', {
     tournament_id: tournamentId,
     full_name: fullName.trim(),
-    phone: phone.trim(),
+    phone: tel || null,
     position: null,
     message: null,
     paid,
     manual: true,
-    user_id: null,
+    user_id: account,
   });
 }
 

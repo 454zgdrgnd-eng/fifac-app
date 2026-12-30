@@ -3119,3 +3119,10 @@ $$;
 
 revoke all on function public.touch_activity() from public, anon;
 grant execute on function public.touch_activity() to authenticated;
+
+-- Inscription ajoutée à la main par le Président : le téléphone devient facultatif
+-- (il est repris tout seul du compte du joueur quand il en a un)
+alter table public.registrations alter column phone drop not null;
+alter table public.registrations drop constraint if exists registrations_phone_check;
+alter table public.registrations add constraint registrations_phone_check
+  check (phone is null or char_length(phone) between 8 and 25);

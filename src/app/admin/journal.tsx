@@ -23,13 +23,29 @@ export default function AdminJournal() {
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [step, setStep] = useState('');
   if (!ok) return <Loading />;
 
   const pick = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+    // Un PDF rangé dans iCloud est d'abord téléchargé par l'iPhone : on montre que ça avance
+    setPicking(true);
+    let r: DocumentPicker.DocumentPickerResult;
+    try {
+      r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+    } catch (e) {
+      setPicking(false);
+      return toast('PDF', e instanceof Error ? e.message : "Impossible d'ouvrir ce fichier.");
+    }
+    setPicking(false);
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     if (a.size && a.size > 50 * 1024 * 1024) return toast('Fichier trop lourd', 'Le PDF doit faire moins de 50 Mo.');
+    if (a.size && a.size > 20 * 1024 * 1024)
+      toast(
+        'PDF lourd',
+        `${Math.round(a.size / 1024 / 1024)} Mo : l'envoi peut prendre un moment. Si possible, exporte-le en qualité réduite.`,
+      );
     setFile({ uri: a.uri, name: a.name, size: a.size });
     if (!title.trim())
       setTitle(
@@ -45,7 +61,9 @@ export default function AdminJournal() {
     if (!file || title.trim().length < 2) return;
     setBusy(true);
     try {
+      setStep('Envoi du PDF…');
       const url = await backend.upload('journal', `une-${Date.now()}.pdf`, file.uri, 'application/pdf');
+      setStep('Préparation des pages…');
       // Les pages en images : la une s'ouvre directement, page après page, comme les autres
       const pages = await pdfToPages(file.uri);
       await backend.insert('articles', {
@@ -67,6 +85,7 @@ export default function AdminJournal() {
       toast('Erreur', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      setStep('');
     }
   };
 
@@ -74,11 +93,18 @@ export default function AdminJournal() {
     <Screen>
       <Card style={{ gap: S.md }}>
         <Button
-          title={file ? file.name : 'Importer le PDF de la une'}
+          title={picking ? 'Ouverture du PDF…' : file ? file.name : 'Importer le PDF de la une'}
           icon={file ? 'document-text' : 'cloud-upload-outline'}
           variant={file ? 'ghost' : 'gold'}
           onPress={pick}
+          loading={picking}
+          disabled={busy}
         />
+        {picking && (
+          <T variant="small" style={{ color: C.muted }}>
+            Si le PDF est dans iCloud, l&apos;iPhone le télécharge d&apos;abord : ça peut prendre quelques secondes.
+          </T>
+        )}
         {file && (
           <>
             <Field label="Titre" value={title} onChangeText={setTitle} placeholder="Le titre de la une" />
@@ -103,7 +129,7 @@ export default function AdminJournal() {
               </>
             )}
             <Button
-              title={busy ? 'Envoi…' : 'Publier à la une'}
+              title={busy ? step || 'Envoi…' : 'Publier à la une'}
               icon="send"
               onPress={publish}
               loading={busy}

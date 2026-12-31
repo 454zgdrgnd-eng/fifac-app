@@ -319,6 +319,7 @@ function Dashboard() {
           value={d?.members ? `${d.members} comptes` : 'carte, compte, droits'}
           onPress={go('/admin/cartes')}
         />
+        <ListRow icon="pulse" title="Activité des membres" value="dernière visite, inactifs" onPress={go('/admin/membres')} />
         <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
         <ListRow icon="pause-circle" title="Trêve" value={null} onPress={go('/admin/treve')} />
         <ListRow icon="key" title="Code d'invitation" value={d?.code || null} onPress={go('/admin/invitation')} />

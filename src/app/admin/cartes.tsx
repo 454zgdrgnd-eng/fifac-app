@@ -9,15 +9,16 @@ import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { archivePlayers, getArchived, unarchivePlayers } from '@/lib/archive';
-import { getCareers, nickOf, playersOnly, syncCardNames, type Career } from '@/lib/career';
+import { getCareers, nickOf, syncCardNames, type Career } from '@/lib/career';
 
 /** Espace président : tous les joueurs (avec ou sans compte) et la photo de leur carte. Seul le président la change. */
 export default function AdminCartes() {
   const ok = useAdminGuard();
   const { data } = useLoad(async () => {
-    const careers = playersOnly(await getCareers()); // les supporters n'ont pas de carte
+    // Tout le monde, supporters et arbitres compris (avec leur statut à droite)
+    const careers = await getCareers();
     // Fige le prénom et le nom des nouveaux inscrits sur leur carte, pour que tout le monde voie la même
-    return (await syncCardNames(careers).catch(() => 0)) ? playersOnly(await getCareers()) : careers;
+    return (await syncCardNames(careers).catch(() => 0)) ? getCareers() : careers;
   });
   const archived = useLoad(() => getArchived(true));
   const [q, setQ] = useState('');
@@ -87,7 +88,7 @@ export default function AdminCartes() {
           <ListRow
             key={c.profile.id}
             title={c.cardName}
-            value={picking ? null : nickOf(c)}
+            value={picking ? null : c.supporter ? 'Supporter 💛' : c.referee ? 'Arbitre 🟨' : nickOf(c)}
             onPress={() =>
               picking ? toggle(c.profile.id) : router.push({ pathname: '/admin/carte/[key]', params: { key: c.profile.id } })
             }

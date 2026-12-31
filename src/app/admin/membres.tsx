@@ -26,6 +26,7 @@ interface MemberRow {
   referee: boolean;
   linked: boolean; // relié à son palmarès d'avant l'appli
   supporter: boolean; // membre qui ne joue pas (pas de carte)
+  refStatus: boolean; // statut arbitre (carte Arbitre au lieu de la carte or)
   recent: boolean; // arrivé ces 7 derniers jours
   phone: string | null; // privé : visible seulement par le Président
   lastSeen: string | null; // dernière ouverture de l'appli (privé : Président seul)
@@ -58,6 +59,7 @@ async function getMembers(): Promise<MemberRow[]> {
         referee: refs.some((r) => r.profile_id === p.id && tournaments.some((t) => t.id === r.tournament_id)),
         linked: !!p.player_key,
         supporter: !!careers.find((c) => c.profile.id === p.id)?.supporter,
+        refStatus: !!careers.find((c) => c.profile.id === p.id)?.referee,
         phone: phones.find((x) => x.id === p.id)?.phone ?? null,
         lastSeen: activity.find((a) => a.id === p.id)?.last_seen_at ?? null,
       };
@@ -144,6 +146,7 @@ export default function AdminMembres() {
                   {m.referee && <Badge text="Arbitre" />}
                   {m.linked && <Badge text="Palmarès relié" />}
                   {m.supporter && <Badge text="Supporter 💛" />}
+                  {m.refStatus && !m.referee && <Badge text="Arbitre 🟨" />}
                 </Row>
               </View>
               <Ionicons name="chevron-forward" size={18} color={C.faint} />

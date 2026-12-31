@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { CardValuesEditor, fromValues, toValues } from '@/components/card-values';
 import { CareerCard } from '@/components/fut-card';
 import { PalmaresBox } from '@/components/palmares-link';
-import { Button, Card, Chips, Field, Loading, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Chips, Field, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -233,28 +233,40 @@ function Editor({
             }}
           />
           {!isMe && (
-            <Button
-              title={c.supporter ? 'Repasser en Joueur (avec carte)' : 'Passer en Supporter (sans carte)'}
-              icon={c.supporter ? 'football-outline' : 'heart-outline'}
-              variant="ghost"
-              onPress={() =>
-                confirm(
-                  c.supporter ? `${c.cardName} redevient joueur ?` : `${c.cardName} devient supporter ?`,
-                  c.supporter
-                    ? 'Sa carte revient, et il réapparaît dans la Collection, les classements et les choix d’équipe.'
-                    : 'Il garde l’accès à toute l’appli (fil, Journal, matchs, Jeux), mais il n’a plus de carte et n’apparaît plus dans la Collection, les classements, le Ballon d’Or ni les choix d’équipe. Son palmarès est gardé.',
-                  async () => {
-                    try {
-                      if (c.supporter) await backend.remove('supporters', c.profile.id);
-                      else await backend.insert('supporters', { id: c.profile.id });
-                      reload();
-                    } catch (e) {
-                      toast('Erreur', String(e));
-                    }
-                  },
-                )
-              }
-            />
+            <View style={{ gap: 6 }}>
+              <T variant="label">Statut</T>
+              <Segmented<'joueur' | 'supporter' | 'arbitre'>
+                options={[
+                  { value: 'joueur', label: 'Joueur' },
+                  { value: 'supporter', label: 'Supporter' },
+                  { value: 'arbitre', label: 'Arbitre' },
+                ]}
+                value={c.referee ? 'arbitre' : c.supporter ? 'supporter' : 'joueur'}
+                onChange={(role) => {
+                  const now = c.referee ? 'arbitre' : c.supporter ? 'supporter' : 'joueur';
+                  if (role === now) return;
+                  const what =
+                    role === 'joueur'
+                      ? 'Sa carte or revient, et il réapparaît dans la Collection, le Ballon d’Or et les choix d’équipe.'
+                      : role === 'supporter'
+                        ? 'Il garde l’accès à toute l’appli (fil, Journal, matchs, Jeux), mais il n’a plus de carte et n’apparaît plus dans la Collection, le Ballon d’Or ni les choix d’équipe. Son palmarès est gardé.'
+                        : 'Sa carte devient une carte Arbitre (au lieu de la carte or), et il n’apparaît plus dans la Collection, le Ballon d’Or ni les choix d’équipe. Il garde toute l’appli et son palmarès.';
+                  confirm(
+                    `${c.cardName} : ${role === 'joueur' ? 'Joueur' : role === 'supporter' ? 'Supporter' : 'Arbitre'} ?`,
+                    what,
+                    async () => {
+                      try {
+                        if (role === 'joueur') await backend.remove('supporters', c.profile.id);
+                        else await backend.upsert('supporters', { id: c.profile.id, role });
+                        reload();
+                      } catch (e) {
+                        toast('Erreur', String(e));
+                      }
+                    },
+                  );
+                }}
+              />
+            </View>
           )}
           {!isMe && (
             <Button

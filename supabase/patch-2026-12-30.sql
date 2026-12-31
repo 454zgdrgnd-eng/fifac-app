@@ -141,3 +141,28 @@ begin
   end loop;
 end $$;
 revoke all on function public.send_push_to(uuid[], text, text, jsonb) from public, anon, authenticated;
+
+-- Réactions sur les commentaires (photos et Journal) : ❤️ et 😂. Un membre réagit en son nom, retire la sienne.
+create table if not exists public.comment_reactions (
+  id uuid primary key default gen_random_uuid(),
+  photo_comment_id uuid references public.photo_comments (id) on delete cascade,
+  article_comment_id uuid references public.article_comments (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  emoji text not null check (emoji in ('❤️', '😂')),
+  created_at timestamptz not null default now(),
+  check ((photo_comment_id is null) <> (article_comment_id is null))
+);
+create unique index if not exists comment_reactions_unique_photo on public.comment_reactions (photo_comment_id, user_id, emoji) where photo_comment_id is not null;
+create unique index if not exists comment_reactions_unique_article on public.comment_reactions (article_comment_id, user_id, emoji) where article_comment_id is not null;
+alter table public.comment_reactions enable row level security;
+drop policy if exists "membres voient les reactions" on public.comment_reactions;
+create policy "membres voient les reactions" on public.comment_reactions for select using (public.is_member());
+drop policy if exists "reagir" on public.comment_reactions;
+create policy "reagir" on public.comment_reactions for insert with check (user_id = auth.uid() and public.is_member());
+drop policy if exists "retirer sa reaction" on public.comment_reactions;
+create policy "retirer sa reaction" on public.comment_reactions for delete using (user_id = auth.uid() or public.is_admin());
+
+-- Statut des non-joueurs : « supporter » (pas de carte) ou « arbitre » (carte Arbitre au lieu de la carte or)
+alter table public.supporters add column if not exists role text not null default 'supporter';
+alter table public.supporters drop constraint if exists supporters_role_check;
+alter table public.supporters add constraint supporters_role_check check (role in ('supporter', 'arbitre'));

@@ -752,6 +752,7 @@ export function createRealDb(): DemoDb {
     member_activity: [],
     supporters: [],
     notifications: [],
+    comment_reactions: [],
     five_payments: [],
     five_ratings: [],
     predictions: [],

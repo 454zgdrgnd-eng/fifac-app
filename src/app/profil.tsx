@@ -454,7 +454,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
       )}
 
       {c ? c.supporter ? <SupporterView c={c} own /> : <CareerView c={c} own /> : <Loading />}
-      {!!c && !c.supporter && !!me.userId && <MySeason c={c} userId={me.userId} />}
+      {!!c && !c.supporter && !c.referee && !!me.userId && <MySeason c={c} userId={me.userId} />}
 
       <Button title="Voir le Hall of Fame" icon="star-outline" variant="ghost" onPress={() => router.push('/hall-of-fame')} />
     </Screen>

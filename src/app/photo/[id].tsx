@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } fro
 
 import { timeAgo } from '@/components/article-social';
 import { Face } from '@/components/face';
+import { ReactionBar, useReactions } from '@/components/reactions';
 import { PhotoPost, showMenu, type MenuOption } from '@/components/photo-ui';
 import { Button, Empty, Loading, Row, Screen, T } from '@/components/ui';
 import { MentionInput, MentionText } from '@/components/mention';
@@ -28,6 +29,7 @@ export default function PhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, reload } = useLoad(() => getPhoto(id), [id]);
   const me = useLoad(getMe);
+  const reactions = useReactions('photo', data?.comments.map((c) => c.id) ?? []); // ❤️ 😂 sur les commentaires
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   if (loading && !data) return <Loading />;
@@ -106,6 +108,7 @@ export default function PhotoScreen() {
                   </Pressable>
                 </Row>
                 <MentionText body={c.body} />
+                <ReactionBar commentId={c.id} r={reactions} disabled={!me.data?.profile} />
               </View>
             </View>
           ))}

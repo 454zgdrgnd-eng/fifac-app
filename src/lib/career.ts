@@ -45,6 +45,8 @@ export interface Career {
   hasAccount: boolean;
   /** Supporter : membre qui ne joue pas (pas de carte, pas dans les classements ni la Collection). Choisi par le Président. */
   supporter: boolean;
+  /** Arbitre (statut donné par le Président) : carte Arbitre au lieu de la carte or, pas dans les classements ni les choix d'équipe. */
+  referee: boolean;
   matches: number;
   goals: number;
   motm: number; // hommes du match
@@ -124,9 +126,10 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<CardSeason>('card_seasons').catch(() => [] as CardSeason[]),
     loadPresident().catch(() => null),
     loadAdminIds().catch(() => new Set<string>()),
-    backend.list<{ id: string }>('supporters').catch(() => [] as { id: string }[]),
+    backend.list<{ id: string; role?: string | null }>('supporters').catch(() => [] as { id: string; role?: string | null }[]),
   ]);
-  const supporters = new Set(supporterRows.map((r) => r.id));
+  // Non-joueurs : supporter (pas de carte) ou arbitre (carte Arbitre au lieu de la carte or)
+  const roleOf = new Map(supporterRows.map((r) => [r.id, r.role === 'arbitre' ? ('arbitre' as const) : ('supporter' as const)]));
   const season = currentSeason(seasons);
   const revealOf = new Map(reveals.map((r) => [r.id, r]));
   // La compétition de test (mode arbitre) ne compte jamais
@@ -367,7 +370,7 @@ export async function getCareers(): Promise<Career[]> {
     earned.sort((x, y) => (x.at < y.at ? 1 : -1));
     const revealed = earned.filter((c) => c.status === 'revealed' && CARD_KINDS[c.kind]);
     // Carte de base : Président, Orga (les autres admins), Arbitre (donnée par le Président), sinon or
-    const isArbitre = revealed.some((c) => c.kind === 'arbitre' && !c.endedAt);
+    const isArbitre = roleOf.get(e.profile.id) === 'arbitre' || revealed.some((c) => c.kind === 'arbitre' && !c.endedAt);
     const baseKind: CardKind =
       e.hasAccount && presidentId === e.profile.id
         ? 'president'
@@ -380,7 +383,8 @@ export async function getCareers(): Promise<Career[]> {
     return {
       profile: e.profile,
       hasAccount: e.hasAccount,
-      supporter: supporters.has(e.profile.id),
+      supporter: roleOf.get(e.profile.id) === 'supporter',
+      referee: roleOf.get(e.profile.id) === 'arbitre',
       matches: played,
       goals: goalsN,
       motm,
@@ -466,8 +470,8 @@ export function getCareersCached() {
   return careersCache.p;
 }
 
-/** Les joueurs seulement (sans les supporters) : classements, Collection, Ballon d'Or, choix d'équipe. */
-export const playersOnly = (careers: Career[]) => careers.filter((c) => !c.supporter);
+/** Les joueurs seulement (sans les supporters ni les arbitres) : Collection (cartes or), Ballon d'Or, choix d'équipe. */
+export const playersOnly = (careers: Career[]) => careers.filter((c) => !c.supporter && !c.referee);
 
 /** Nom officiel (celui de la carte) d'un inscrit ou d'un invité : par son compte, sinon par son nom (ancien ou corrigé). */
 export function officialName(careers: Career[] | null | undefined, name: string, profileId?: string | null): string {

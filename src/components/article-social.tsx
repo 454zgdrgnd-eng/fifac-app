@@ -11,6 +11,7 @@ import { getMe } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import { addComment, getArticleSocial, hideUser, reportComment, toggleLike, unhideAll, type CommentView } from '@/lib/social';
 import { Face } from './face';
+import { ReactionBar, useReactions } from './reactions';
 import { MentionInput, MentionText } from './mention';
 import { Button, Row } from './ui';
 import { MemberName } from './member-name';
@@ -29,6 +30,7 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
   // Dans le fil des vidéos : les commentaires s'ouvrent sur place, en touchant la bulle
   const [open, setOpen] = useState(!collapsible);
   const social = useLoad(() => getArticleSocial(articleId), [articleId]);
+  const reactions = useReactions('article', social.data?.comments.map((c) => c.id) ?? []); // ❤️ 😂 sur les commentaires
   const me = useLoad(getMe);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -155,6 +157,7 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
                   </Pressable>
                 </Row>
                 <MentionText body={c.body} />
+                <ReactionBar commentId={c.id} r={reactions} disabled={!canPost} />
               </View>
             </View>
           ))}

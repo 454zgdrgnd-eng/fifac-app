@@ -78,6 +78,14 @@ export interface DemoDb {
   member_activity: { id: string; last_seen_at: string }[];
   supporters: { id: string }[];
   notifications: { id: string; user_id: string | null; title: string; body: string; url: string | null; created_at: string }[];
+  comment_reactions: {
+    id: string;
+    photo_comment_id: string | null;
+    article_comment_id: string | null;
+    user_id: string;
+    emoji: string;
+    created_at: string;
+  }[];
   five_payments: FivePayment[];
   five_ratings: FiveRating[];
   predictions: Prediction[];
@@ -729,6 +737,7 @@ export function createDemoDb(): DemoDb {
     ],
     member_activity: [],
     supporters: [],
+    comment_reactions: [],
     notifications: [
       {
         id: 'n-1',

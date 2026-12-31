@@ -381,10 +381,7 @@ async function getWeek(): Promise<Item[]> {
       }),
     );
 
-  // 📰 Un nouvel article (autre que la une)
-  const art = articles.find((a, i) => i > 0 && a.published_at >= since); // la première est déjà « À la une »
-  if (art)
-    items.push({ key: 'art', emoji: '📰', text: art.title, sub: 'Nouveau dans le Journal', go: () => router.push(`/article/${art.id}`) });
+  // 📰 Le Journal n'est pas repris ici : la dernière une est déjà affichée en grand « À la une »
 
   // 🎮 Le leader de ma ligue FIFAC Manager
   const league = leagues?.leagues.find((l) => l.status === 'en_cours');

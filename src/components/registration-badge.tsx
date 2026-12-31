@@ -47,7 +47,7 @@ export function registrationState(t: Tournament, spots: Map<string, Spots> | nul
   return { kind: 'open', price: fmtPrice(t.price), left: cap ? cap - total : null } as const;
 }
 
-/** Pastille : « 🔒 COMPLET · LISTE D'ATTENTE OUVERTE », « 🔒 Inscriptions closes » ou « Inscriptions ouvertes · 20 € · 4 places ». */
+/** Pastille : « 🔒 COMPLET · LISTE D'ATTENTE », « 🔒 Inscriptions closes » ou « Inscriptions ouvertes · 20 € · 4 places ». */
 export function RegistrationBadge({ t, spots: given }: { t: Tournament; spots?: Map<string, Spots> | null }) {
   const own = useSpots();
   const s = registrationState(t, given !== undefined ? given : own);
@@ -57,8 +57,8 @@ export function RegistrationBadge({ t, spots: given }: { t: Tournament; spots?: 
     return (
       <View style={[styles.pill, { borderColor: color }]}>
         <Ionicons name="lock-closed" size={11} color={color} />
-        <Text style={[styles.text, { color }]}>
-          {s.kind === 'closed' ? 'INSCRIPTIONS CLOSES' : t.registrations_open ? "COMPLET · LISTE D'ATTENTE OUVERTE" : 'COMPLET'}
+        <Text style={[styles.text, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {s.kind === 'closed' ? 'INSCRIPTIONS CLOSES' : t.registrations_open ? "COMPLET · LISTE D'ATTENTE" : 'COMPLET'}
         </Text>
       </View>
     );
@@ -81,6 +81,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: R.pill,
     borderWidth: 1,
+    flexShrink: 1, // ne déborde jamais de la carte
   },
-  text: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  text: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 },
 });

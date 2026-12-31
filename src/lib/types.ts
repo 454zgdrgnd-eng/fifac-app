@@ -225,7 +225,7 @@ export interface PlayerCardData {
   url?: string | null;
   rating?: number | null; // note choisie (sinon : note calculée)
   name?: string | null; // prénom et nom affichés sur la carte (choisis par le président)
-  stats?: number[] | null; // 6 stats : PAC SHO PAS DRI DEF PHY (gardien : DIV HAN KIC REF SPD POS ; arbitre : DÉC AUT JAU ROU PHY ACH)
+  stats?: number[] | null; // 6 stats : VIT TIR PAS DRI DÉF PHY (gardien : PLO MAI DÉG RÉF VIT PLA ; arbitre : DÉC AUT JAU ROU PHY ACH)
   position?: Position | null; // poste choisi par le président (sinon celui du profil)
   crop?: { scale: number; dx: number; dy: number } | null; // recadrage de la photo
 }

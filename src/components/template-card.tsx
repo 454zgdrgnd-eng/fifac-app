@@ -227,7 +227,7 @@ export function TemplateCard({ kind, width, name, rating, position, stats: given
           })
         : null}
 
-      {/* Stats sans cases : « 92 PAC » */}
+      {/* Stats sans cases : « 92 VIT » */}
       {stats && 'inline' in t
         ? labels.map((lab, i) => {
             const S = t.inline;

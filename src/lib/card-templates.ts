@@ -14,7 +14,7 @@ export interface CardTemplate {
   band: Range; // bandeau du nom
   /** Stats dans des cases : colonnes (gauche, droite), lignes, et début des intitulés. */
   boxes?: { cols: [Range, Range]; rows: [Range, Range, Range]; labelX: [number, number] };
-  /** Stats sans cases (« 92 PAC ») : lignes et centre de chaque colonne. */
+  /** Stats sans cases (« 92 VIT ») : lignes et centre de chaque colonne. */
   inline?: { rows: [number, number, number]; cx: [number, number] };
   headTop: number; // haut de la tête du joueur
   period?: number; // centre de la ligne de la période (mois), sous le titre

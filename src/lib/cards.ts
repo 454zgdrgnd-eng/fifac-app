@@ -288,17 +288,18 @@ export function shortPosition(p: string | null | undefined, kind?: CardKind) {
   }
 }
 
-/** Intitulés des 6 stats : joueur, gardien (comme sur FUT) ou arbitre. */
+/** Intitulés des 6 stats, en français : joueur, gardien ou arbitre. */
 export function statLabels(position: string | null | undefined, kind?: CardKind) {
   if (kind === 'arbitre') return ['DÉC', 'AUT', 'JAU', 'ROU', 'PHY', 'ACH'];
-  return shortPosition(position) === 'GB' ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS'] : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+  // En français : Vitesse, Tir, Passe, Dribble, Défense, Physique (gardien : Plongeon, Mains, Dégagement, Réflexes, Vitesse, Placement)
+  return shortPosition(position) === 'GB' ? ['PLO', 'MAI', 'DÉG', 'RÉF', 'VIT', 'PLA'] : ['VIT', 'TIR', 'PAS', 'DRI', 'DÉF', 'PHY'];
 }
 
 /** Intitulés en toutes lettres (écran du Président). */
 export function statNames(position: string | null | undefined, kind?: CardKind) {
   if (kind === 'arbitre') return ['Décisions', 'Autorité', 'Cartons jaunes', 'Cartons rouges', 'Physique', 'Achetable'];
   return shortPosition(position) === 'GB'
-    ? ['Plongeon', 'Jeu à la main', 'Dégagement', 'Réflexes', 'Vitesse', 'Placement']
+    ? ['Plongeon', 'Mains', 'Dégagement', 'Réflexes', 'Vitesse', 'Placement']
     : ['Vitesse', 'Tir', 'Passe', 'Dribble', 'Défense', 'Physique'];
 }
 

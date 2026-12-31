@@ -25,6 +25,13 @@
         "EXPO_PUBLIC_TWITCH_URL": "https://www.twitch.tv/lafifac",
         "EXPO_PUBLIC_PAYMENT_URL": "https://revolut.me/rayanwyyw"
       }
+    },
+    "android-lien": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

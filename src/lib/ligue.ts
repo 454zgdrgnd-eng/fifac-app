@@ -34,6 +34,7 @@ export interface FiveLeague {
   cycles: number; // nombre de tours (chaque équipe affronte toutes les autres à chaque tour)
   status: 'equipes' | 'direct' | 'fini';
   started_at: string | null;
+  updated_at?: string;
 }
 
 export interface LeagueMatch {
@@ -269,7 +270,7 @@ export async function getLeague(fiveId: string): Promise<LeagueBundle | null> {
 export async function saveTeams(fiveId: string, setup: Pick<FiveLeague, 'teams' | 'fields' | 'minutes' | 'cycles'>) {
   const cur = await backend.get<FiveLeague>('five_leagues', fiveId).catch(() => null);
   if (cur && cur.status !== 'equipes') throw new FriendlyError('La soirée a déjà commencé : les équipes ne bougent plus.');
-  await backend.upsert('five_leagues', { id: fiveId, ...setup, status: 'equipes', started_at: null });
+  await backend.upsert('five_leagues', { id: fiveId, ...setup, status: 'equipes', started_at: null, updated_at: new Date().toISOString() });
 }
 
 /** Lance la soirée : le programme des matchs est créé. */

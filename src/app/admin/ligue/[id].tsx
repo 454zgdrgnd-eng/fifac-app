@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Bib } from '@/components/ligue-parts';
@@ -30,23 +31,69 @@ import {
 export default function LigueEquipes() {
   const ok = useAdminGuard('staff');
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data } = useLoad(() => getLeague(id), [id]);
+  const { data } = useLoad(async () => {
+    const [league, draft] = await Promise.all([getLeague(id), readDraft(id)]);
+    return league ? { league, draft } : null;
+  }, [id]);
   if (!ok || !data) return <Loading />;
-  return <Builder data={data} />;
+  return <Builder data={data.league} draft={data.draft} />;
 }
 
-function Builder({ data }: { data: LeagueBundle }) {
+/* Brouillon des équipes, gardé sur ce téléphone à chaque changement : rien n'est perdu, rien n'est publié. */
+interface Draft {
+  count: number;
+  fields: number;
+  minutes: number;
+  cycles: number;
+  teams: LeagueTeam[];
+  at: string;
+}
+const draftKey = (fiveId: string) => `fifac.ligue.brouillon.${fiveId}`;
+async function readDraft(fiveId: string): Promise<Draft | null> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(draftKey(fiveId))) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+const clearDraft = (fiveId: string) => AsyncStorage.removeItem(draftKey(fiveId)).catch(() => {});
+
+function Builder({ data, draft }: { data: LeagueBundle; draft: Draft | null }) {
   const { b, careers, league } = data;
   const id = b.five.id;
   const players = b.confirmed;
   const def = defaultSetup(players.length);
-  const [count, setCount] = useState(league?.teams.length ?? def.teams);
-  const [fields, setFields] = useState(league?.fields ?? def.fields);
-  const [minutes, setMinutes] = useState(league?.minutes ?? def.minutes);
-  const [cycles, setCycles] = useState(league?.cycles ?? cyclesFor(def.teams, def.fields, def.minutes));
-  const [teams, setTeams] = useState<LeagueTeam[]>(() => league?.teams ?? makeTeams(players, careers, def.teams));
-  const [sel, setSel] = useState<string | null>(null);
+  // Le brouillon de ce téléphone passe avant les équipes publiées s'il est plus récent
+  const fromDraft = !!draft && (!league || league.status === 'equipes') && (!league?.updated_at || draft.at > league.updated_at);
+  const start = fromDraft ? draft : null;
+  const stillHere = new Set(players.map((p) => p.id));
+  const [count, setCount] = useState(start?.count ?? league?.teams.length ?? def.teams);
+  const [fields, setFields] = useState(start?.fields ?? league?.fields ?? def.fields);
+  const [minutes, setMinutes] = useState(start?.minutes ?? league?.minutes ?? def.minutes);
+  const [cycles, setCycles] = useState(start?.cycles ?? league?.cycles ?? cyclesFor(def.teams, def.fields, def.minutes));
+  const [teams, setTeams] = useState<LeagueTeam[]>(() =>
+    // Un joueur désinscrit entre-temps sort des équipes ; un nouvel inscrit arrive sur le banc
+    (start?.teams ?? league?.teams ?? makeTeams(players, careers, def.teams)).map((t) => ({
+      ...t,
+      players: t.players.filter((p) => stillHere.has(p.s)),
+      keeper: t.keeper && stillHere.has(t.keeper) ? t.keeper : null,
+    })),
+  );
   const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(fromDraft ? draft.at : null);
+  const touched = useRef(false);
+
+  // Enregistre le brouillon à chaque changement (seulement sur ce téléphone)
+  useEffect(() => {
+    if (!touched.current) {
+      touched.current = true;
+      return;
+    }
+    const at = new Date().toISOString();
+    AsyncStorage.setItem(draftKey(id), JSON.stringify({ count, fields, minutes, cycles, teams, at } satisfies Draft))
+      .then(() => setSavedAt(at))
+      .catch(() => {});
+  }, [id, count, fields, minutes, cycles, teams]);
 
   const fieldsOk = Math.min(fields, Math.floor(count / 2));
   const slots = slotsPerCycle(count, fieldsOk) * cycles;
@@ -55,24 +102,25 @@ function Builder({ data }: { data: LeagueBundle }) {
   const inTeams = new Set(teams.flatMap((t) => t.players.map((p) => p.s)));
   const missing: LeaguePlayer[] = players.filter((p) => !inTeams.has(p.id)).map((p) => ({ s: p.id, u: p.user_id, n: p.pseudo }));
 
+  // Nombre de joueurs visé par équipe (ex. 18 joueurs / 3 équipes = 6)
+  const target = Math.ceil(players.length / Math.max(1, count));
+
   const regenerate = (n = count, f = fieldsOk, min = minutes) => {
     setTeams(makeTeams(players, careers, n));
     setCycles(cyclesFor(n, Math.min(f, Math.floor(n / 2)), min));
-    setSel(null);
   };
 
-  const move = (to: number) => {
-    if (!sel) return;
-    const p = teams.flatMap((t) => t.players).find((x) => x.s === sel) ?? missing.find((x) => x.s === sel);
-    if (!p) return;
+  /** Tout le monde sur le banc : on place ensuite chaque joueur d'une touche. */
+  const benchAll = (n = count) => setTeams(makeTeams([], careers, n));
+
+  /** Place un joueur dans l'équipe `to` (ou sur le banc si `to` vaut -1). */
+  const move = (p: LeaguePlayer, to: number) =>
     setTeams((ts) =>
       ts.map((t, i) => {
-        const players = t.players.filter((x) => x.s !== sel);
-        return { ...t, players: i === to ? [...players, p] : players, keeper: t.keeper === sel && i !== to ? null : t.keeper };
+        const rest = t.players.filter((x) => x.s !== p.s);
+        return { ...t, players: i === to ? [...rest, p] : rest, keeper: t.keeper === p.s && i !== to ? null : t.keeper };
       }),
     );
-    setSel(null);
-  };
 
   const toggleKeeper = (ti: number, s: string) =>
     setTeams((ts) => ts.map((t, i) => (i === ti ? { ...t, keeper: t.keeper === s ? null : s } : t)));
@@ -164,65 +212,89 @@ function Builder({ data }: { data: LeagueBundle }) {
       )}
 
       {!started && (
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: S.sm }}>
           <T variant="label">Les équipes</T>
-          <Pressable onPress={() => confirm('Refaire les équipes ?', 'Tes changements seront perdus.', () => regenerate())} hitSlop={8}>
-            <Row style={{ gap: 4 }}>
-              <Ionicons name="shuffle" size={16} color={C.gold} />
-              <T variant="small" style={{ color: C.gold }}>
-                Refaire équilibré
-              </T>
-            </Row>
-          </Pressable>
+          <Row style={{ gap: S.md }}>
+            <Pressable onPress={() => confirm('Refaire les équipes ?', 'Tes changements seront perdus.', () => regenerate())} hitSlop={8}>
+              <Row style={{ gap: 4 }}>
+                <Ionicons name="shuffle" size={16} color={C.gold} />
+                <T variant="small" style={{ color: C.gold }}>
+                  Équilibré
+                </T>
+              </Row>
+            </Pressable>
+            <Pressable
+              onPress={() => confirm('Tout mettre sur le banc ?', 'Tu places ensuite chaque joueur toi-même.', () => benchAll())}
+              hitSlop={8}>
+              <Row style={{ gap: 4 }}>
+                <Ionicons name="people-outline" size={16} color={C.gold} />
+                <T variant="small" style={{ color: C.gold }}>
+                  Partir de zéro
+                </T>
+              </Row>
+            </Pressable>
+          </Row>
         </Row>
       )}
       {!started && (
         <T variant="small" style={{ color: C.faint }}>
-          Touche un joueur puis « Mettre ici » pour le changer d&apos;équipe. Touche 🧤 pour choisir le gardien (ou aucun).
+          Touche la pastille d&apos;une couleur pour mettre le joueur dans cette équipe, ↓ pour le remettre sur le banc. 🧤 = gardien.
+        </T>
+      )}
+      {!started && (
+        <T variant="small" style={{ color: savedAt ? C.green : C.faint }}>
+          {savedAt
+            ? `💾 Brouillon enregistré sur ce téléphone à ${new Date(savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · pas encore visible par les joueurs`
+            : '💾 Tes changements sont enregistrés tout seuls sur ce téléphone'}
         </T>
       )}
 
       {missing.length > 0 && !started && (
         <Card style={{ gap: 6, borderColor: C.live }}>
           <T variant="label" style={{ color: C.live }}>
-            Sans équipe ({missing.length})
+            Banc · à placer ({missing.length})
           </T>
           {missing.map((p) => (
-            <PlayerRow key={p.s} p={p} on={sel === p.s} onPress={() => setSel(sel === p.s ? null : p.s)} />
+            <PlayerRow key={p.s} p={p} teams={teams} current={-1} onMove={(to) => move(p, to)} />
           ))}
         </Card>
       )}
 
       {teams.map((t, ti) => {
-        const here = t.players.some((p) => p.s === sel);
+        const over = t.players.length > target;
         return (
           <View key={ti} style={[styles.team, { borderLeftColor: t.color }]}>
             <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
               <Row style={{ gap: 8 }}>
                 <Bib color={t.color} size={14} />
                 <T style={{ fontWeight: '900', fontSize: 17 }}>{t.name}</T>
-                <T variant="small" style={{ color: C.muted }}>
-                  {t.players.length} joueurs · niveau {teamLevel(t, careers)}
-                </T>
+                <Text style={{ color: over ? C.live : t.players.length === target ? C.green : C.muted, fontWeight: '800', fontSize: 13 }}>
+                  {t.players.length}/{target}
+                  {over ? ' · trop' : ''}
+                </Text>
               </Row>
-              {!!sel && !here && !started && (
-                <Pressable onPress={() => move(ti)} style={styles.here}>
-                  <Text style={styles.hereTxt}>Mettre ici</Text>
-                </Pressable>
-              )}
+              <T variant="small" style={{ color: C.muted }}>
+                niveau {teamLevel(t, careers)}
+              </T>
             </Row>
             {t.players.map((p) => (
               <PlayerRow
                 key={p.s}
                 p={p}
-                on={sel === p.s}
+                teams={teams}
+                current={ti}
                 keeper={t.keeper === p.s}
                 disabled={!!started}
-                onPress={() => setSel(sel === p.s ? null : p.s)}
+                onMove={(to) => move(p, to)}
                 onKeeper={() => toggleKeeper(ti, p.s)}
               />
             ))}
-            {!t.keeper && (
+            {!t.players.length && (
+              <T variant="small" style={{ color: C.faint }}>
+                Personne pour l&apos;instant
+              </T>
+            )}
+            {!!t.players.length && !t.keeper && (
               <T variant="small" style={{ color: C.faint, marginTop: 2 }}>
                 Sans gardien fixe : pas de clean sheet pour le meilleur gardien
               </T>
@@ -243,7 +315,10 @@ function Builder({ data }: { data: LeagueBundle }) {
               confirm('Lancer la soirée ?', 'Le programme des matchs est créé. Les équipes ne pourront plus changer.', () =>
                 act(
                   () => startLeague(id, setup()),
-                  () => router.replace({ pathname: '/ligue/[id]', params: { id } }),
+                  () => {
+                    clearDraft(id);
+                    router.replace({ pathname: '/ligue/[id]', params: { id } });
+                  },
                 ),
               )
             }
@@ -256,7 +331,11 @@ function Builder({ data }: { data: LeagueBundle }) {
             onPress={() =>
               act(
                 () => saveTeams(id, setup()),
-                () => toast('Équipes publiées ✅', 'Tout le monde peut les voir dans la FIFAC League.'),
+                () => {
+                  clearDraft(id);
+                  setSavedAt(null);
+                  toast('Équipes publiées ✅', 'Tout le monde peut les voir dans la FIFAC League.');
+                },
               )
             }
           />
@@ -292,24 +371,48 @@ function Stepper({ value, onMinus, onPlus }: { value: string; onMinus: () => voi
 
 function PlayerRow({
   p,
-  on,
+  teams,
+  current,
   keeper,
   disabled,
-  onPress,
+  onMove,
   onKeeper,
 }: {
   p: LeaguePlayer;
-  on: boolean;
+  teams: LeagueTeam[];
+  /** Équipe actuelle du joueur, -1 = sur le banc */
+  current: number;
   keeper?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  onMove: (to: number) => void;
   onKeeper?: () => void;
 }) {
   return (
-    <Row style={[styles.player, on && { backgroundColor: C.goldSoft, borderColor: C.gold }]}>
-      <Pressable style={{ flex: 1, paddingVertical: 8 }} disabled={disabled} onPress={onPress}>
-        <T style={{ fontWeight: on ? '900' : '600' }}>{p.n}</T>
-      </Pressable>
+    <Row style={styles.player}>
+      <T style={{ flex: 1, fontWeight: '600', paddingVertical: 8 }} numberOfLines={1}>
+        {p.n}
+      </T>
+      {!disabled && (
+        <Row style={{ gap: 5 }}>
+          {teams.map((t, i) =>
+            i === current ? null : (
+              <Pressable
+                key={i}
+                onPress={() => onMove(i)}
+                hitSlop={4}
+                accessibilityLabel={`Mettre ${p.n} chez les ${t.name}`}
+                style={[styles.dot, { backgroundColor: t.color }]}>
+                <Text style={styles.dotTxt}>{t.name.slice(0, 1)}</Text>
+              </Pressable>
+            ),
+          )}
+          {current >= 0 && (
+            <Pressable onPress={() => onMove(-1)} hitSlop={4} accessibilityLabel={`Remettre ${p.n} sur le banc`} style={styles.benchBtn}>
+              <Ionicons name="arrow-down" size={15} color={C.muted} />
+            </Pressable>
+          )}
+        </Row>
+      )}
       {onKeeper && (
         <Pressable
           onPress={onKeeper}
@@ -334,8 +437,17 @@ const styles = StyleSheet.create({
     padding: S.md,
     gap: 2,
   },
-  here: { backgroundColor: C.gold, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 },
-  hereTxt: { color: C.bg, fontWeight: '900', fontSize: 13 },
+  dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  dotTxt: { color: '#0B1220', fontWeight: '900', fontSize: 12 },
+  benchBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   player: { borderRadius: R.sm, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: 8, gap: 8 },
   glove: {
     width: 34,

@@ -75,3 +75,11 @@ create trigger bump_careers after insert or update or delete on public.supporter
 -- cartes disparaissent de la Collection FIFAC chez tout le monde. Seul le Président archive.
 drop policy if exists "membres lisent les archives" on public.archived_players;
 create policy "membres lisent les archives" on public.archived_players for select using (public.is_member());
+
+-- Le téléphone reste obligatoire quand un membre s'inscrit lui-même (seul le Président peut l'omettre)
+drop policy if exists "s'inscrire" on public.registrations;
+create policy "s'inscrire" on public.registrations for insert with check (
+  (user_id = auth.uid() and public.is_member() and phone is not null
+    and exists (select 1 from public.tournaments t where t.id = tournament_id and t.registrations_open))
+  or public.is_admin()
+);

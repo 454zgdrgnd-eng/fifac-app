@@ -16,31 +16,61 @@ export interface Notif {
   created_at: string;
 }
 
-const seenKey = (uid: string) => `fifac.activite.vu.${uid}`;
+const seenKey = (uid: string) => `fifac.activite.lu.${uid}`;
 const visitKey = (uid: string) => `fifac.visite.${uid}`;
+
+/** Ce qui est lu, sur ce téléphone : tout ce qui date d'avant `before`, plus les notifications ouvertes une par une. */
+interface ReadState {
+  before: string;
+  ids: string[];
+}
 
 /** Les 100 dernières notifications reçues (pour tout le monde ou pour moi). */
 export async function getNotifications(): Promise<Notif[]> {
   return backend.list<Notif>('notifications', { order: { column: 'created_at', ascending: false }, limit: 100 }).catch(() => []);
 }
 
-/** Dernière fois que j'ai ouvert l'écran Activité (sur ce téléphone). */
-export async function lastSeen(): Promise<string | null> {
+async function readState(): Promise<ReadState> {
   const uid = await backend.userId().catch(() => null);
-  return uid ? AsyncStorage.getItem(seenKey(uid)).catch(() => null) : null;
+  const raw = uid ? await AsyncStorage.getItem(seenKey(uid)).catch(() => null) : null;
+  if (raw) {
+    try {
+      return JSON.parse(raw) as ReadState;
+    } catch {}
+  }
+  // Première fois : seules les 3 dernières (ou celles des 3 derniers jours) comptent comme nouvelles
+  return { before: new Date(Date.now() - 3 * 86_400_000).toISOString(), ids: [] };
 }
 
-export async function markSeen() {
+async function saveRead(state: ReadState) {
   const uid = await backend.userId().catch(() => null);
-  if (uid) await AsyncStorage.setItem(seenKey(uid), new Date().toISOString()).catch(() => {});
+  if (uid) await AsyncStorage.setItem(seenKey(uid), JSON.stringify({ ...state, ids: state.ids.slice(-200) })).catch(() => {});
 }
 
-/** Nombre de notifications pas encore vues (la bulle rouge de la cloche). */
+/** Pas encore lue : plus récente que le dernier « Tout marquer comme lu », et pas encore ouverte. */
+export const isUnread = (n: Notif, r: ReadState) => n.created_at > r.before && !r.ids.includes(n.id);
+
+/** Les notifications et ce qui est déjà lu. */
+export async function getActivity() {
+  const [list, read] = await Promise.all([getNotifications(), readState()]);
+  return { list, read };
+}
+
+/** Une notification ouverte : elle passe en lue (les autres restent en doré). */
+export async function markRead(id: string) {
+  const r = await readState();
+  if (!r.ids.includes(id)) await saveRead({ ...r, ids: [...r.ids, id] });
+}
+
+/** « Tout marquer comme lu ». */
+export async function markAllRead() {
+  await saveRead({ before: new Date().toISOString(), ids: [] });
+}
+
+/** Nombre de notifications pas encore lues (la bulle rouge de la cloche). */
 export async function unreadCount(): Promise<number> {
-  const [list, seen] = await Promise.all([getNotifications(), lastSeen()]);
-  // Première fois : on ne noie pas le membre sous 30 jours d'historique
-  if (!seen) return Math.min(list.length, 3);
-  return list.filter((n) => n.created_at > seen).length;
+  const { list, read } = await getActivity();
+  return list.filter((n) => isUnread(n, read)).length;
 }
 
 /* ---------- Pendant ton absence ---------- */
@@ -93,4 +123,17 @@ export async function getAbsence(): Promise<Absence | null> {
     comments: comments.filter((c) => c.created_at > since && c.user_id !== uid).length,
   };
   return a.photos || a.journal || a.likes || a.comments ? a : null;
+}
+
+/** Notification touchée sur le téléphone : elle passe aussi en lue dans l'Activité. */
+export async function markReadFromPush(title: string | null | undefined, url: unknown, at: number) {
+  if (!title) return;
+  const list = await getNotifications();
+  const n = list.find(
+    (x) =>
+      x.title === title &&
+      (x.url ?? null) === (typeof url === 'string' ? url : null) &&
+      Math.abs(new Date(x.created_at).getTime() - at) < 15 * 60_000,
+  );
+  if (n) await markRead(n.id);
 }

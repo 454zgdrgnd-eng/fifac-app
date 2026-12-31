@@ -22,7 +22,7 @@ export function Bell() {
     <Pressable
       onPress={() => router.push('/activite')}
       hitSlop={10}
-      accessibilityLabel={n ? `Activité, ${n} nouveautés` : 'Activité'}
+      accessibilityLabel={n ? `Activité, ${n} nouveauté${n > 1 ? 's' : ''}` : 'Activité'}
       style={styles.bell}>
       <Ionicons name={n ? 'notifications' : 'notifications-outline'} size={24} color={C.text} />
       {n > 0 && (

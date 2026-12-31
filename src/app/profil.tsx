@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 
@@ -73,7 +73,7 @@ function Login({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         <T variant="h1">Mon profil</T>
         <View style={{ alignItems: 'center', gap: S.sm, paddingVertical: S.lg }}>
@@ -206,7 +206,7 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         <T variant="h1">Bienvenue !</T>
         <T style={{ color: C.muted }}>Crée ton profil joueur.</T>

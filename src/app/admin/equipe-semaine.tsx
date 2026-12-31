@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 
 import { AfterFiveSteps } from '@/components/after-five-steps';
 import { Avatar } from '@/components/avatar';
@@ -132,7 +132,7 @@ export default function AdminEquipeSemaine() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         {!!five && !editing && <AfterFiveSteps step={2} />}
         <Card gold style={{ gap: S.md }}>

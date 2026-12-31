@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C, R, S } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
@@ -15,6 +15,7 @@ import { ReactionBar, useReactions } from './reactions';
 import { MentionInput, MentionText } from './mention';
 import { Button, Row } from './ui';
 import { MemberName } from './member-name';
+import { showMenu } from './menu-sheet';
 
 export function timeAgo(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -86,27 +87,7 @@ export function ArticleSocialBlock({ articleId, collapsible = false }: { article
       opts.push({ label: 'Signaler', run: report, destructive: true });
       opts.push({ label: `Masquer les commentaires de ${c.pseudo}`, run: hide });
     }
-    if (Platform.OS === 'web') {
-      const choice = window.prompt(opts.map((o, i) => `${i + 1}. ${o.label}`).join('\n'), '');
-      const o = opts[Number(choice) - 1];
-      if (o) o.run();
-      return;
-    }
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [...opts.map((o) => o.label), 'Annuler'],
-          cancelButtonIndex: opts.length,
-          destructiveButtonIndex: opts.findIndex((o) => o.destructive),
-        },
-        (i) => opts[i]?.run(),
-      );
-      return;
-    }
-    Alert.alert(c.pseudo, undefined, [
-      ...opts.map((o) => ({ text: o.label, onPress: o.run })),
-      { text: 'Annuler', style: 'cancel' as const },
-    ]);
+    showMenu(c.pseudo, opts);
   };
 
   return (

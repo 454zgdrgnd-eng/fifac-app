@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 
 import { ArticleCard } from '@/components/cards';
 import { Button, Chips, Field, Loading, Screen, SectionTitle, T } from '@/components/ui';
@@ -141,7 +141,7 @@ export default function AdminArticle() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         <Stack.Screen options={{ title: original ? 'Modifier l’article' : 'Publier' }} />
         <View style={{ gap: S.sm, display: original ? 'none' : 'flex' }}>

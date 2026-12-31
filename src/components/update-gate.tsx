@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { APP_STORE_URL, APP_VERSION } from '@/config';
+import { ANDROID_DOWNLOAD_URL, APP_STORE_URL, APP_VERSION } from '@/config';
 import { C, S } from '@/constants/theme';
 import { backend } from '@/lib/backend';
 
@@ -26,7 +26,10 @@ export function UpdateGate() {
   }, []);
   if (!old) return null;
   // Page de l'app sur l'App Store (une fois publiée), sinon l'App Store tout court
-  const open = () => Linking.openURL(APP_STORE_URL || 'itms-apps://apps.apple.com/').catch(() => {});
+  // Android (hors Play Store pour l'instant) : lien de téléchargement, sinon on demande le lien au président
+  const android = Platform.OS === 'android';
+  const url = android ? ANDROID_DOWNLOAD_URL : APP_STORE_URL || 'itms-apps://apps.apple.com/';
+  const open = () => Linking.openURL(url).catch(() => {});
   return (
     <View style={styles.wrap}>
       <Ionicons name="rocket-outline" size={56} color={C.gold} />
@@ -36,7 +39,11 @@ export function UpdateGate() {
       <T style={{ color: C.muted, textAlign: 'center' }}>
         La FIFAC a fait peau neuve. Mets à jour l&apos;appli pour continuer, sinon certains écrans risquent de ne plus marcher.
       </T>
-      <Button title="Mettre à jour" icon="download-outline" onPress={open} />
+      {url ? (
+        <Button title="Mettre à jour" icon="download-outline" onPress={open} />
+      ) : (
+        <T style={{ color: C.gold, textAlign: 'center' }}>Demande le lien de la nouvelle version au président.</T>
+      )}
     </View>
   );
 }

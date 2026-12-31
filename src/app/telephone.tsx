@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native';
 
 import { Button, ErrorBox, Field, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -31,7 +31,7 @@ export default function Telephone() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         <Stack.Screen options={{ title: 'Ton téléphone', gestureEnabled: false, headerBackVisible: false }} />
         <T variant="h2">📱 Un dernier détail</T>

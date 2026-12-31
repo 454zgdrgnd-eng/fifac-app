@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native';
 
 import { PlayerNameInput } from '@/components/profile-picker';
 import { Button, Card, Field, Loading, Screen, T } from '@/components/ui';
@@ -137,7 +137,7 @@ export default function AdminSaison() {
     });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen>
         <Field label="Saison" value={season} onChangeText={changeSeason} maxLength={20} />
         <T variant="small" style={{ color: C.muted }}>

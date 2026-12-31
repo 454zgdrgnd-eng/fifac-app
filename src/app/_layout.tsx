@@ -6,6 +6,7 @@ import { UpdateGate } from '@/components/update-gate';
 import { StatusBar } from 'expo-status-bar';
 
 import { BusyOverlay } from '@/components/busy-overlay';
+import { MenuSheetHost } from '@/components/menu-sheet';
 import { NotificationRouter } from '@/components/notification-router';
 import { Button, Loading, T } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -98,6 +99,7 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <StatusBar style="light" />
       <NotificationRouter />
+      <MenuSheetHost />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: C.bg },

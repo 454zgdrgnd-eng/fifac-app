@@ -25,7 +25,12 @@ export function AddToCalendar({ title, date, durationMin, location, notes }: Pro
       // Accès en écriture seule : l'appli ajoute l'événement sans pouvoir lire le reste du calendrier
       const perm = await Calendar.requestCalendarPermissions(true);
       if (!perm.granted) {
-        toast('Calendrier', 'Autorise la FIFAC à ajouter des événements dans Réglages > Confidentialité > Calendriers.');
+        toast(
+          'Calendrier',
+          Platform.OS === 'ios'
+            ? 'Autorise la FIFAC à ajouter des événements dans Réglages > Confidentialité > Calendriers.'
+            : 'Autorise la FIFAC à accéder au calendrier dans Paramètres > Applications > FIFAC > Autorisations.',
+        );
         return;
       }
       const allDay = date.length <= 10;

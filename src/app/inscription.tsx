@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Text, View } from 'react-native';
 
 import { FiveCard } from '@/components/five-card';
 import { PaidTag, PayButton } from '@/components/pay-button';
@@ -32,7 +32,7 @@ export default function Inscription() {
   const tab: Tab = chosen ?? (open.length ? 'tournois' : 'fives');
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen refreshing={fives.refreshing} onRefresh={fives.refresh}>
         <Segmented<Tab>
           value={tab}

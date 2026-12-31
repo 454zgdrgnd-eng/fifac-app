@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useRef } from 'react';
-import { ActionSheetIOS, Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C, S } from '@/constants/theme';
 import type { PhotoView } from '@/lib/photos';
 import { timeAgo } from './article-social';
 import { Face } from './face';
+import { showMenu, type MenuOption } from './menu-sheet';
 import { Row } from './ui';
 import { VideoPlayer } from './video-player';
 import { MemberName } from './member-name';
@@ -35,34 +36,7 @@ export function PhotoImage({ url, onDoublePress }: { url: string; onDoublePress?
   );
 }
 
-export interface MenuOption {
-  label: string;
-  run: () => void;
-  destructive?: boolean;
-}
-
-/** Menu d'actions natif (feuille d'actions iOS, alerte Android). */
-export function showMenu(title: string, opts: MenuOption[]) {
-  if (!opts.length) return;
-  if (Platform.OS === 'web') {
-    const choice = window.prompt(opts.map((o, i) => `${i + 1}. ${o.label}`).join('\n'), '');
-    opts[Number(choice) - 1]?.run();
-    return;
-  }
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title,
-        options: [...opts.map((o) => o.label), 'Annuler'],
-        cancelButtonIndex: opts.length,
-        destructiveButtonIndex: opts.findIndex((o) => o.destructive),
-      },
-      (i) => opts[i]?.run(),
-    );
-    return;
-  }
-  Alert.alert(title, undefined, [...opts.map((o) => ({ text: o.label, onPress: o.run })), { text: 'Annuler', style: 'cancel' as const }]);
-}
+export { showMenu, type MenuOption };
 
 export const initials = (pseudo: string) => (pseudo.replace(/[^\p{L}\p{N}]/gu, '') || pseudo).slice(0, 2).toUpperCase();
 

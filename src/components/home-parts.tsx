@@ -15,7 +15,6 @@ import { getLeague, getMyLeagues } from '@/lib/manager';
 import { monthLabel } from '@/lib/player-photo';
 import { daysToReprise, repriseLabel, type Treve } from '@/lib/treve';
 import type {
-  Article,
   Five,
   FiveRating,
   Goal,
@@ -272,7 +271,7 @@ type Item = { key: string; emoji: string; text: string; sub?: string; thumb?: st
 
 async function getWeek(): Promise<Item[]> {
   const since = new Date(Date.now() - WEEK).toISOString();
-  const [photos, likes, profiles, fives, ratings, matches, goals, players, articles, tournaments, leagues] = await Promise.all([
+  const [photos, likes, profiles, fives, ratings, matches, goals, players, tournaments, leagues] = await Promise.all([
     backend.list<Photo>('photos', { order: { column: 'created_at', ascending: false }, limit: 60 }).catch(() => [] as Photo[]),
     backend.list<PhotoLike>('photo_likes', { columns: 'photo_id,user_id' }).catch(() => [] as PhotoLike[]),
     backend.list<Profile>('profiles').catch(() => [] as Profile[]),
@@ -281,7 +280,6 @@ async function getWeek(): Promise<Item[]> {
     backend.list<Match>('matches').catch(() => [] as Match[]),
     backend.list<Goal>('goals').catch(() => [] as Goal[]),
     backend.list<Player>('players', { columns: 'id,name,profile_id' }).catch(() => [] as Player[]),
-    backend.list<Article>('articles', { order: { column: 'published_at', ascending: false }, limit: 5 }).catch(() => [] as Article[]),
     backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
     getMyLeagues().catch(() => null),
   ]);

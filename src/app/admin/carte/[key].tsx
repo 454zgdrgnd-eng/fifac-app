@@ -260,6 +260,29 @@ function Editor({
         </Card>
       )}
       {!isMe && <ArchiveButton id={c.profile.id} name={c.cardName} />}
+      {/* Compte avec de fausses infos (faux numéro, n'importe quoi…) : suppression définitive */}
+      {!isMe && !isAdmin && !c.profile.id.startsWith('n:') && (
+        <Button
+          title="Supprimer définitivement son compte"
+          icon="trash-outline"
+          variant="danger"
+          onPress={() =>
+            confirm(
+              `Supprimer le compte de ${c.cardName} ?`,
+              "C'est définitif : son profil, ses photos, commentaires, likes, pronos et inscriptions sont effacés. Son palmarès (matchs, buts, titres) reste. S'il revient sur l'appli, il devra recréer un compte avec un code d'invitation.",
+              async () => {
+                try {
+                  await backend.rpc('admin_delete_account', { target: c.profile.id });
+                  toast('Compte supprimé', `${c.cardName} n'a plus de compte sur l'appli.`);
+                  router.back();
+                } catch (e) {
+                  toast('Suppression impossible', e instanceof Error ? e.message : String(e));
+                }
+              },
+            )
+          }
+        />
+      )}
     </Screen>
   );
 }

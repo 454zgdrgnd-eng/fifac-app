@@ -3126,3 +3126,21 @@ alter table public.registrations alter column phone drop not null;
 alter table public.registrations drop constraint if exists registrations_phone_check;
 alter table public.registrations add constraint registrations_phone_check
   check (phone is null or char_length(phone) between 8 and 25);
+
+-- Le Président supprime définitivement le compte d'un membre (faux numéro, fausses infos…).
+-- Même effet que « Supprimer mon compte » : profil, publications, commentaires, likes et inscriptions liées
+-- disparaissent ; le palmarès (matchs, buts, titres) reste au nom du joueur. S'il revient, il doit recréer
+-- un compte et entrer à nouveau un code d'invitation. Impossible sur soi-même ou sur un admin.
+create or replace function public.admin_delete_account(target uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé au Président.'; end if;
+  if target is null or target = auth.uid() then raise exception 'Tu ne peux pas supprimer ton propre compte ici.'; end if;
+  if exists (select 1 from public.admins where id = target) then
+    raise exception 'C''est un admin : retire-lui d''abord ses droits.';
+  end if;
+  delete from auth.users where id = target;
+  if not found then raise exception 'Compte introuvable (déjà supprimé ?).'; end if;
+end $$;
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;

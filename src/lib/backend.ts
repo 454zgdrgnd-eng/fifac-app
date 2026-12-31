@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
 import { createUploadTask, FileSystemUploadType } from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { BALLON_DOR_POINTS, DATASET, DEMO_MODE, MAIN_DOR_POINTS, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/config';
 import { createDemoDb, type DemoDb } from './demo-data';
@@ -110,6 +110,8 @@ export interface Backend {
   /** Compte de vérification d'Apple seulement (mot de passe). */
   signInWithPassword(email: string, password: string): Promise<void>;
   userId(): Promise<string | null>;
+  /** Prévient quand on se connecte, se déconnecte ou que la session est renouvelée. */
+  onAuthChange(cb: () => void): () => void;
   signOut(): Promise<void>;
   /** Le Président (tous les droits). */
   isAdmin(): Promise<boolean>;
@@ -141,6 +143,26 @@ function supabaseBackend(): Backend {
       detectSessionInUrl: false,
     },
   });
+
+  // Renouvelle la session quand l'appli revient au premier plan, et pas en arrière-plan (conseil Supabase)
+  if (Platform.OS !== 'web') {
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') sb.auth.startAutoRefresh();
+      else sb.auth.stopAutoRefresh();
+    });
+  }
+
+  /** Utilisateur de la session enregistrée sur le téléphone (quand le réseau ne répond pas encore). */
+  const storedUserId = async (): Promise<string | null> => {
+    try {
+      const key = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+      const raw = Platform.OS === 'web' ? globalThis.localStorage?.getItem(key) : await secureSessionStorage.getItem(key);
+      const saved = raw ? JSON.parse(raw) : null;
+      return saved?.user?.id ?? saved?.currentSession?.user?.id ?? null;
+    } catch {
+      return null;
+    }
+  };
 
   const fail = (error: { message: string; code?: string } | null) => {
     if (!error) return;
@@ -226,8 +248,21 @@ function supabaseBackend(): Backend {
       if (error) throw new FriendlyError('E-mail ou mot de passe incorrect.');
     },
     async userId() {
-      const { data } = await sb.auth.getSession();
-      return data.session?.user.id ?? null;
+      // Au retour dans l'appli, le réseau peut mettre une seconde à revenir : la session expirée n'est pas
+      // encore renouvelée. On réessaie au lieu d'afficher « Connecte-toi » à quelqu'un qui est connecté.
+      for (let i = 0; i < 3; i++) {
+        const { data, error } = await sb.auth.getSession();
+        if (data.session) return data.session.user.id;
+        if (!error) return null; // vraiment pas connecté
+        await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+      }
+      return storedUserId();
+    },
+    onAuthChange(cb) {
+      const { data } = sb.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') cb();
+      });
+      return () => data.subscription.unsubscribe();
     },
     async signOut() {
       await sb.auth.signOut();
@@ -518,6 +553,9 @@ function demoBackend(): Backend {
     },
     async userId() {
       return loadUser();
+    },
+    onAuthChange() {
+      return () => {};
     },
     async signOut() {
       await setUser(null);

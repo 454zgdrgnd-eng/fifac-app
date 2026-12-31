@@ -220,7 +220,10 @@ export async function getMe(): Promise<Me> {
     backend.isStaff(),
     backend.get<{ id: string; phone: string }>('profile_phones', userId).catch(() => null),
     backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
-    backend.get<{ id: string }>('members', userId).catch(() => null),
+    // Erreur de réseau ou de session : on ne conclut pas « pas membre » (l'appli réessaiera)
+    backend.get<{ id: string }>('members', userId).catch((e) => {
+      throw e instanceof Error ? e : new Error(String(e));
+    }),
   ]);
   // Comptes créés avant la liaison automatique : on la tente une fois
   if (profile && identity && !profile.player_key && !linkTried) {

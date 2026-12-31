@@ -1,7 +1,6 @@
-import type { ImageSourcePropType } from 'react-native';
 
 /** Pages des unes du Journal FIFAC (images intégrées à l'appli), par article. */
-export const JOURNAL_PAGES: Record<string, ImageSourcePropType[]> = {
+export const JOURNAL_PAGES: Record<string, (number | { uri: string })[]> = {
   'une-8v8': [
     require('@/assets/journal/une-8v8-1.jpg'),
     require('@/assets/journal/une-8v8-2.jpg'),
@@ -63,5 +62,5 @@ const BY_TITLE: Record<string, string> = {
 };
 
 /** Pages d'un article : images intégrées, sinon adresses envoyées (Supabase). */
-export const pagesOf = (a: { id: string; title?: string; pages?: string[] | null }): ImageSourcePropType[] =>
+export const pagesOf = (a: { id: string; title?: string; pages?: string[] | null }): (number | { uri: string })[] =>
   JOURNAL_PAGES[a.id] ?? JOURNAL_PAGES[BY_TITLE[a.title ?? ''] ?? ''] ?? (a.pages ?? []).map((uri) => ({ uri }));

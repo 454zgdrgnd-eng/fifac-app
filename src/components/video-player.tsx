@@ -94,7 +94,8 @@ export function VideoPlayer({ uri, ratio: known, maxHeight = 560, poster, lazy =
 
 /** Le vrai lecteur : créé seulement quand on veut voir la vidéo. */
 function ActiveVideo({ uri, autoPlay, onRatio }: { uri: string; autoPlay: boolean; onRatio: (r: number) => void }) {
-  const player = useVideoPlayer(uri, (p) => {
+  // Vidéo gardée sur le téléphone après le premier visionnage : on ne la retélécharge pas à chaque lecture
+  const player = useVideoPlayer(uri.startsWith('http') ? { uri, useCaching: true } : uri, (p) => {
     p.loop = false;
     if (autoPlay) p.play();
   });

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C, S } from '@/constants/theme';
 import type { PhotoView } from '@/lib/photos';
@@ -31,7 +32,14 @@ export function PhotoImage({ url, onDoublePress }: { url: string; onDoublePress?
   };
   return (
     <Pressable onPress={press} style={styles.frame}>
-      <Image source={source} style={styles.fill} resizeMode="cover" accessibilityLabel="Photo" />
+      <Image
+        source={source}
+        style={styles.fill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        recyclingKey={url}
+        accessibilityLabel="Photo"
+      />
     </Pressable>
   );
 }

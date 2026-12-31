@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/theme';
 
@@ -20,7 +21,13 @@ export function Avatar({ name, url, size = 44, gold }: { name: string; url?: str
       {url && /\.png($|\?)/i.test(url) ? (
         <Cutout url={url} size={size} />
       ) : url ? (
-        <Image source={{ uri: url }} style={[StyleSheet.absoluteFill, box]} resizeMode="cover" />
+        <Image
+          source={{ uri: url }}
+          style={[StyleSheet.absoluteFill, box]}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          recyclingKey={url}
+        />
       ) : (
         <Text style={[styles.init, { fontSize: size * 0.36 }]}>{initialsOf(name)}</Text>
       )}
@@ -32,16 +39,12 @@ export function Avatar({ name, url, size = 44, gold }: { name: string; url?: str
  * Joueur détouré (fond transparent) : on cadre le haut de la photo (tête et épaules), un peu zoomé,
  * pour qu'il remplisse le rond au lieu d'y flotter tout petit.
  */
+// Proportions des photos détourées déjà vues (évite de retélécharger l'image juste pour connaître sa taille)
+const ratios = new Map<string, number>();
+
 function Cutout({ url, size }: { url: string; size: number }) {
-  const [ratio, setRatio] = useState<{ url: string; r: number } | null>(null);
-  useEffect(() => {
-    Image.getSize(
-      url,
-      (w, h) => w > 0 && h > 0 && setRatio({ url, r: h / w }),
-      () => {},
-    );
-  }, [url]);
-  const r = ratio && ratio.url === url ? ratio.r : 1;
+  const [, setTick] = useState(0);
+  const r = ratios.get(url) ?? 1;
   const w = Math.max(size * 1.75, size / r); // zoomé sur le visage, et toujours au moins la hauteur du rond
   const h = w * r;
   return (
@@ -49,7 +52,16 @@ function Cutout({ url, size }: { url: string; size: number }) {
       <Image
         source={{ uri: url }}
         style={{ position: 'absolute', top: size * 0.04, left: (size - w) / 2, width: w, height: h }}
-        resizeMode="stretch"
+        contentFit="fill"
+        cachePolicy="memory-disk"
+        recyclingKey={url}
+        onLoad={(e) => {
+          const { width, height } = e.source;
+          if (width > 0 && height > 0 && !ratios.has(url)) {
+            ratios.set(url, height / width);
+            setTick((t) => t + 1);
+          }
+        }}
       />
     </View>
   );

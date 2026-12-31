@@ -3160,3 +3160,8 @@ create policy "supporters geres par le president" on public.supporters for all u
 drop trigger if exists bump_careers on public.supporters;
 create trigger bump_careers after insert or update or delete on public.supporters
   for each statement execute function public.bump_careers_version();
+
+-- Joueurs archivés : les membres peuvent lire la liste (seulement des identifiants), pour que leurs
+-- cartes disparaissent de la Collection FIFAC chez tout le monde. Seul le Président archive.
+drop policy if exists "membres lisent les archives" on public.archived_players;
+create policy "membres lisent les archives" on public.archived_players for select using (public.is_member());

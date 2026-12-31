@@ -184,8 +184,10 @@ export async function getCareers(): Promise<Career[]> {
   const histName = new Map<string, string>();
   // Nom corrigé par le Président (nom de la carte) : un joueur noté sous son nouveau nom reste le même joueur
   const cardAlias = new Map<string, string>();
+  // Seulement les joueurs de l'historique renommés par le Président : un compte ne récupère jamais un palmarès
+  // par son seul nom (sinon quelqu'un qui s'inscrit sous le nom d'un autre prendrait son palmarès)
   avatars.forEach((card, k) => {
-    if (k.startsWith('n:') && card.id !== k && !cardAlias.has(k)) cardAlias.set(k, card.id);
+    if (k.startsWith('n:') && card.id.startsWith('n:') && card.id !== k && !cardAlias.has(k)) cardAlias.set(k, card.id);
   });
   const keyOfName = (name: string) => {
     const n = `n:${normName(name)}`;

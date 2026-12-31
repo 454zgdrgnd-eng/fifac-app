@@ -61,7 +61,8 @@ export async function getSeason(): Promise<SeasonData> {
   const aliases = new Map<string, string>();
   for (const c of cards) {
     const k = c.name?.trim() ? `n:${normName(c.name)}` : null;
-    if (k && k !== c.id && !aliases.has(k)) aliases.set(k, c.id);
+    // Seulement les joueurs de l'historique renommés (jamais un compte par son seul nom)
+    if (k && c.id.startsWith('n:') && k !== c.id && !aliases.has(k)) aliases.set(k, c.id);
   }
 
   return computeSeason({ tournaments, teams, players, matches, goals, awards, weekly, profiles, bonus, monthly, names, callups, aliases });

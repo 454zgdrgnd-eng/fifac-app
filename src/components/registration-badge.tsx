@@ -9,43 +9,57 @@ import type { Tournament } from '@/lib/types';
 /* Places des compétitions, gardées 30 s (plusieurs cartes à l'écran = un seul appel). */
 let cache: { at: number; p: Promise<Map<string, Spots>> } | null = null;
 export function loadSpots(force = false) {
-  if (force || !cache || Date.now() - cache.at > 30_000) cache = { at: Date.now(), p: getRegistrationSpots() };
+  if (force || !cache || Date.now() - cache.at > 30_000) {
+    const p = getRegistrationSpots();
+    cache = { at: Date.now(), p };
+    // Réponse ratée : on ne la garde pas, le prochain écran redemande
+    p.catch(() => {
+      if (cache?.p === p) cache = null;
+    });
+  }
   return cache.p;
 }
-export function useSpots() {
+/** null tant que le nombre d'inscrits n'est pas connu (jamais un faux « 0 »). force : recompter tout de suite. */
+export function useSpots(force = false) {
   const [spots, setSpots] = useState<Map<string, Spots> | null>(null);
   useEffect(() => {
     let alive = true;
-    loadSpots().then((m) => alive && setSpots(m));
+    loadSpots(force)
+      .then((m) => alive && setSpots(m))
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
+  }, [force]);
   return spots;
 }
 
 /** État des inscriptions d'une compétition : complète, fermée, ou ouverte avec son prix. */
 export function registrationState(t: Tournament, spots: Map<string, Spots> | null) {
   if (t.selection || t.test) return null;
-  const total = spots?.get(t.id)?.total ?? 0;
   const cap = t.capacity ?? null;
+  // Nombre d'inscrits pas encore connu : ouvert ou fermé, mais sans compter les places
+  if (cap && !spots) return t.registrations_open ? ({ kind: 'open', price: fmtPrice(t.price), left: null } as const) : null;
+  const total = spots?.get(t.id)?.total ?? 0;
   // Plein : « COMPLET », même une fois les inscriptions fermées
   if (cap && total >= cap && (t.registrations_open || t.status === 'a_venir')) return { kind: 'full', waiting: total - cap } as const;
   if (!t.registrations_open) return t.status === 'a_venir' ? ({ kind: 'closed' } as const) : null;
   return { kind: 'open', price: fmtPrice(t.price), left: cap ? cap - total : null } as const;
 }
 
-/** Pastille : « 🔒 COMPLET », « 🔒 Inscriptions closes » ou « Inscriptions ouvertes · 20 € · 4 places ». */
-export function RegistrationBadge({ t }: { t: Tournament }) {
-  const spots = useSpots();
-  const s = registrationState(t, spots);
+/** Pastille : « 🔒 COMPLET · LISTE D'ATTENTE OUVERTE », « 🔒 Inscriptions closes » ou « Inscriptions ouvertes · 20 € · 4 places ». */
+export function RegistrationBadge({ t, spots: given }: { t: Tournament; spots?: Map<string, Spots> | null }) {
+  const own = useSpots();
+  const s = registrationState(t, given !== undefined ? given : own);
   if (!s) return null;
   if (s.kind === 'full' || s.kind === 'closed') {
     const color = s.kind === 'full' ? C.live : C.muted;
     return (
       <View style={[styles.pill, { borderColor: color }]}>
         <Ionicons name="lock-closed" size={11} color={color} />
-        <Text style={[styles.text, { color }]}>{s.kind === 'full' ? 'COMPLET' : 'INSCRIPTIONS CLOSES'}</Text>
+        <Text style={[styles.text, { color }]}>
+          {s.kind === 'closed' ? 'INSCRIPTIONS CLOSES' : t.registrations_open ? "COMPLET · LISTE D'ATTENTE OUVERTE" : 'COMPLET'}
+        </Text>
       </View>
     );
   }

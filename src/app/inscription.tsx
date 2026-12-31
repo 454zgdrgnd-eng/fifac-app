@@ -46,7 +46,7 @@ export default function Inscription() {
           <TournamentForm
             open={open}
             closed={closed}
-            spots={spots.data ?? new Map()}
+            spots={spots.data ?? null}
             initial={params.t ?? null}
             defaultName={me.data.identity ? `${me.data.identity.first_name} ${me.data.identity.last_name}` : ''}
             defaultPhone={me.data.phone ?? ''}
@@ -101,7 +101,8 @@ function TournamentForm({
   defaultPhone: string;
   open: Tournament[];
   closed: Tournament[];
-  spots: Map<string, Spots>;
+  /** null tant que le nombre d'inscrits n'est pas connu */
+  spots: Map<string, Spots> | null;
   initial: string | null;
   mine: Registration[];
   onDone: () => void;
@@ -119,10 +120,11 @@ function TournamentForm({
   const tid = picked && all.some((t) => t.id === picked) ? picked : (all[0]?.id ?? null);
   const selected = all.find((t) => t.id === tid);
   const isClosed = !!selected && !selected.registrations_open;
-  const spot = tid ? spots.get(tid) : undefined;
+  const spot = tid ? spots?.get(tid) : undefined;
   const cap = selected?.capacity ?? null;
   const total = spot?.total ?? 0;
-  const full = !!cap && total >= cap;
+  const known = !!spots; // nombre d'inscrits reçu du serveur
+  const full = !!cap && known && total >= cap;
   const price = fmtPrice(selected?.price);
 
   if (!all.length)
@@ -183,7 +185,10 @@ function TournamentForm({
         position: null,
         message: message.trim() || null,
       });
-      setWasFull(full);
+      // Place ou liste d'attente : c'est le serveur qui tranche (l'ordre d'arrivée), on lui redemande
+      const fresh = await getRegistrationSpots().catch(() => null);
+      const rank = fresh?.get(tid)?.myRank ?? null;
+      setWasFull(cap && rank ? rank > cap : full);
       setDone(true);
       onDone();
     } catch (e) {
@@ -214,7 +219,12 @@ function TournamentForm({
         )}
       </View>
       {/* Places : compteur et jauge (si le président a fixé un nombre de places) */}
-      {!!cap && !isClosed && (
+      {!!cap && !isClosed && !known && (
+        <T variant="small" style={{ color: C.muted }}>
+          Calcul des places restantes…
+        </T>
+      )}
+      {!!cap && !isClosed && known && (
         <View style={{ gap: 6 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Text style={{ color: C.text, fontSize: 22, fontWeight: '900' }}>

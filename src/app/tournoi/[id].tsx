@@ -22,7 +22,7 @@ export default function TournoiScreen() {
   const regs = useLoad(() => getRegisteredNames(id), [id]);
   const callups = useLoad(() => getCallups(id), [id]);
   const [picked, setTab] = useState<Tab | null>(null);
-  const spots = useSpots();
+  const spots = useSpots(true); // recompté à chaque ouverture
 
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Tournoi introuvable" />;
@@ -68,7 +68,7 @@ export default function TournoiScreen() {
           </T>
         )}
         {t.description && <T variant="small">{t.description}</T>}
-        <RegistrationBadge t={t} />
+        <RegistrationBadge t={t} spots={spots} />
         {t.registrations_open && !t.selection && (
           <Button
             title={reg?.kind === 'full' ? "M'inscrire en liste d'attente" : t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}

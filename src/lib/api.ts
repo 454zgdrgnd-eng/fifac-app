@@ -449,10 +449,9 @@ export interface Spots {
   total: number;
   myRank: number | null;
 }
+/** Places de chaque compétition. Si le serveur ne répond pas, l'erreur remonte : on n'affiche jamais un faux « 0 inscrit ». */
 export async function getRegistrationSpots(): Promise<Map<string, Spots>> {
-  const rows = await backend
-    .rpcRows<{ tournament_id: string; total: number; my_rank: number | null }>('registration_spots')
-    .catch(() => []);
+  const rows = await backend.rpcRows<{ tournament_id: string; total: number; my_rank: number | null }>('registration_spots');
   return new Map(rows.map((r) => [r.tournament_id, { total: r.total, myRank: r.my_rank ?? null }]));
 }
 

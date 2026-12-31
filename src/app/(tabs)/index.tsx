@@ -53,7 +53,7 @@ export default function Home() {
           </View>
         )}
         {!!me.data?.userId && (
-          <View style={{ alignItems: 'center' }}>
+          <View style={{ alignItems: 'center', marginTop: S.md }}>
             <T variant="h2" style={{ textAlign: 'center' }}>
               {(greeting.data ?? DEFAULT_GREETING).title}
             </T>
@@ -91,7 +91,14 @@ export default function Home() {
 
       {/* Ton prochain rendez-vous : le plus proche, centré sur toi (le programme complet est dans Saison) */}
       {!!ligue.data?.league && <LigueLiveCard data={ligue.data} />}
-      <NextEvent five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : (five.data ?? null)} comp={next} />
+      {/* Rien tant que le prochain five n'est pas chargé (pas de « Trêve » qui clignote) */}
+      {five.data !== undefined && !!data && (
+        <NextEvent
+          five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : five.data}
+          comp={next}
+          busy={!!ligue.data?.league || !!data.live.length}
+        />
+      )}
 
       {!!data?.live.length && (
         <>

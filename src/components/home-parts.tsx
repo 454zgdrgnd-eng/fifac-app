@@ -40,12 +40,62 @@ const WEEK = 7 * 86_400_000;
 
 /* ---------- Ton prochain rendez-vous : une seule carte, centrée sur toi ---------- */
 
-export function NextEvent({ five, comp }: { five: FiveBundle | null; comp: Tournament | null | undefined }) {
+/** Trêve : ni five ni compétition dans les 14 prochains jours. */
+const TREVE_DAYS = 14;
+export function isTreve(five: FiveBundle | null, comp: Tournament | null | undefined) {
+  const soon = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() - Date.now() < TREVE_DAYS * 86_400_000;
+  return !soon(five?.five.date) && !soon(comp?.date);
+}
+
+export function NextEvent({
+  five,
+  comp,
+  busy = false,
+}: {
+  five: FiveBundle | null;
+  comp: Tournament | null | undefined;
+  /** Soirée FIFAC League ou match en direct : jamais de bandeau Trêve */
+  busy?: boolean;
+}) {
   const fiveAt = five ? new Date(five.five.date).getTime() : Infinity;
   const compAt = comp?.date ? new Date(comp.date).getTime() : Infinity;
+  if (!busy && isTreve(five, comp)) return <Treve five={five} comp={comp} />;
   if (!five && !comp) return null;
   if (five && fiveAt <= compAt) return <NextFive b={five} />;
   return comp ? <NextComp t={comp} /> : null;
+}
+
+/** Bandeau « Trêve FIFAC » : rien de prévu pour l'instant, avec le prochain rendez-vous s'il est connu. */
+function Treve({ five, comp }: { five: FiveBundle | null; comp: Tournament | null | undefined }) {
+  const fiveAt = five ? new Date(five.five.date).getTime() : Infinity;
+  const compAt = comp?.date ? new Date(comp.date).getTime() : Infinity;
+  const next =
+    fiveAt <= compAt && five
+      ? { label: five.five.kind === 'entrainement' ? 'Five' : 'Five officiel', date: five.five.date, go: `/five/${five.five.id}` }
+      : comp?.date
+        ? { label: comp.name, date: comp.date, go: `/tournoi/${comp.id}` }
+        : null;
+  const d = next ? daysUntil(next.date) : null;
+  return (
+    <Card onPress={next ? () => router.push(next.go as never) : undefined} style={{ gap: S.sm, borderColor: C.border }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Text style={styles.kicker}>⏸️ TRÊVE FIFAC</Text>
+        {d !== null && d >= 0 && <Text style={styles.countdown}>J-{d}</Text>}
+      </Row>
+      <T variant="h2">C&apos;est la trêve 🏖️</T>
+      <T style={{ color: C.muted }}>Pas de five ni de compétition pour l&apos;instant. Repose tes jambes, ça repart bientôt.</T>
+      {next ? (
+        <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
+          Prochain rendez-vous : {next.label} ·{' '}
+          {new Date(next.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} ›
+        </T>
+      ) : (
+        <T variant="small" style={{ color: C.faint }}>
+          Le prochain rendez-vous sera annoncé ici.
+        </T>
+      )}
+    </Card>
+  );
 }
 
 function NextFive({ b }: { b: FiveBundle }) {

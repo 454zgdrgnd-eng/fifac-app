@@ -77,6 +77,7 @@ export interface DemoDb {
   five_signups: FiveSignup[];
   member_activity: { id: string; last_seen_at: string }[];
   supporters: { id: string }[];
+  notifications: { id: string; user_id: string | null; title: string; body: string; url: string | null; created_at: string }[];
   five_payments: FivePayment[];
   five_ratings: FiveRating[];
   predictions: Prediction[];
@@ -728,6 +729,40 @@ export function createDemoDb(): DemoDb {
     ],
     member_activity: [],
     supporters: [],
+    notifications: [
+      {
+        id: 'n-1',
+        user_id: null,
+        title: '⚽ Five officiel dimanche',
+        body: '18 joueurs, ça va être chaud 🔥',
+        url: '/five/f-3jan',
+        created_at: '2026-12-30T18:00:00+01:00',
+      },
+      {
+        id: 'n-2',
+        user_id: 'prof-ali',
+        title: '❤️ Ta photo cartonne',
+        body: '5 personnes ont aimé ta photo',
+        url: '/photo/ph-1',
+        created_at: '2026-12-30T12:30:00+01:00',
+      },
+      {
+        id: 'n-3',
+        user_id: null,
+        title: '📰 Nouvelle une du Journal',
+        body: 'Pas de Noël pour coach Imad',
+        url: '/journal',
+        created_at: '2026-12-28T09:00:00+01:00',
+      },
+      {
+        id: 'n-4',
+        user_id: null,
+        title: '🔴 Foot Sans Filtre est en live !',
+        body: 'Ramène-toi, ça commence sur Twitch 🎙️',
+        url: null,
+        created_at: '2026-12-27T21:00:00+01:00',
+      },
+    ],
     five_signups: [
       ...pastSignups,
       ...['prof-karim', 'prof-hadi', 'prof-rayane', 'prof-moussa', 'prof-yassine'].map((u, i) => ({

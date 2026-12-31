@@ -83,3 +83,61 @@ create policy "s'inscrire" on public.registrations for insert with check (
     and exists (select 1 from public.tournaments t where t.id = tournament_id and t.registrations_open))
   or public.is_admin()
 );
+
+-- Activité : chaque notification envoyée est aussi gardée 30 jours dans l'appli (cloche 🔔 + écran Activité),
+-- pour rattraper ce qu'on a effacé du téléphone. user_id vide = envoyée à tout le monde.
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete cascade,
+  title text not null,
+  body text not null default '',
+  url text,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_recentes on public.notifications (created_at desc);
+create index if not exists notifications_par_membre on public.notifications (user_id, created_at desc);
+alter table public.notifications enable row level security;
+drop policy if exists "lire ses notifications" on public.notifications;
+create policy "lire ses notifications" on public.notifications for select
+  using (user_id = auth.uid() or (user_id is null and public.is_member()));
+revoke insert, update, delete on public.notifications from anon, authenticated;
+
+create or replace function public.send_push(title text, body text, data jsonb default '{}') returns void
+language plpgsql security definer set search_path = public as $$
+declare batch jsonb;
+begin
+  insert into public.notifications (user_id, title, body, url) values (null, title, coalesce(body, ''), data ->> 'url');
+  delete from public.notifications where created_at < now() - interval '30 days';
+  for batch in
+    select jsonb_agg(jsonb_build_object('to', token, 'title', title, 'body', body, 'sound', 'default', 'data', data))
+    from (select token, (row_number() over () - 1) / 100 as g from public.push_tokens) t group by g
+  loop
+    perform net.http_post(
+      url := 'https://exp.host/--/api/v2/push/send',
+      body := batch,
+      headers := '{"Content-Type":"application/json"}'::jsonb
+    );
+  end loop;
+end $$;
+revoke all on function public.send_push(text, text, jsonb) from public, anon, authenticated;
+
+create or replace function public.send_push_to(users uuid[], title text, body text, data jsonb default '{}') returns void
+language plpgsql security definer set search_path = public as $$
+declare batch jsonb;
+begin
+  if users is null or coalesce(array_length(users, 1), 0) = 0 then return; end if;
+  insert into public.notifications (user_id, title, body, url)
+    select distinct u, title, coalesce(body, ''), data ->> 'url'
+    from unnest(users) u join auth.users a on a.id = u;
+  for batch in
+    select jsonb_agg(jsonb_build_object('to', token, 'title', title, 'body', body, 'sound', 'default', 'data', data))
+    from (select token, (row_number() over () - 1) / 100 as g from public.push_tokens where user_id = any(users)) t group by g
+  loop
+    perform net.http_post(
+      url := 'https://exp.host/--/api/v2/push/send',
+      body := batch,
+      headers := '{"Content-Type":"application/json"}'::jsonb
+    );
+  end loop;
+end $$;
+revoke all on function public.send_push_to(uuid[], text, text, jsonb) from public, anon, authenticated;

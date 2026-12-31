@@ -60,6 +60,7 @@ export const PRIVACY: LegalSection[] = [
       "Tes réponses aux convocations de la sélection (présent ou non), et le motif éventuel d'un refus.",
       "Si tu les acceptes, un identifiant de notifications pour t'envoyer les alertes de l'appli.",
       "En cas de bug, un rapport technique (message d'erreur, écran, type de téléphone, version de l'appli), relié à ton compte, pour corriger le problème. Il ne contient ni tes photos ni tes messages.",
+      "Les notifications que l'appli t'envoie, gardées 30 jours pour que tu puisses les retrouver dans l'écran Activité, puis effacées.",
       "La date de ta dernière ouverture de l'appli, pour que le président sache qui est actif. Seule la plus récente est gardée, et elle est effacée avec ton compte.",
       "Si tu l'autorises, l'appli ajoute à ton calendrier les tournois et fives auxquels tu t'inscris. Elle ne lit pas ton calendrier.",
     ],

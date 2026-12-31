@@ -37,6 +37,7 @@ export type TableName =
   | 'five_signups'
   | 'member_activity'
   | 'supporters'
+  | 'notifications'
   | 'five_payments'
   | 'five_ratings'
   | 'predictions'

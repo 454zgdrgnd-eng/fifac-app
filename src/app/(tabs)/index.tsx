@@ -1,3 +1,4 @@
+import { AbsenceCard, Bell } from '@/components/activite-parts';
 import { BirthdayCard } from '@/components/birthday-card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -45,6 +46,12 @@ export default function Home() {
       }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Logo width={120} />
+        {/* Cloche : notifications rattrapables (même effacées du téléphone) */}
+        {!!me.data?.userId && (
+          <View style={{ position: 'absolute', right: 0, top: 0 }}>
+            <Bell />
+          </View>
+        )}
         {!!me.data?.userId && (
           <View style={{ alignItems: 'center' }}>
             <T variant="h2" style={{ textAlign: 'center' }}>
@@ -56,6 +63,7 @@ export default function Home() {
       </View>
       <DemoBanner />
       {error && <ErrorBox message={error} />}
+      {!!me.data?.userId && <AbsenceCard />}
 
       {/* Convocation à la une : jusqu'à ce que le Président publie le résultat du match */}
       {!!featured.data && <CallupHero f={featured.data} me={me.data ?? null} />}

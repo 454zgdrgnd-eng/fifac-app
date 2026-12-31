@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "860239052667",
+    "project_id": "fifac-5b706",
+    "storage_bucket": "fifac-5b706.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:860239052667:android:f43fd16770d0b071d147de",
+        "android_client_info": {
+          "package_name": "fr.lafifac.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTQkpcKVPCD9-YshB3zwutm_lE1fPvATk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

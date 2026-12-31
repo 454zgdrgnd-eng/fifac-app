@@ -9,7 +9,7 @@ import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getArchived } from '@/lib/archive';
-import { getCareersCached, playersOnly, type Career } from '@/lib/career';
+import { getCareersCached, type Career } from '@/lib/career';
 import { CARD_KINDS, currentSeason, FAMILIES, isPermanent, KIND_ORDER, type CardKind, type CardSeason, type EarnedCard } from '@/lib/cards';
 import { tap } from '@/lib/haptics';
 
@@ -29,7 +29,8 @@ const HIDDEN: CardKind[] = ['president', 'orga', 'arbitre']; // pas de rubrique 
 export default function Collection() {
   const { data } = useLoad(async () => {
     const [all, seasons, archived] = await Promise.all([
-      getCareersCached().then(playersOnly), // les supporters n'ont pas de carte
+      // Les supporters n'ont pas de carte ; les arbitres y sont, avec leur carte Arbitre (rangée avec les cartes de base)
+      getCareersCached().then((cs) => cs.filter((c) => !c.supporter)),
       backend.list<CardSeason>('card_seasons').catch(() => [] as CardSeason[]),
       getArchived(true),
     ]);

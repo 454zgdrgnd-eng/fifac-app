@@ -470,7 +470,7 @@ export function getCareersCached() {
   return careersCache.p;
 }
 
-/** Les joueurs seulement (sans les supporters ni les arbitres) : Collection (cartes or), Ballon d'Or, choix d'équipe. */
+/** Les joueurs seulement (sans les supporters ni les arbitres) : choix d'équipe, joueurs du mois, cartes à noter. */
 export const playersOnly = (careers: Career[]) => careers.filter((c) => !c.supporter && !c.referee);
 
 /** Nom officiel (celui de la carte) d'un inscrit ou d'un invité : par son compte, sinon par son nom (ancien ou corrigé). */

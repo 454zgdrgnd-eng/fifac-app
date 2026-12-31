@@ -39,6 +39,7 @@ export type TableName =
   | 'supporters'
   | 'notifications'
   | 'comment_reactions'
+  | 'treve'
   | 'five_payments'
   | 'five_ratings'
   | 'predictions'

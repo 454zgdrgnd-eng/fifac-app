@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
 import { LigueLiveCard } from '@/components/ligue-parts';
-import { MonthlyDuo, NextEvent, TitleHolders, TotwMini, WeekFeed } from '@/components/home-parts';
+import { MonthlyDuo, NextEvent, TitleHolders, TotwMini, TreveBanner, WeekFeed } from '@/components/home-parts';
 import { Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -14,6 +14,7 @@ import { getHome, getMe, type Me } from '@/lib/api';
 import { getNextFive } from '@/lib/fives';
 import { DEFAULT_GREETING, getGreeting } from '@/lib/greeting';
 import { getLiveLeague } from '@/lib/ligue';
+import { getCurrentTreve } from '@/lib/treve';
 import { getFeaturedCallup, isLive, scorersLine } from '@/lib/callups';
 import { normName } from '@/lib/names';
 
@@ -23,6 +24,7 @@ export default function Home() {
   const me = useLoad(getMe);
   const ligue = useLoad(getLiveLeague, [], 15_000); // soirée de FIFAC League en direct
   const featured = useLoad(getFeaturedCallup, [], 30_000); // 30 s : le score en direct se met à jour
+  const treve = useLoad(getCurrentTreve, [], 5 * 60_000);
   const first = me.data?.identity?.first_name || me.data?.profile?.pseudo;
   const greeting = useLoad(() => getGreeting(me.data?.userId ?? null, me.data?.profile ?? null, first ?? null), [me.data?.userId, first]);
 
@@ -43,6 +45,7 @@ export default function Home() {
         featured.reload();
         ligue.reload();
         greeting.reload();
+        treve.reload();
       }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Logo width={120} />
@@ -91,14 +94,9 @@ export default function Home() {
 
       {/* Ton prochain rendez-vous : le plus proche, centré sur toi (le programme complet est dans Saison) */}
       {!!ligue.data?.league && <LigueLiveCard data={ligue.data} />}
-      {/* Rien tant que le prochain five n'est pas chargé (pas de « Trêve » qui clignote) */}
-      {five.data !== undefined && !!data && (
-        <NextEvent
-          five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : five.data}
-          comp={next}
-          busy={!!ligue.data?.league || !!data.live.length}
-        />
-      )}
+      {/* Trêve décidée par le Président */}
+      {!!treve.data && <TreveBanner t={treve.data} />}
+      <NextEvent five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : (five.data ?? null)} comp={next} />
 
       {!!data?.live.length && (
         <>

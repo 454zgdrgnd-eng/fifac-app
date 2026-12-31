@@ -78,6 +78,7 @@ export interface DemoDb {
   member_activity: { id: string; last_seen_at: string }[];
   supporters: { id: string }[];
   notifications: { id: string; user_id: string | null; title: string; body: string; url: string | null; created_at: string }[];
+  treve: { id: string; active: boolean; starts_on: string | null; ends_on: string | null; message: string | null; updated_at: string }[];
   comment_reactions: {
     id: string;
     photo_comment_id: string | null;
@@ -737,6 +738,7 @@ export function createDemoDb(): DemoDb {
     ],
     member_activity: [],
     supporters: [],
+    treve: [{ id: '1', active: false, starts_on: null, ends_on: null, message: null, updated_at: '2026-12-31T00:00:00Z' }],
     comment_reactions: [],
     notifications: [
       {

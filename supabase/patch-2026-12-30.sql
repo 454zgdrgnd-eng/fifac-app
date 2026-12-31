@@ -166,3 +166,42 @@ create policy "retirer sa reaction" on public.comment_reactions for delete using
 alter table public.supporters add column if not exists role text not null default 'supporter';
 alter table public.supporters drop constraint if exists supporters_role_check;
 alter table public.supporters add constraint supporters_role_check check (role in ('supporter', 'arbitre'));
+
+-- Trêve FIFAC : décidée par le Président (dates + message facultatif). Bandeau à l'accueil pendant la période,
+-- et une notification à tout le monde quand il l'annonce.
+create table if not exists public.treve (
+  id int primary key default 1 check (id = 1),
+  active boolean not null default false,
+  starts_on date,
+  ends_on date, -- dernier jour de trêve (reprise le lendemain)
+  message text check (message is null or char_length(message) <= 200),
+  updated_at timestamptz not null default now()
+);
+insert into public.treve (id) values (1) on conflict do nothing;
+alter table public.treve enable row level security;
+drop policy if exists "membres voient la treve" on public.treve;
+create policy "membres voient la treve" on public.treve for select using (public.is_member());
+drop policy if exists "president gere la treve" on public.treve;
+create policy "president gere la treve" on public.treve for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.treve_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare days int; reprise date;
+begin
+  if new.active and new.starts_on is not null and new.ends_on is not null
+     and (not old.active or new.starts_on is distinct from old.starts_on or new.ends_on is distinct from old.ends_on) then
+    days := new.ends_on - new.starts_on + 1;
+    reprise := new.ends_on + 1;
+    perform public.send_push(
+      '⏸️ Trêve FIFAC',
+      'La FIFAC t''annonce une trêve de ' || days || ' jour' || case when days > 1 then 's' else '' end
+        || ' : reprise le ' || extract(day from reprise)::int || ' '
+        || lower(public.fr_month(to_char(reprise, 'YYYY-MM'))) || ' 💪',
+      jsonb_build_object('url', '/')
+    );
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists treve_notify on public.treve;
+create trigger treve_notify before update on public.treve for each row execute function public.treve_notify();

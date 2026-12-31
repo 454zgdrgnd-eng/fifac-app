@@ -752,6 +752,7 @@ export function createRealDb(): DemoDb {
     member_activity: [],
     supporters: [],
     notifications: [],
+    treve: [{ id: '1', active: false, starts_on: null, ends_on: null, message: null, updated_at: '2026-12-31T00:00:00Z' }],
     comment_reactions: [],
     five_payments: [],
     five_ratings: [],

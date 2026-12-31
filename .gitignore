@@ -46,3 +46,6 @@ example
 # Dossiers natifs générés (EAS les recrée avec les notifications push)
 /ios
 /android
+
+# Fichier de configuration local (clés) : ne jamais l’envoyer sur GitHub
+.env

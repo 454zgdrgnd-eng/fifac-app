@@ -19,7 +19,7 @@ type Entry = { c: Career; card: EarnedCard | null; count: number; at: string };
 
 /** Rubrique « Carte Or » : la carte de base de chacun (or, ou Président / Orga / Arbitre selon son rôle). */
 const BASE_KINDS: CardKind[] = ['base', 'president', 'orga', 'arbitre'];
-const HIDDEN: CardKind[] = ['president', 'orga', 'arbitre']; // pas de rubrique à part : ils sont dans Carte Or
+const HIDDEN: CardKind[] = ['president', 'orga']; // pas de rubrique à part : ils sont dans Carte Or (les arbitres ont la leur)
 
 /**
  * Collection FIFAC : tous les types de cartes, rangés par famille.
@@ -49,7 +49,17 @@ export default function Collection() {
 
   // Toutes les cartes de chaque type (toutes saisons), un joueur = une entrée
   const entries = (kind: CardKind, p: Period): Entry[] => {
-    if (kind === 'base') return data.careers.map((c) => ({ c, card: null, count: 1, at: '' })).sort((a, b) => b.c.rating - a.c.rating);
+    // Carte Or : tout le monde sauf les arbitres, qui ont leur propre rubrique « Arbitre »
+    if (kind === 'base')
+      return data.careers
+        .filter((c) => c.baseKind !== 'arbitre')
+        .map((c) => ({ c, card: null, count: 1, at: '' }))
+        .sort((a, b) => b.c.rating - a.c.rating);
+    if (kind === 'arbitre')
+      return data.careers
+        .filter((c) => c.baseKind === 'arbitre')
+        .map((c) => ({ c, card: null, count: 1, at: '' }))
+        .sort((a, b) => b.c.rating - a.c.rating);
     const keep = (x: EarnedCard) =>
       x.kind === kind &&
       (p === 'tout' || isPermanent(kind) || !season || (p === 'saison' ? x.season === season.id : x.season !== season.id));

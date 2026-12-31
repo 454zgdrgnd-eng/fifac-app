@@ -234,6 +234,30 @@ function Editor({
           />
           {!isMe && (
             <Button
+              title={c.supporter ? 'Repasser en Joueur (avec carte)' : 'Passer en Supporter (sans carte)'}
+              icon={c.supporter ? 'football-outline' : 'heart-outline'}
+              variant="ghost"
+              onPress={() =>
+                confirm(
+                  c.supporter ? `${c.cardName} redevient joueur ?` : `${c.cardName} devient supporter ?`,
+                  c.supporter
+                    ? 'Sa carte revient, et il réapparaît dans la Collection, les classements et les choix d’équipe.'
+                    : 'Il garde l’accès à toute l’appli (fil, Journal, matchs, Jeux), mais il n’a plus de carte et n’apparaît plus dans la Collection, les classements, le Ballon d’Or ni les choix d’équipe. Son palmarès est gardé.',
+                  async () => {
+                    try {
+                      if (c.supporter) await backend.remove('supporters', c.profile.id);
+                      else await backend.insert('supporters', { id: c.profile.id });
+                      reload();
+                    } catch (e) {
+                      toast('Erreur', String(e));
+                    }
+                  },
+                )
+              }
+            />
+          )}
+          {!isMe && (
+            <Button
               title={isAdmin ? 'Retirer les droits admin 🪖' : 'Faire admin 🪖'}
               icon="shield-outline"
               variant={isAdmin ? 'danger' : 'ghost'}

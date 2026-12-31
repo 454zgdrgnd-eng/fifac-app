@@ -8,7 +8,7 @@ import { Chips, DemoBanner, Empty, Loading, MAX_WIDTH, Row, Screen, T } from '@/
 import { C, Fonts, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getCareersCached, type Career } from '@/lib/career';
+import { getCareersCached, playersOnly, type Career } from '@/lib/career';
 import { CARD_KINDS, currentSeason, FAMILIES, isPermanent, KIND_ORDER, type CardKind, type CardSeason, type EarnedCard } from '@/lib/cards';
 import { tap } from '@/lib/haptics';
 
@@ -28,7 +28,7 @@ const HIDDEN: CardKind[] = ['president', 'orga', 'arbitre']; // pas de rubrique 
 export default function Collection() {
   const { data } = useLoad(async () => {
     const [careers, seasons] = await Promise.all([
-      getCareersCached(),
+      getCareersCached().then(playersOnly), // les supporters n'ont pas de carte
       backend.list<CardSeason>('card_seasons').catch(() => [] as CardSeason[]),
     ]);
     return { careers, seasons };

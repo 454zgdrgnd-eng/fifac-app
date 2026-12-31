@@ -43,6 +43,8 @@ export interface Career {
   /** id = id du compte si le joueur en a un, sinon « n:nom-normalisé » (joueurs de l'historique). */
   profile: Profile;
   hasAccount: boolean;
+  /** Supporter : membre qui ne joue pas (pas de carte, pas dans les classements ni la Collection). Choisi par le Président. */
+  supporter: boolean;
   matches: number;
   goals: number;
   motm: number; // hommes du match
@@ -101,6 +103,7 @@ export async function getCareers(): Promise<Career[]> {
     seasons,
     presidentId,
     adminIds,
+    supporterRows,
   ] = await Promise.all([
     backend.list<Profile>('profiles'),
     backend.list<Player>('players'),
@@ -121,7 +124,9 @@ export async function getCareers(): Promise<Career[]> {
     backend.list<CardSeason>('card_seasons').catch(() => [] as CardSeason[]),
     loadPresident().catch(() => null),
     loadAdminIds().catch(() => new Set<string>()),
+    backend.list<{ id: string }>('supporters').catch(() => [] as { id: string }[]),
   ]);
+  const supporters = new Set(supporterRows.map((r) => r.id));
   const season = currentSeason(seasons);
   const revealOf = new Map(reveals.map((r) => [r.id, r]));
   // La compétition de test (mode arbitre) ne compte jamais
@@ -373,6 +378,7 @@ export async function getCareers(): Promise<Career[]> {
     return {
       profile: e.profile,
       hasAccount: e.hasAccount,
+      supporter: supporters.has(e.profile.id),
       matches: played,
       goals: goalsN,
       motm,
@@ -425,7 +431,7 @@ export async function getAllTime() {
    les carrières déjà calculées (gardées sur le téléphone) : une seule petite requête au lieu de 18. */
 const STORE = 'fifac.careers.v1';
 /** À changer quand le calcul des carrières change, pour tout recalculer après une mise à jour de l'appli. */
-const CALC = '2026-12-28';
+const CALC = '2026-12-31';
 
 async function loadCareers(): Promise<Career[]> {
   const [row, me] = await Promise.all([
@@ -457,6 +463,9 @@ export function getCareersCached() {
   });
   return careersCache.p;
 }
+
+/** Les joueurs seulement (sans les supporters) : classements, Collection, Ballon d'Or, choix d'équipe. */
+export const playersOnly = (careers: Career[]) => careers.filter((c) => !c.supporter);
 
 /** Nom officiel (celui de la carte) d'un inscrit ou d'un invité : par son compte, sinon par son nom (ancien ou corrigé). */
 export function officialName(careers: Career[] | null | undefined, name: string, profileId?: string | null): string {

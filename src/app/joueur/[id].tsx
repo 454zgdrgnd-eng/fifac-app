@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { CareerView } from '@/components/career-view';
+import { SupporterView } from '@/components/supporter-view';
 import { MySeason } from '@/components/my-season';
 import { Button, Empty, Loading, Screen } from '@/components/ui';
 import { confirm, toast } from '@/hooks/use-admin';
@@ -32,7 +33,7 @@ export default function Joueur() {
   return (
     <Screen>
       <Stack.Screen options={{ title: c.cardName || c.profile.pseudo }} />
-      <CareerView c={c} onPhoto={canEdit ? changePhoto : undefined} />
+      {c.supporter ? <SupporterView c={c} /> : <CareerView c={c} onPhoto={canEdit ? changePhoto : undefined} />}
       {/* Sa saison : visible par le Président et les admins seulement */}
       {!!me.data?.isStaff && c.hasAccount && me.data.userId !== c.profile.id && <MySeason c={c} userId={c.profile.id} own={false} />}
       {canEdit && !!c.photo && (

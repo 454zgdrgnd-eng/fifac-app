@@ -6,7 +6,7 @@ import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { getArchived } from '@/lib/archive';
-import { getCareersCached, nickOf } from '@/lib/career';
+import { getCareersCached, nickOf, playersOnly } from '@/lib/career';
 import type { Identity, Profile } from '@/lib/types';
 
 export interface PickedProfile {
@@ -123,7 +123,7 @@ export function PlayerNameInput({
   onChange: (name: string, profileId: string | null) => void;
 }) {
   // Tous les joueurs (comptes et historique), toujours sous leur prénom et nom, le pseudo à côté
-  const { data } = useLoad(getCareersCached);
+  const { data } = useLoad(() => getCareersCached().then(playersOnly)); // pas les supporters
   const archived = useLoad(() => getArchived());
   const n = name.trim().toLowerCase();
   // Les joueurs archivés ne sont plus proposés (on peut toujours taper leur nom : ils sortent alors des archives)

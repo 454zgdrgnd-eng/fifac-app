@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, V
 import { Avatar } from '@/components/avatar';
 
 import { CareerView } from '@/components/career-view';
+import { SupporterView } from '@/components/supporter-view';
 import { MySeason } from '@/components/my-season';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { CONTACT_EMAIL, DEMO_MODE, REVIEW_EMAIL } from '@/config';
@@ -452,8 +453,8 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         </Card>
       )}
 
-      {c ? <CareerView c={c} own /> : <Loading />}
-      {!!c && !!me.userId && <MySeason c={c} userId={me.userId} />}
+      {c ? c.supporter ? <SupporterView c={c} own /> : <CareerView c={c} own /> : <Loading />}
+      {!!c && !c.supporter && !!me.userId && <MySeason c={c} userId={me.userId} />}
 
       <Button title="Voir le Hall of Fame" icon="star-outline" variant="ghost" onPress={() => router.push('/hall-of-fame')} />
     </Screen>

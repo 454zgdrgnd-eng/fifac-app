@@ -3144,3 +3144,19 @@ begin
 end $$;
 revoke all on function public.admin_delete_account(uuid) from public, anon;
 grant execute on function public.admin_delete_account(uuid) to authenticated;
+
+-- Supporters : membres de la communauté qui ne jouent pas. Pas de carte, pas dans les classements,
+-- la Collection ni le Ballon d'Or ; ils gardent tout le reste (fil, Journal, matchs, Jeux).
+-- Seul le Président change le statut.
+create table if not exists public.supporters (
+  id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.supporters enable row level security;
+drop policy if exists "supporters lus par les membres" on public.supporters;
+create policy "supporters lus par les membres" on public.supporters for select using (public.is_member() or public.is_admin());
+drop policy if exists "supporters geres par le president" on public.supporters;
+create policy "supporters geres par le president" on public.supporters for all using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists bump_careers on public.supporters;
+create trigger bump_careers after insert or update or delete on public.supporters
+  for each statement execute function public.bump_careers_version();

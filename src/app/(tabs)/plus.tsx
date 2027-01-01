@@ -22,7 +22,8 @@ export default function Plus() {
   const activate = async () => {
     const r = await enablePush().catch(() => 'unavailable' as const);
     if (r === 'ok') toast('Notifications activées 🔔', 'Tu seras prévenu des convocations, des fives, des résultats et des lives.');
-    else if (r === 'refused') toast('Notifications refusées', 'Tu peux les activer dans Réglages > Notifications > FIFAC.');
+    else if (r === 'refused')
+      Linking.openSettings().catch(() => toast('Notifications refusées', 'Tu peux les activer dans Réglages > Notifications > FIFAC.'));
     else toast('Indisponible', 'Les notifications marchent sur iPhone et Android, pas dans le navigateur.');
     push.reload();
   };
@@ -54,8 +55,8 @@ export default function Plus() {
         <ListRow
           icon={push.data === 'ok' ? 'notifications' : 'notifications-outline'}
           title="Notifications"
-          value={push.data === 'ok' ? 'Réglages' : 'Activer'}
-          onPress={() => (push.data === 'ok' || push.data === 'unavailable' ? router.push('/notifications') : activate())}
+          value={push.data === 'ok' ? 'Activées' : 'Activer'}
+          onPress={activate}
         />
         {!!TWITCH_URL && (
           <ListRow

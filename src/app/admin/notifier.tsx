@@ -65,10 +65,7 @@ export default function Notifier() {
           onPress={send}
         />
       }>
-      <T style={{ color: C.muted }}>
-        Elle arrive sur le téléphone de chaque membre, et reste 30 jours dans la cloche de l&apos;accueil. Les membres ne peuvent pas couper
-        tes messages.
-      </T>
+      <T style={{ color: C.muted }}>Elle arrive sur le téléphone de chaque membre, et reste 30 jours dans la cloche de l&apos;accueil.</T>
       <Field label={`Titre (${title.length}/80)`} value={title} onChangeText={setTitle} maxLength={80} placeholder="🔥 Five ce soir !" />
       <Field
         label={`Message (${body.length}/240)`}

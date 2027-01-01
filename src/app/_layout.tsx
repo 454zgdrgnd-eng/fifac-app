@@ -124,7 +124,6 @@ export default function RootLayout() {
           <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
           <Stack.Screen name="comparer" options={{ title: 'Comparer' }} />
           <Stack.Screen name="modifier-profil" options={{ title: 'Modifier mon profil' }} />
-          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="admin/notifier" options={{ title: 'Écrire une notification' }} />
           <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
           <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />

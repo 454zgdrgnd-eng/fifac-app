@@ -207,9 +207,13 @@ export default function LigueScreen() {
           // Mon équipe ressort : c'est elle qu'on cherche en arrivant depuis la notification
           const mine = !!me.data?.userId && t.players.some((p) => p.u === me.data?.userId);
           return (
-            <View key={i} style={[styles.teamCard, { borderTopColor: t.color }, mine && { borderColor: C.gold, borderWidth: 2 }]}>
+            <View key={i} style={[styles.teamCard, { borderTopColor: t.color }, mine && styles.mineCard]}>
               {mine && (
-                <Text style={{ color: C.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 2 }}>TON ÉQUIPE</Text>
+                <View style={styles.mineBadgeWrap}>
+                  <View style={styles.mineBadge}>
+                    <Text style={styles.mineBadgeText}>TON ÉQUIPE</Text>
+                  </View>
+                </View>
               )}
               <Row style={{ gap: 8, marginBottom: 6 }}>
                 <Bib color={t.color} />
@@ -404,7 +408,7 @@ const styles = StyleSheet.create({
   },
   scoreTxt: { color: C.text, fontWeight: '900', fontVariant: ['tabular-nums'] },
   goals: { color: C.gold, fontWeight: '900' },
-  teams: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  teams: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.sm, rowGap: S.lg, paddingTop: S.sm },
   teamCard: {
     flexBasis: '47%',
     flexGrow: 1,
@@ -415,6 +419,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 4,
     padding: S.md,
   },
+  // Mon équipe : cadre doré, et l'étiquette posée au milieu du bord du haut
+  mineCard: { borderColor: C.gold, borderWidth: 2, borderTopWidth: 4, backgroundColor: C.goldSoft },
+  mineBadgeWrap: { position: 'absolute', top: -12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none' },
+  mineBadge: { backgroundColor: C.gold, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  mineBadgeText: { color: C.bg, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   bigBib: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: '#fff3' },
   goalBtn: {
     flexDirection: 'row',

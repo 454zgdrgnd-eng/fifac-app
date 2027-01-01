@@ -140,8 +140,10 @@ export function PlayerNameInput({
   const [searchRef, onSearchFocus] = useFocusToTop();
   const n = name.trim().toLowerCase();
   // Les joueurs archivés ne sont plus proposés (on peut toujours taper leur nom : ils sortent alors des archives)
+  // Nom déjà choisi (joueur de l'historique sans compte) : plus de suggestion, et on le dit
+  const exact = !profileId ? (data ?? []).find((c) => c.cardName.toLowerCase() === n) : undefined;
   const suggestions =
-    !profileId && n.length >= 2
+    !profileId && !exact && n.length >= 2
       ? (data ?? [])
           .filter((c) => !archived.data?.has(c.profile.id))
           .filter((c) => `${c.cardName} ${c.profile.pseudo} ${c.realName ?? ''}`.toLowerCase().includes(n))
@@ -152,6 +154,7 @@ export function PlayerNameInput({
       <Text style={{ color: C.muted, fontSize: 13 }}>
         {label}
         {profileId ? <Text style={{ color: C.gold }}> · compte lié</Text> : null}
+        {exact ? <Text style={{ color: C.muted }}> · joueur de l&apos;historique (pas encore de compte)</Text> : null}
       </Text>
       <View>
         <TextInput
@@ -170,6 +173,7 @@ export function PlayerNameInput({
           <Text style={styles.optionText}>
             {c.cardName}
             {!!nickOf(c) && <Text style={{ color: C.muted }}> · {nickOf(c)}</Text>}
+            {!c.hasAccount && <Text style={{ color: C.faint }}> · sans compte</Text>}
           </Text>
         </Pressable>
       ))}

@@ -109,13 +109,7 @@ export default function Home() {
       {/* ───── LE JOURNAL ───── */}
       {data?.article && (
         <>
-          <BlockTitle
-            icon="newspaper"
-            title="Le Journal"
-            sub="La dernière une"
-            action="Tous les journaux"
-            onAction={() => router.push({ pathname: '/journal', params: { section: 'journal', t: String(Date.now()) } })}
-          />
+          <BlockTitle icon="newspaper" title="Le Journal" sub="La dernière une" />
           <ArticleCard a={data.article} big />
         </>
       )}

@@ -107,7 +107,7 @@ export function ArticleCard({
   preview?: boolean;
 }) {
   return (
-    <Card onPress={preview ? undefined : () => router.push(`/article/${a.id}`)} link={preview ? undefined : 'Lire'} style={{ gap: S.sm }}>
+    <Card onPress={preview ? undefined : () => router.push(`/article/${a.id}`)} link={preview ? undefined : big ? 'Lire le journal' : 'Lire'} style={{ gap: S.sm }}>
       {pagesOf(a)[0] ? (
         <UneCover source={pagesOf(a)[0]} height={big ? 360 : 200} />
       ) : a.pdf_url ? (

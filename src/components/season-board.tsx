@@ -276,17 +276,20 @@ const styles = StyleSheet.create({
  * Onglet FIFAC League : le tableau d'honneur des fives (note moyenne, équipe de la semaine, joueur du mois).
  * La note moyenne ne compte que les fives de la saison, avec 3 fives notés minimum.
  */
+/** Note moyenne des fives de la saison, par compte (à partir de `min` fives notés). */
+export async function getFiveAverages(min = 1) {
+  const [ratings, fives] = await Promise.all([
+    backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
+    backend.list<{ id: string; date: string }>('fives', { columns: 'id,date' }).catch(() => [] as { id: string; date: string }[]),
+  ]);
+  const inSeason = new Set(fives.filter((f) => f.date >= SEASON.start && f.date <= `${SEASON.end}T23:59`).map((f) => f.id));
+  const by = new Map<string, number[]>();
+  ratings.filter((r) => inSeason.has(r.five_id)).forEach((r) => by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.rating]));
+  return new Map([...by].filter(([, v]) => v.length >= min).map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
+}
+
 export function FivesBoard({ data, meId }: { data: SeasonData; meId: string | null }) {
-  const avg = useLoad(async () => {
-    const [ratings, fives] = await Promise.all([
-      backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
-      backend.list<{ id: string; date: string }>('fives', { columns: 'id,date' }).catch(() => [] as { id: string; date: string }[]),
-    ]);
-    const inSeason = new Set(fives.filter((f) => f.date >= SEASON.start && f.date <= `${SEASON.end}T23:59`).map((f) => f.id));
-    const by = new Map<string, number[]>();
-    ratings.filter((r) => inSeason.has(r.five_id)).forEach((r) => by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.rating]));
-    return new Map([...by].filter(([, v]) => v.length >= 3).map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
-  });
+  const avg = useLoad(() => getFiveAverages(3));
   const players = data.players.map((p) => ({ ...p, avg: (p.profileId && avg.data?.get(p.profileId)) || 0 }));
   return <SeasonBoard data={{ players }} meId={meId} cats={FIVE_CATEGORIES} mine={false} footer={false} />;
 }

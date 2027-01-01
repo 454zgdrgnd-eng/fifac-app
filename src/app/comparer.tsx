@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Face } from '@/components/face';
+import { getFiveAverages } from '@/components/season-board';
 import { Card, Loading, Row, Screen, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -11,43 +12,69 @@ import { normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
 
 /** Deux joueurs face à face : leurs stats de la saison, ligne par ligne (le meilleur en or). */
-type Line = { label: string; v: (p: SeasonPlayer) => number; fmt?: (n: number) => string; lowerIsBetter?: boolean };
+type Line = {
+  label: string;
+  v: (p: SeasonPlayer) => number;
+  fmt?: (n: number) => string;
+  lowerIsBetter?: boolean;
+  /** Pas de chiffre pour ce joueur (ex. aucun five noté) : « – », et la ligne ne compte pour personne. */
+  none?: (p: SeasonPlayer) => boolean;
+};
+type Player = SeasonPlayer & { avg?: number };
 const dec = (n: number) => n.toFixed(1).replace('.', ',');
-const COMMON: Line[] = [
-  { label: 'Hommes du match', v: (p) => p.motm },
-  { label: 'Équipe de la semaine', v: (p) => p.weekly },
-  { label: 'Joueur du mois', v: (p) => p.monthly },
-  { label: 'Titres', v: (p) => p.titles },
-];
-/** Joueurs de champ (ou un gardien face à un joueur de champ) : les buts. */
-const FIELD: Line[] = [
+/** Compétitions, joueurs de champ (ou un gardien face à un joueur de champ) : les buts. */
+const COMP_FIELD: Line[] = [
   { label: 'Buts', v: (p) => p.goals },
   { label: 'Buts par match', v: (p) => (p.matches ? p.goals / p.matches : 0), fmt: dec },
-  ...COMMON,
+  { label: 'Hommes du match', v: (p) => p.motm },
+  { label: 'Titres', v: (p) => p.titles },
 ];
-/** Deux gardiens : leurs stats de gardien, pas de buts. */
-const KEEPER: Line[] = [
+/** Compétitions, deux gardiens : leurs stats de gardien, pas de buts. */
+const COMP_KEEPER: Line[] = [
   { label: 'Clean sheets', v: (p) => p.cleanSheets },
-  { label: 'Buts pris par match', v: (p) => (p.matches ? p.conceded / p.matches : 0), fmt: dec, lowerIsBetter: true },
-  ...COMMON,
+  {
+    label: 'Buts pris par match',
+    v: (p) => (p.matches ? p.conceded / p.matches : 0),
+    fmt: dec,
+    lowerIsBetter: true,
+    none: (p) => !p.matches,
+  },
+  { label: 'Hommes du match', v: (p) => p.motm },
+  { label: 'Titres', v: (p) => p.titles },
 ];
-const beats = (l: Line, x: number, y: number) => (l.lowerIsBetter ? x < y : x > y);
+/** FIFAC League : les fives. */
+const LEAGUE: Line[] = [
+  { label: 'Note moyenne', v: (p) => (p as Player).avg ?? 0, fmt: (n) => `${dec(n)}/10`, none: (p) => !(p as Player).avg },
+  { label: 'Équipe de la semaine', v: (p) => p.weekly },
+  { label: 'Joueur du mois', v: (p) => p.monthly },
+];
+/** a bat b sur cette ligne ? (jamais si l'un des deux n'a pas de chiffre) */
+const beats = (l: Line, a: SeasonPlayer, b: SeasonPlayer) =>
+  !l.none?.(a) && !l.none?.(b) && (l.lowerIsBetter ? l.v(a) < l.v(b) : l.v(a) > l.v(b));
 
 export default function Comparer() {
   const season = useLoad(getSeason);
+  const avgs = useLoad(() => getFiveAverages(1));
   const me = useLoad(getMe);
   const [a, setA] = useState<string | null>(null);
   const [b, setB] = useState<string | null>(null);
   const [picking, setPicking] = useState<'a' | 'b' | null>(null);
   if (!season.data) return <Loading />;
-  const players = season.data.players.filter((p) => p.matches > 0);
+  // Tous ceux qui ont joué cette saison : en compétition ou aux fives
+  const players: Player[] = season.data.players
+    .map((p) => ({ ...p, avg: (p.profileId && avgs.data?.get(p.profileId)) || 0 }))
+    .filter((p) => p.matches > 0 || p.weekly > 0 || p.monthly > 0 || p.avg > 0);
   // Par défaut : moi à gauche
   const mine = me.data?.userId ? players.find((p) => p.profileId === me.data?.userId)?.key : null;
   const pa = players.find((p) => p.key === (a ?? mine)) ?? null;
   const pb = players.find((p) => p.key === b) ?? null;
   const keepers = !!pa?.isKeeper && !!pb?.isKeeper;
-  const LINES = keepers ? KEEPER : FIELD;
-  const score = pa && pb ? LINES.reduce((n, l) => n + (beats(l, l.v(pa), l.v(pb)) ? 1 : beats(l, l.v(pb), l.v(pa)) ? -1 : 0), 0) : 0;
+  const sections: { title: string; lines: Line[] }[] = [
+    { title: keepers ? '🏆 Compétitions · duel de gardiens' : '🏆 Compétitions', lines: keepers ? COMP_KEEPER : COMP_FIELD },
+    { title: '⚽ FIFAC League', lines: LEAGUE },
+  ];
+  const all = sections.flatMap((x) => x.lines);
+  const score = pa && pb ? all.reduce((n, l) => n + (beats(l, pa, pb) ? 1 : beats(l, pb, pa) ? -1 : 0), 0) : 0;
 
   return (
     <Screen>
@@ -58,25 +85,23 @@ export default function Comparer() {
       </Row>
 
       {pa && pb ? (
-        <Card style={{ gap: 0 }}>
-          {keepers && (
+        sections.map((sec) => (
+          <Card key={sec.title} style={{ gap: 0 }}>
             <T variant="label" style={{ color: C.gold, textAlign: 'center', marginBottom: S.sm }}>
-              Duel de gardiens
+              {sec.title}
             </T>
-          )}
-          {LINES.map((l, i) => {
-            const va = l.v(pa);
-            const vb = l.v(pb);
-            const f = l.fmt ?? ((n: number) => String(n));
-            return (
-              <View key={l.label} style={[styles.line, i > 0 && styles.lineSep]}>
-                <Text style={[styles.val, beats(l, va, vb) && styles.win]}>{f(va)}</Text>
-                <Text style={styles.label}>{l.label}</Text>
-                <Text style={[styles.val, beats(l, vb, va) && styles.win]}>{f(vb)}</Text>
-              </View>
-            );
-          })}
-        </Card>
+            {sec.lines.map((l, i) => {
+              const f = (p: SeasonPlayer) => (l.none?.(p) ? '–' : (l.fmt ?? String)(l.v(p)));
+              return (
+                <View key={l.label} style={[styles.line, i > 0 && styles.lineSep]}>
+                  <Text style={[styles.val, beats(l, pa, pb) && styles.win]}>{f(pa)}</Text>
+                  <Text style={styles.label}>{l.label}</Text>
+                  <Text style={[styles.val, beats(l, pb, pa) && styles.win]}>{f(pb)}</Text>
+                </View>
+              );
+            })}
+          </Card>
+        ))
       ) : (
         <T style={{ color: C.muted, textAlign: 'center' }}>Touche un rond pour choisir un joueur.</T>
       )}

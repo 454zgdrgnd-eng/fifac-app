@@ -291,11 +291,20 @@ export interface BetGroup {
   icon: string;
 }
 
-export function groupOf(b: Bet, tournamentName: (id: string) => string | null): BetGroup {
+export function groupOf(b: Bet, tournamentName: (id: string) => string | null, fiveName?: (id: string) => string | null): BetGroup {
   if (b.tournament_id)
     return { key: `t:${b.tournament_id}`, title: `Pronos · ${tournamentName(b.tournament_id) ?? 'Compétition'}`, icon: 'trophy' };
+  // Une liste par five : « Équipe de la semaine · Five du 3 janvier »
+  if (b.category === 'totw' && b.five_id) {
+    const f = fiveName?.(b.five_id);
+    return { key: `f:${b.five_id}`, title: f ? `Équipe de la semaine · ${f}` : 'Équipe de la semaine', icon: 'people' };
+  }
   if (b.category === 'totw') return { key: 'c:totw', title: 'Équipe de la semaine', icon: 'people' };
-  if (b.category === 'potm' || b.category === 'gotm') return { key: 'c:month', title: 'Joueurs du mois', icon: 'star' };
+  if (b.category === 'potm' || b.category === 'gotm') {
+    // Une liste par mois : « Joueurs du mois · janvier 2027 »
+    const m = b.closes_at ? new Date(b.closes_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null;
+    return { key: `c:month:${m ?? ''}`, title: m ? `Joueurs du mois · ${m}` : 'Joueurs du mois', icon: 'star' };
+  }
   if (b.category === 'ballon' || b.category === 'soulier' || b.category === 'yashin')
     return { key: 'c:season', title: 'Trophées de la saison', icon: 'medal' };
   return { key: 'c:other', title: 'Autres pronos', icon: 'help-circle' };
@@ -485,13 +494,16 @@ export async function deleteBet(id: string) {
 }
 
 /** Range les paris par rubrique (une compétition, l'équipe de la semaine, les joueurs du mois…). */
-export function groupBets(list: BetView[], tName: (id: string) => string | null) {
+export function groupBets(list: BetView[], tName: (id: string) => string | null, fName?: (id: string) => string | null) {
   const out: { group: BetGroup; items: BetView[] }[] = [];
   list.forEach((b) => {
-    const g = groupOf(b.bet, tName);
+    const g = groupOf(b.bet, tName, fName);
     const found = out.find((x) => x.group.key === g.key);
     if (found) found.items.push(b);
     else out.push({ group: g, items: [b] });
   });
-  return out;
+  // L'événement qui ferme le plus tôt en premier
+  const closes = (x: { items: BetView[] }) =>
+    Math.min(...x.items.map((b) => (b.bet.closes_at ? new Date(b.bet.closes_at).getTime() : Infinity)));
+  return out.sort((a, b) => closes(a) - closes(b));
 }

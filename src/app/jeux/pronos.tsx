@@ -45,8 +45,9 @@ export default function Pronos() {
   const toPlay = openBets.filter((b) => !b.mine).length + data.upcoming.filter((m) => !m.mine).length;
   const label = (b: BetView, p: string) => labelOf(data.careers, b.bet, p);
   // Les rubriques n'apparaissent que si le président y a mis un pari ouvert
-  const groups = groupBets(openBets, tName);
-  const oldGroups = groupBets(oldBets, tName);
+  const fName = (id: string) => data.fNames[id] ?? null;
+  const groups = groupBets(openBets, tName, fName);
+  const oldGroups = groupBets(oldBets, tName, fName);
   const myRank = data.me ? data.ranking.findIndex((r) => r.userId === data.me) + 1 : 0;
   const myRow = myRank ? data.ranking[myRank - 1] : null;
 
@@ -151,9 +152,24 @@ export default function Pronos() {
                 title="Scores des matchs"
                 sub={`Score exact : +${PRONO_POINTS.exact} pts · bon vainqueur (ou nul) : +${PRONO_POINTS.outcome} pt`}
               />
-              {data.upcoming.map((m) => (
-                <PronoCard key={m.match.id} m={m} onSaved={reload} canPlay={!!data.me} />
-              ))}
+              {/* Une liste par compétition */}
+              {[...new Set(data.upcoming.map((m) => m.tournament))].map((tn) => {
+                const ms = data.upcoming.filter((m) => m.tournament === tn);
+                const left = ms.filter((m) => !m.mine).length;
+                return (
+                  <View key={tn} style={{ gap: S.md }}>
+                    <Row style={{ justifyContent: 'space-between' }}>
+                      <T variant="label">{tn}</T>
+                      <T variant="small" style={{ color: left ? C.gold : C.green, fontWeight: '800' }}>
+                        {left ? `${ms.length - left}/${ms.length} joués` : 'Tout est joué ✓'}
+                      </T>
+                    </Row>
+                    {ms.map((m) => (
+                      <PronoCard key={m.match.id} m={m} onSaved={reload} canPlay={!!data.me} />
+                    ))}
+                  </View>
+                );
+              })}
             </>
           )}
           {!groups.length && !data.upcoming.length && (
@@ -394,7 +410,7 @@ function PronoCard({ m, onSaved, canPlay }: { m: PronoMatch; onSaved: () => void
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1, gap: 2 }}>
           <T variant="small" style={{ color: C.muted }} numberOfLines={1}>
-            {m.tournament} · {m.match.stage}
+            {m.match.stage}
           </T>
           <T variant="small" style={{ color: C.text, fontWeight: '700' }}>
             {fmtDate(m.match.kickoff, true)}

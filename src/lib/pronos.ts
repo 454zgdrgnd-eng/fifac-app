@@ -35,13 +35,14 @@ export const isOpen = (m: Match) => m.status === 'a_venir' && (!m.kickoff || new
 
 export async function getPronos() {
   const me = await backend.userId();
-  const [allMatches, teams, tournaments, preds, profiles, betsData] = await Promise.all([
+  const [allMatches, teams, tournaments, preds, profiles, betsData, fives] = await Promise.all([
     backend.list<Match>('matches', { order: { column: 'kickoff' } }),
     backend.list<Team>('teams'),
     backend.list<Tournament>('tournaments'),
     backend.list<Prediction>('predictions'),
     backend.list<Profile>('profiles'),
     getBets(),
+    backend.list<{ id: string; date: string }>('fives', { columns: 'id,date' }).catch(() => [] as { id: string; date: string }[]),
   ]);
   const { careers, entries } = betsData;
   // Pas de pronos sur la compétition de test
@@ -95,8 +96,14 @@ export async function getPronos() {
       });
   });
   const ranking = [...table.values()].sort((a, b) => b.points - a.points || b.exact - a.exact || a.name.localeCompare(b.name, 'fr'));
-  const tNames: Record<string, string> = Object.fromEntries(tournaments.map((t) => [t.id, [t.name, t.edition].filter(Boolean).join(' · ')]));
-  return { me, upcoming, past, ranking, bets: betsData.bets, careers, tNames };
+  const tNames: Record<string, string> = Object.fromEntries(
+    tournaments.map((t) => [t.id, [t.name, t.edition].filter(Boolean).join(' · ')]),
+  );
+  // « Five du 3 janvier » : pour ranger les pronos de l'équipe de la semaine par five
+  const fNames: Record<string, string> = Object.fromEntries(
+    fives.map((f) => [f.id, `Five du ${new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`]),
+  );
+  return { me, upcoming, past, ranking, bets: betsData.bets, careers, tNames, fNames };
 }
 
 export async function savePrediction(match: Match, home: number, away: number) {

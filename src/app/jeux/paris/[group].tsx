@@ -16,6 +16,7 @@ export default function ParisGroupe() {
   const g = groupBets(
     data.bets.filter((b) => b.open),
     (id) => data.tNames[id] ?? null,
+    (id) => data.fNames[id] ?? null,
   ).find((x) => x.group.key === group);
   if (!g) return <Empty icon="lock-closed-outline" title="Plus de prono ouvert ici" text="Retrouve-les dans Anciens pronos." />;
   const left = g.items.filter((b) => !b.mine).length;

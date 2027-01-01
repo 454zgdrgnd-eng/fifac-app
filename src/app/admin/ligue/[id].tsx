@@ -27,10 +27,10 @@ import {
   type LeagueTeam,
 } from '@/lib/ligue';
 
-/** Président et admins : faire les équipes de la soirée et lancer la FIFAC League. */
+/** Président, admins et arbitre du five : faire les équipes de la soirée et lancer la FIFAC League. */
 export default function LigueEquipes() {
-  const ok = useAdminGuard('staff');
   const { id } = useLocalSearchParams<{ id: string }>();
+  const ok = useAdminGuard('staff', id);
   const { data } = useLoad(async () => {
     const [league, draft] = await Promise.all([getLeague(id), readDraft(id)]);
     return league ? { league, draft } : null;

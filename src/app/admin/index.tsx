@@ -279,7 +279,7 @@ function Dashboard() {
         <ListRow icon="trophy" title="Compétitions" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
         <ListRow icon="megaphone" title="Convocations" subtitle="Sélection Euro 2027…" onPress={go('/admin/convocations')} />
-        <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />
+        <ListRow icon="flag" title="Arbitres" subtitle="Qui tient les feuilles de match (fives et compétitions)" onPress={go('/admin/arbitres')} />
         <ListRow icon="archive" title="Historique" subtitle="Fives et compétitions passés" onPress={go('/admin/historique')} />
       </ListGroup>
 

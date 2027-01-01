@@ -27,7 +27,15 @@ async function loadProfiles(): Promise<PickedProfile[]> {
 }
 
 /** Recherche d'un compte joueur (par pseudo ou vrai nom) — réservé aux admins. */
-export function ProfilePicker({ value, onChange }: { value: string | null | undefined; onChange: (p: PickedProfile | null) => void }) {
+export function ProfilePicker({
+  value,
+  onChange,
+  placeholder = 'Lier à un compte (pseudo ou nom)…',
+}: {
+  value: string | null | undefined;
+  onChange: (p: PickedProfile | null) => void;
+  placeholder?: string;
+}) {
   const { data } = useLoad(loadProfiles);
   const [q, setQ] = useState('');
   const current = data?.find((p) => p.id === value);
@@ -57,7 +65,7 @@ export function ProfilePicker({ value, onChange }: { value: string | null | unde
       <TextInput
         value={q}
         onChangeText={setQ}
-        placeholder="Lier à un compte (pseudo ou nom)…"
+        placeholder={placeholder}
         placeholderTextColor={C.faint}
         style={styles.search}
         autoCapitalize="none"

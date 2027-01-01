@@ -51,6 +51,7 @@ import type {
   Team,
   Tournament,
   WeeklyTeam,
+  FiveReferee,
 } from './types';
 
 export interface DemoDb {
@@ -72,6 +73,7 @@ export interface DemoDb {
   article_comments: ArticleComment[];
   comment_reports: CommentReport[];
   tournament_referees: TournamentReferee[];
+  five_referees: FiveReferee[];
   admins: AdminRow[];
   fives: Five[];
   five_signups: FiveSignup[];
@@ -723,6 +725,7 @@ export function createDemoDb(): DemoDb {
       { id: 'r-1', tournament_id: 't-copa1', profile_id: 'prof-yassine' },
       { id: 'r-2', tournament_id: 't-cdm6', profile_id: 'prof-ali' },
     ],
+    five_referees: [{ id: 'fr-1', five_id: 'f-3jan', profile_id: 'prof-ali' }],
     admins: [{ id: 'prof-ali' }],
     fives: [
       ...pastFives.map((f) => ({ ...f, location: 'Five Paris 18', capacity: 40, price: '8 €', notes: null, status: 'ferme' as const })),

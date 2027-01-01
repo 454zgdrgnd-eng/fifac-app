@@ -7,26 +7,64 @@ import { MatchCard } from '@/components/cards';
 import { Button, Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getMe, getTournamentBundle } from '@/lib/api';
+import { fmtDate, getMe, getTournamentBundle, getTournaments } from '@/lib/api';
+import { backend } from '@/lib/backend';
+import type { Five } from '@/lib/types';
 
 /**
  * Espace arbitre : d'abord LE match à arbitrer (en direct ou le prochain), puis les autres.
  * Les matchs terminés sont repliés, l'écran géant expliqué à part.
  */
 export default function Arbitre() {
-  const { data, loading, refresh, refreshing } = useLoad(async () => {
+  const {
+    data: all,
+    loading,
+    refresh,
+    refreshing,
+  } = useLoad(async () => {
     const me = await getMe();
-    const bundles = await Promise.all(me.refTournaments.map((t) => getTournamentBundle(t)));
-    return bundles.filter((b) => !!b);
+    // Le Président voit tout ; un arbitre, seulement ce qu'on lui a confié
+    const [tournaments, fives] = await Promise.all([
+      me.isAdmin ? getTournaments().catch(() => []) : Promise.resolve([]),
+      backend.list<Five>('fives', { order: { column: 'date' } }).catch(() => [] as Five[]),
+    ]);
+    const tIds = me.isAdmin ? tournaments.filter((t) => t.status !== 'termine' && !t.test).map((t) => t.id) : me.refTournaments;
+    const since = Date.now() - 86400_000;
+    const myFives = fives.filter(
+      (f) => f.kind === 'officiel' && new Date(f.date).getTime() > since && (me.isAdmin || me.refFives.includes(f.id)),
+    );
+    const bundles = await Promise.all(tIds.map((t) => getTournamentBundle(t)));
+    return { bundles: bundles.filter((b) => !!b), fives: me.isAdmin ? myFives.slice(0, 3) : myFives };
   });
   const [showDone, setShowDone] = useState(false);
-  if (loading && !data) return <Loading />;
-  if (!data?.length)
-    return <Empty icon="flag-outline" title="Aucune compétition à arbitrer" text="La FIFAC te désignera pour la prochaine." />;
+  if (loading && !all) return <Loading />;
+  const data = all?.bundles ?? [];
+  const fives = all?.fives ?? [];
+  if (!data.length && !fives.length)
+    return (
+      <Empty icon="flag-outline" title="Rien à arbitrer pour l'instant" text="Le Président te désignera pour un five ou une compétition." />
+    );
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
+      {/* Fives officiels : la soirée de FIFAC League */}
+      {fives.map((f) => (
+        <Card key={f.id} gold style={{ gap: S.md, borderWidth: 2 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Text style={styles.kicker}>FIFAC LEAGUE · FIVE OFFICIEL</Text>
+            <Ionicons name="football" size={18} color={C.gold} />
+          </Row>
+          <T variant="h3" style={{ textTransform: 'capitalize' }}>
+            {new Date(f.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+            {new Date(f.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            Tu tiens la soirée : équipes, matchs, buts, puis la clôture.
+          </T>
+          <Button title="Tenir la FIFAC League" icon="play" onPress={() => router.push(`/ligue/${f.id}`)} />
+        </Card>
+      ))}
       {data.map((b) => {
         const byTime = [...b.matches].sort((x, y) => (x.kickoff ?? '').localeCompare(y.kickoff ?? ''));
         const live = byTime.filter((m) => m.status === 'en_direct');

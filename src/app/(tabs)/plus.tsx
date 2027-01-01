@@ -83,15 +83,22 @@ export default function Plus() {
           onPress={() => (PRIVACY_URL ? WebBrowser.openBrowserAsync(PRIVACY_URL) : router.push('/confidentialite'))}
         />
       </ListGroup>
-      {(me.data?.refTournaments.length || me.data?.isStaff) && (
+      {(me.data?.refTournaments.length || me.data?.refFives.length || me.data?.isStaff) && (
         <ListGroup>
-          {(me.data?.refTournaments.length ?? 0) > 0 && (
+          {(me.data?.refTournaments.length ?? 0) + (me.data?.refFives.length ?? 0) > 0 && (
             <ListRow
               icon="flag"
               iconBg={C.text}
               iconColor={C.bg}
               title="Espace arbitre"
-              value={`${me.data!.refTournaments.length} compétition${me.data!.refTournaments.length > 1 ? 's' : ''}`}
+              value={[
+                me.data!.refFives.length ? `${me.data!.refFives.length} five${me.data!.refFives.length > 1 ? 's' : ''}` : '',
+                me.data!.refTournaments.length
+                  ? `${me.data!.refTournaments.length} compétition${me.data!.refTournaments.length > 1 ? 's' : ''}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               onPress={() => router.push('/arbitre')}
             />
           )}

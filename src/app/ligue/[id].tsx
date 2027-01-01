@@ -37,7 +37,8 @@ export default function LigueScreen() {
 
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Five introuvable" />;
-  const staff = !!me.data?.isStaff;
+  // Président, admins, et l'arbitre désigné pour ce five
+  const staff = !!me.data?.isStaff || !!me.data?.refFives.includes(id);
   const { b, league, matches } = data;
   const dateLabel = fmtFiveDate(b.five.date).split(' · ')[0];
 
@@ -154,7 +155,7 @@ export default function LigueScreen() {
           onPress={() => confirm('Clôturer la soirée ?', 'Le classement du soir devient définitif.', () => run(() => finishLeague(id)))}
         />
       )}
-      {staff && league.status === 'fini' && b.five.kind !== 'entrainement' && (
+      {!!me.data?.isStaff && league.status === 'fini' && b.five.kind !== 'entrainement' && (
         <Button title="Noter les joueurs (sur 10)" icon="star-outline" onPress={() => router.push(`/admin/notes/${id}`)} />
       )}
 

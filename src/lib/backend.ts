@@ -32,6 +32,7 @@ export type TableName =
   | 'article_comments'
   | 'comment_reports'
   | 'tournament_referees'
+  | 'five_referees'
   | 'admins'
   | 'fives'
   | 'five_signups'

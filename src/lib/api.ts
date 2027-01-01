@@ -20,6 +20,7 @@ import type {
   TournamentReferee,
   Vote,
   WeeklyTeam,
+  FiveReferee,
 } from './types';
 import { unarchiveNames } from './archive';
 
@@ -154,6 +155,8 @@ export interface Me {
   isMember: boolean;
   /** Compétitions où ce compte est arbitre. */
   refTournaments: string[];
+  /** Fives officiels (à venir ou d'hier) dont je suis l'arbitre : je tiens leur FIFAC League. */
+  refFives: string[];
 }
 
 /**
@@ -200,6 +203,13 @@ async function liveTournamentIds(ids: string[]) {
   return ids.filter((id) => ts.some((t) => t.id === id));
 }
 
+/** Fives qui existent encore et pas plus vieux que 2 jours (l'accès arbitre s'éteint tout seul). */
+async function liveFiveIds(ids: string[]) {
+  const fs = await backend.list<{ id: string; date: string }>('fives').catch(() => [] as { id: string; date: string }[]);
+  const since = Date.now() - 2 * 86400_000;
+  return ids.filter((id) => fs.some((f) => f.id === id && new Date(f.date).getTime() > since));
+}
+
 export async function getMe(): Promise<Me> {
   const userId = await backend.userId();
   if (!userId)
@@ -212,14 +222,16 @@ export async function getMe(): Promise<Me> {
       phone: null,
       isMember: false,
       refTournaments: [],
+      refFives: [],
     };
-  const [profile, identity, isAdmin, isStaff, phone, refs, member] = await Promise.all([
+  const [profile, identity, isAdmin, isStaff, phone, refs, fiveRefs, member] = await Promise.all([
     backend.get<Profile>('profiles', userId),
     backend.get<Identity>('profile_identities', userId),
     backend.isAdmin(),
     backend.isStaff(),
     backend.get<{ id: string; phone: string }>('profile_phones', userId).catch(() => null),
     backend.list<TournamentReferee>('tournament_referees', { eq: { profile_id: userId } }),
+    backend.list<FiveReferee>('five_referees', { eq: { profile_id: userId } }).catch(() => [] as FiveReferee[]),
     // Erreur de réseau ou de session : on ne conclut pas « pas membre » (l'appli réessaiera)
     backend.get<{ id: string }>('members', userId).catch((e) => {
       throw e instanceof Error ? e : new Error(String(e));
@@ -241,6 +253,7 @@ export async function getMe(): Promise<Me> {
     isMember: !!member || ((isAdmin || isStaff) && !DEMO_MODE),
     // Seulement les compétitions qui existent encore (une compétition supprimée ne compte plus)
     refTournaments: refs.length ? await liveTournamentIds(refs.map((r) => r.tournament_id)) : [],
+    refFives: fiveRefs.length ? await liveFiveIds(fiveRefs.map((r) => r.five_id)) : [],
   };
 }
 

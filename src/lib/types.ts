@@ -272,6 +272,13 @@ export interface TournamentReferee {
   profile_id: string;
 }
 
+/** Arbitre d'un five officiel : il tient la soirée de FIFAC League de ce five. */
+export interface FiveReferee {
+  id: string;
+  five_id: string;
+  profile_id: string;
+}
+
 export interface AdminRow {
   id: string; // = id du compte
 }

@@ -203,27 +203,40 @@ export default function LigueScreen() {
 
       <SectionTitle>Les équipes</SectionTitle>
       <View style={styles.teams}>
-        {league.teams.map((t, i) => (
-          <View key={i} style={[styles.teamCard, { borderTopColor: t.color }]}>
-            <Row style={{ gap: 8, marginBottom: 6 }}>
-              <Bib color={t.color} />
-              <T style={{ fontWeight: '900' }}>{t.name}</T>
-            </Row>
-            {t.players.map((p) => (
-              <Row key={p.s} style={{ gap: 6, paddingVertical: 2 }}>
-                <T variant="small" style={{ color: C.text, flex: 1 }} numberOfLines={1}>
-                  {p.n}
-                </T>
-                {t.keeper === p.s && <Text style={{ fontSize: 12 }}>🧤</Text>}
+        {league.teams.map((t, i) => {
+          // Mon équipe ressort : c'est elle qu'on cherche en arrivant depuis la notification
+          const mine = !!me.data?.userId && t.players.some((p) => p.u === me.data?.userId);
+          return (
+            <View key={i} style={[styles.teamCard, { borderTopColor: t.color }, mine && { borderColor: C.gold, borderWidth: 2 }]}>
+              {mine && (
+                <Text style={{ color: C.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 2 }}>TON ÉQUIPE</Text>
+              )}
+              <Row style={{ gap: 8, marginBottom: 6 }}>
+                <Bib color={t.color} />
+                <T style={{ fontWeight: '900' }}>{t.name}</T>
               </Row>
-            ))}
-            {!t.keeper && (
-              <T variant="small" style={{ color: C.faint, marginTop: 4 }}>
-                Sans gardien fixe
-              </T>
-            )}
-          </View>
-        ))}
+              {t.players.map((p) => (
+                <Row key={p.s} style={{ gap: 6, paddingVertical: 2 }}>
+                  <T
+                    variant="small"
+                    style={[
+                      { color: C.text, flex: 1 },
+                      !!me.data?.userId && p.u === me.data.userId && { fontWeight: '900', color: C.gold },
+                    ]}
+                    numberOfLines={1}>
+                    {p.n}
+                  </T>
+                  {t.keeper === p.s && <Text style={{ fontSize: 12 }}>🧤</Text>}
+                </Row>
+              ))}
+              {!t.keeper && (
+                <T variant="small" style={{ color: C.faint, marginTop: 4 }}>
+                  Sans gardien fixe
+                </T>
+              )}
+            </View>
+          );
+        })}
       </View>
       {staff && league.status === 'direct' && (
         <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>

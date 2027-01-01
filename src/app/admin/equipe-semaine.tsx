@@ -6,17 +6,17 @@ import { KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native'
 import { AfterFiveSteps } from '@/components/after-five-steps';
 import { Avatar } from '@/components/avatar';
 import { MonthlyEditor } from '@/components/monthly-editor';
-import { Button, Card, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, Chips, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { PlayerNameInput } from '@/components/profile-picker';
 import { WeeklyPitch } from '@/components/weekly-pitch';
 import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getWeeklyTeams } from '@/lib/api';
-import { getFive, getRatings } from '@/lib/fives';
+import { fiveStarted, getFive, getRatings } from '@/lib/fives';
 import { backend } from '@/lib/backend';
 import { pickPlayerCardData } from '@/lib/player-photo';
-import { FIVE_SLOTS, SUB_INDEX, type Identity, type Profile, type WeeklyTeam } from '@/lib/types';
+import { FIVE_SLOTS, SUB_INDEX, type Five, type Identity, type Profile, type WeeklyTeam } from '@/lib/types';
 import { unarchiveNames } from '@/lib/archive';
 
 type Slot = { name: string; note: string; profile_id: string | null; photo_url: string | null };
@@ -35,12 +35,27 @@ export default function AdminEquipeSemaine() {
   const [players, setPlayers] = useState(emptyPlayers());
   const [busy, setBusy] = useState(false);
   const { five } = useLocalSearchParams<{ five?: string }>();
+  // Les fives officiels déjà joués (les plus récents d'abord) : l'équipe de la semaine se fait pour l'un d'eux
+  const fivesLoad = useLoad(() =>
+    backend
+      .list<Five>('fives', { order: { column: 'date', ascending: false } })
+      .then((fs) => fs.filter((f) => f.kind === 'officiel' && fiveStarted(f.date)).slice(0, 8))
+      .catch(() => [] as Five[]),
+  );
+  const played = fivesLoad.data ?? [];
+  const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
+  const teamOf = (f: Five) => raw.find((w) => sameDay(w.date, f.date));
+  // « autre » : une date tapée à la main (un five hors appli)
+  const [picked, setPicked] = useState<string | null>(null);
+  const target = five ?? picked ?? played.find((f) => !teamOf(f))?.id ?? null;
 
-  // Après les notes d'un five : TOTW préparée avec les 6 meilleures notes (le gardien au poste de gardien)
+  // Le five choisi : date et lieu repris, et l'équipe préparée avec les 6 meilleures notes (le gardien au poste de gardien)
+  const targetDone = !!played.find((f) => f.id === target && teamOf(f));
   useEffect(() => {
-    if (!five) return;
+    // Déjà publiée : on ne la remplace pas (elle est chargée pour être modifiée)
+    if (!target || target === 'autre' || targetDone) return;
     let alive = true;
-    prefillFromRatings(five)
+    prefillFromRatings(target)
       .then((r) => {
         if (!alive || !r) return;
         setDate(toLocalInput(r.date));
@@ -51,7 +66,7 @@ export default function AdminEquipeSemaine() {
     return () => {
       alive = false;
     };
-  }, [five]);
+  }, [target, targetDone]);
 
   if (!ok) return <Loading />;
 
@@ -60,6 +75,7 @@ export default function AdminEquipeSemaine() {
 
   const load = (w: WeeklyTeam) => {
     setEditing(w.id);
+    setPicked(played.find((f) => sameDay(f.date, w.date))?.id ?? 'autre');
     setDate(toLocalInput(w.date));
     setTitle(w.title ?? '');
     setLocation(w.location ?? '');
@@ -85,8 +101,28 @@ export default function AdminEquipeSemaine() {
 
   const reset = () => {
     setEditing(null);
+    setPicked(null);
     setPlayers(emptyPlayers());
   };
+
+  const choose = (id: string) => {
+    const f = played.find((x) => x.id === id);
+    const done = f ? teamOf(f) : undefined;
+    const shown = done ? (data ?? []).find((w) => w.id === done.id) : undefined;
+    if (shown) {
+      setPicked(id);
+      load(shown); // déjà publiée : on la modifie
+      return;
+    }
+    setEditing(null);
+    setPlayers(emptyPlayers());
+    if (f) {
+      setDate(toLocalInput(f.date));
+      setLocation(f.location ?? '');
+    }
+    setPicked(id);
+  };
+  const targetFive = played.find((f) => f.id === target);
 
   // Le remplaçant est facultatif
   const valid = players.every((p, i) => i === SUB_INDEX || p.name.trim().length >= 2);
@@ -139,7 +175,35 @@ export default function AdminEquipeSemaine() {
           <T variant="label" style={{ color: C.gold }}>
             {editing ? 'Modifier l’équipe' : 'Nouvelle équipe de la semaine'}
           </T>
-          <DateField label="Date du five" value={date} onChangeText={setDate} preview={previewDateTime(date)} />
+          {!five && (played.length > 0 || editing) && (
+            <>
+              <T variant="small" style={{ color: C.muted }}>
+                Pour quel five officiel ?
+              </T>
+              <Chips<string>
+                wrap
+                value={target}
+                onChange={choose}
+                options={[
+                  ...played.map((f) => ({
+                    value: f.id,
+                    label: `${new Date(f.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}${teamOf(f) ? ' ✓' : ''}`,
+                  })),
+                  { value: 'autre', label: 'Autre date' },
+                ]}
+              />
+            </>
+          )}
+          {targetFive && (
+            <T variant="small" style={{ color: C.gold, fontWeight: '700', textTransform: 'capitalize' }}>
+              {new Date(targetFive.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              {targetFive.location ? ` · ${targetFive.location}` : ''}
+              {teamOf(targetFive) && editing ? ' · déjà publiée, tu la modifies' : ''}
+            </T>
+          )}
+          {(!targetFive || target === 'autre') && (
+            <DateField label="Date du five" value={date} onChangeText={setDate} preview={previewDateTime(date)} />
+          )}
           <Row>
             <View style={{ flex: 1 }}>
               <Field label="Titre" value={title} onChangeText={setTitle} />
@@ -245,7 +309,9 @@ async function prefillFromRatings(fiveId: string) {
     backend.list<Profile>('profiles').catch(() => [] as Profile[]),
     backend.list<Identity>('profile_identities').catch(() => [] as Identity[]),
   ]);
-  if (!b || !ratings.length) return null;
+  if (!b) return null;
+  // Pas encore de notes : la date et le lieu du five quand même, l'équipe à remplir
+  if (!ratings.length) return { date: b.five.date, location: b.five.location ?? '', players: emptyPlayers() };
   const top = [...ratings].sort((x, y) => y.rating - x.rating).slice(0, 6);
   const nameOf = (uid: string) => {
     const i = ids.find((x) => x.id === uid);

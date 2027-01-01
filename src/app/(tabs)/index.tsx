@@ -114,7 +114,7 @@ export default function Home() {
             title="Le Journal"
             sub="La dernière une"
             action="Tous les journaux"
-            onAction={() => router.push('/journal')}
+            onAction={() => router.push({ pathname: '/journal', params: { section: 'journal', t: String(Date.now()) } })}
           />
           <ArticleCard a={data.article} big />
         </>

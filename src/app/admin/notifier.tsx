@@ -12,7 +12,7 @@ import { backend } from '@/lib/backend';
 const LINKS = [
   { value: '/', label: 'Accueil' },
   { value: '/jeux/pronos', label: 'Pronos' },
-  { value: '/journal', label: 'Journal' },
+  { value: '/journal', label: 'Actu' },
   { value: '/tournois', label: 'Saison' },
   { value: '/inscription', label: 'Inscriptions' },
   { value: '/classements', label: 'Stats' },

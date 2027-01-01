@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
@@ -22,12 +22,25 @@ import { VideoPlayer } from '@/components/video-player';
 
 type Section = 'photos' | 'journal' | 'fsf';
 
+function asSection(v?: string): Section | null {
+  return v === 'photos' || v === 'journal' || v === 'fsf' ? v : null;
+}
+
 export default function Journal() {
   const { data, error, loading, refreshing, refresh } = useLoad(() => getArticles());
   const counts = useLoad(getCounts);
   const feed = useLoad(getFeed);
   const me = useLoad(getMe);
-  const [section, setSection] = useState<Section>('photos');
+  // « Tous les journaux » (accueil) ouvre directement l'onglet Journal ; t change à chaque clic
+  const params = useLocalSearchParams<{ section?: string; t?: string }>();
+  const wanted = asSection(params.section);
+  const [section, setSection] = useState<Section>(wanted ?? 'photos');
+  const asked = `${params.section ?? ''}|${params.t ?? ''}`;
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (wanted) setSection(wanted);
+  }
   if (loading && !data) return <Loading />;
 
   const like = async (p: PhotoView) => {

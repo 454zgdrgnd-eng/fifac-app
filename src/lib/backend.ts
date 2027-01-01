@@ -33,6 +33,7 @@ export type TableName =
   | 'comment_reports'
   | 'tournament_referees'
   | 'five_referees'
+  | 'notification_prefs'
   | 'admins'
   | 'fives'
   | 'five_signups'
@@ -126,6 +127,8 @@ export interface Backend {
   rpc(name: string, args?: Row): Promise<void>;
   /** Fonction serveur qui renvoie des lignes (ex. bonus privés de la saison). */
   rpcRows<T>(name: string, args?: Row): Promise<T[]>;
+  /** Appelle une fonction de la base et renvoie sa valeur (jamais mise en cache). */
+  rpcValue<T>(name: string, args?: Row): Promise<T | null>;
   /** Envoie un fichier (vidéo) et renvoie son adresse publique. */
   upload(bucket: string, path: string, uri: string, contentType: string): Promise<string>;
 }
@@ -279,6 +282,11 @@ function supabaseBackend(): Backend {
     async rpc(name, args) {
       const { error } = await sb.rpc(name, args ?? {});
       fail(error);
+    },
+    async rpcValue<T>(name: string, args?: Row) {
+      const { data, error } = await sb.rpc(name, args ?? {});
+      if (error) throw new FriendlyError(error.message);
+      return (data ?? null) as T | null;
     },
     async rpcRows<T>(name: string, args?: Row) {
       const data = await read<T[] | null>(
@@ -706,6 +714,10 @@ function demoBackend(): Backend {
         if (args?.answer === 'non' && args?.reason)
           await run({ k: 'insert', t: 'callup_reasons', row: { id: row.id, reason: String(args.reason) } });
       }
+    },
+    async rpcValue<T>(name: string, args?: Row) {
+      await this.rpc(name, args);
+      return null as T | null;
     },
     async rpcRows<T>(name: string, args?: Row) {
       await start();

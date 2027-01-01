@@ -279,7 +279,12 @@ function Dashboard() {
         <ListRow icon="trophy" title="Compétitions" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
         <ListRow icon="megaphone" title="Convocations" subtitle="Sélection Euro 2027…" onPress={go('/admin/convocations')} />
-        <ListRow icon="flag" title="Arbitres" subtitle="Qui tient les feuilles de match (fives et compétitions)" onPress={go('/admin/arbitres')} />
+        <ListRow
+          icon="flag"
+          title="Arbitres"
+          subtitle="Qui tient les feuilles de match (fives et compétitions)"
+          onPress={go('/admin/arbitres')}
+        />
         <ListRow icon="archive" title="Historique" subtitle="Fives et compétitions passés" onPress={go('/admin/historique')} />
       </ListGroup>
 
@@ -304,6 +309,7 @@ function Dashboard() {
       {/* ───── ACTU ET JEUX ───── */}
       <BlockTitle icon="newspaper" title="Actu et jeux" sub="Journal, live, pronos" />
       <ListGroup>
+        <ListRow icon="megaphone" title="Écrire une notification" subtitle="Envoyée à tous les membres" onPress={go('/admin/notifier')} />
         <ListRow icon="newspaper" title="Journal" subtitle="Publier une une en PDF" onPress={go('/admin/journal')} />
         <ListRow
           icon="radio"

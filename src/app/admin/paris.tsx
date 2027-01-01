@@ -269,7 +269,11 @@ function List({ title, items, hint }: { title: string; items: BetView[]; hint?: 
         </T>
       )}
       {items.map((b) => (
-        <Card key={b.bet.id} chevron onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} style={{ gap: 4 }}>
+        <Card
+          key={b.bet.id}
+          chevron
+          onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
+          style={{ gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T variant="small" style={{ color: C.gold }}>
               {BET_TEMPLATES[b.bet.category].label}

@@ -54,8 +54,8 @@ export default function Plus() {
         <ListRow
           icon={push.data === 'ok' ? 'notifications' : 'notifications-outline'}
           title="Notifications"
-          value={push.data === 'ok' ? 'Activées' : 'Activer'}
-          onPress={activate}
+          value={push.data === 'ok' ? 'Réglages' : 'Activer'}
+          onPress={() => (push.data === 'ok' || push.data === 'unavailable' ? router.push('/notifications') : activate())}
         />
         {!!TWITCH_URL && (
           <ListRow

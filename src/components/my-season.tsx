@@ -49,9 +49,10 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
   // Compétitions (comme l'onglet Stats › Saison) : pas de « matchs joués », pas de rang général
   const compet: [string, string][] = [
     ['Titres', String(data.me?.titles ?? 0)],
-    ...((data.keeper
-      ? [['Clean sheets', String(data.me?.cleanSheets ?? 0)]]
-      : [['Buts', String(data.me?.goals ?? 0)]]) as [string, string][]),
+    ...((data.keeper ? [['Clean sheets', String(data.me?.cleanSheets ?? 0)]] : [['Buts', String(data.me?.goals ?? 0)]]) as [
+      string,
+      string,
+    ][]),
     ['Hommes du match', String(data.me?.motm ?? 0)],
   ];
   // Fives (comme l'onglet Stats › FIFAC League)

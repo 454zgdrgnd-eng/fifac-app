@@ -4,13 +4,19 @@ import { useEffect } from 'react';
 import { Linking } from 'react-native';
 
 import { markReadFromPush } from '@/lib/activite';
+import { backend } from '@/lib/backend';
 import { refreshPushIfAllowed } from '@/lib/push';
 
 /** Ouvre la bonne page quand on touche une notification. */
 export function NotificationRouter() {
   const response = Notifications.useLastNotificationResponse();
+  // Le téléphone est (ré)enregistré au lancement ET à chaque connexion : un jeton envoyé avant que la session
+  // soit prête n'était rattaché à personne, et ce membre ne recevait plus rien.
   useEffect(() => {
     refreshPushIfAllowed();
+    return backend.onAuthChange(() => {
+      refreshPushIfAllowed();
+    });
   }, []);
   useEffect(() => {
     if (!response) return;

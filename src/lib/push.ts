@@ -34,6 +34,8 @@ export async function enablePush(): Promise<PushResult> {
   if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
   if (status !== 'granted') return 'refused';
   if (DEMO_MODE) return 'ok';
+  // Pas encore connecté : on enregistrera le téléphone à la connexion (sinon le jeton n'appartient à personne)
+  if (!(await backend.userId())) return 'ok';
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
   await backend.rpc('register_push_token', { t: token });

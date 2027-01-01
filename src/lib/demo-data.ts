@@ -74,6 +74,7 @@ export interface DemoDb {
   comment_reports: CommentReport[];
   tournament_referees: TournamentReferee[];
   five_referees: FiveReferee[];
+  notification_prefs: { id: string; muted: string[] }[];
   admins: AdminRow[];
   fives: Five[];
   five_signups: FiveSignup[];
@@ -726,6 +727,7 @@ export function createDemoDb(): DemoDb {
       { id: 'r-2', tournament_id: 't-cdm6', profile_id: 'prof-ali' },
     ],
     five_referees: [{ id: 'fr-1', five_id: 'f-3jan', profile_id: 'prof-ali' }],
+    notification_prefs: [],
     admins: [{ id: 'prof-ali' }],
     fives: [
       ...pastFives.map((f) => ({ ...f, location: 'Five Paris 18', capacity: 40, price: '8 €', notes: null, status: 'ferme' as const })),

@@ -131,7 +131,11 @@ function Editor({ me }: { me: Me }) {
 
       {/* Poste */}
       <SectionTitle>Mon poste préféré</SectionTitle>
-      <Segmented<Position> value={position ?? ('' as Position)} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
+      <Segmented<Position>
+        value={position ?? ('' as Position)}
+        onChange={setPosition}
+        options={POSITIONS.map((p) => ({ value: p, label: p }))}
+      />
 
       {/* Contact privé */}
       <SectionTitle>Contact privé</SectionTitle>

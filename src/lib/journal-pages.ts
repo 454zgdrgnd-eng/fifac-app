@@ -1,4 +1,3 @@
-
 /** Pages des unes du Journal FIFAC (images intégrées à l'appli), par article. */
 export const JOURNAL_PAGES: Record<string, (number | { uri: string })[]> = {
   'une-8v8': [

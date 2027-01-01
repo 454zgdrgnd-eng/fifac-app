@@ -56,20 +56,44 @@ export default function ManagerHome() {
                 {l.team} · {l.managers} managers
               </T>
             </View>
-            <Pill label={l.status === 'mercato' ? 'Mercato' : l.status === 'en_cours' ? 'En cours' : 'Terminée'} color={l.status === 'mercato' ? C.gold : C.green} />
+            <Pill
+              label={l.status === 'mercato' ? 'Mercato' : l.status === 'en_cours' ? 'En cours' : 'Terminée'}
+              color={l.status === 'mercato' ? C.gold : C.green}
+            />
           </Row>
         </Card>
       ))}
-      {!data.leagues.length && <T style={{ color: C.muted }}>Tu n&apos;es dans aucune ligue. Rejoins tes potes avec leur code, ou crée la tienne.</T>}
+      {!data.leagues.length && (
+        <T style={{ color: C.muted }}>Tu n&apos;es dans aucune ligue. Rejoins tes potes avec leur code, ou crée la tienne.</T>
+      )}
 
       <Row style={{ gap: S.md }}>
-        <Button title="Rejoindre" icon="enter-outline" variant={mode === 'join' ? 'gold' : 'ghost'} onPress={() => setMode(mode === 'join' ? null : 'join')} style={{ flex: 1 }} />
-        <Button title="Créer" icon="add" variant={mode === 'create' ? 'gold' : 'ghost'} onPress={() => setMode(mode === 'create' ? null : 'create')} style={{ flex: 1 }} />
+        <Button
+          title="Rejoindre"
+          icon="enter-outline"
+          variant={mode === 'join' ? 'gold' : 'ghost'}
+          onPress={() => setMode(mode === 'join' ? null : 'join')}
+          style={{ flex: 1 }}
+        />
+        <Button
+          title="Créer"
+          icon="add"
+          variant={mode === 'create' ? 'gold' : 'ghost'}
+          onPress={() => setMode(mode === 'create' ? null : 'create')}
+          style={{ flex: 1 }}
+        />
       </Row>
       {mode && (
         <Card gold style={{ gap: S.md }}>
           {mode === 'join' ? (
-            <Field label="Code de la ligue" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="Ex. LEG7K2" maxLength={6} />
+            <Field
+              label="Code de la ligue"
+              value={code}
+              onChangeText={setCode}
+              autoCapitalize="characters"
+              placeholder="Ex. LEG7K2"
+              maxLength={6}
+            />
           ) : (
             <Field label="Nom de la ligue" value={name} onChangeText={setName} placeholder="Ex. Ligue des Légendes" />
           )}
@@ -96,7 +120,10 @@ export default function ManagerHome() {
 function Rules() {
   const items: [React.ComponentProps<typeof Ionicons>['name'], string][] = [
     ['people', `Des ligues de ${MANAGER.minManagers} à ${MANAGER.maxManagers} managers, entre potes.`],
-    ['cash', `Mercato aux enchères secrètes : ${MANAGER.budget} pièces pour recruter ${MANAGER.squadMin} à ${MANAGER.squadMax} joueurs de la commu. Le plus offrant l'emporte.`],
+    [
+      'cash',
+      `Mercato aux enchères secrètes : ${MANAGER.budget} pièces pour recruter ${MANAGER.squadMin} à ${MANAGER.squadMax} joueurs de la commu. Le plus offrant l'emporte.`,
+    ],
     ['football', 'À chaque five, aligne 5 joueurs (1 GB, 2 DEF, 2 ATT). Choisis ceux qui sont inscrits au five !'],
     ['star-half', 'Les organisateurs notent les joueurs sur 10 après le five. Tes 5 notes font ton score.'],
     ['trophy', 'Chaque semaine, duel contre un autre manager. Victoire 3 pts, nul 1 pt.'],

@@ -149,7 +149,11 @@ export function Card({
           tap();
           onPress();
         }}
-        style={({ pressed }) => [s, { flexDirection: 'row', alignItems: 'center', gap: S.md }, pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] }]}>
+        style={({ pressed }) => [
+          s,
+          { flexDirection: 'row', alignItems: 'center', gap: S.md },
+          pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] },
+        ]}>
         <View style={{ flex: 1, gap, alignItems }}>{children}</View>
         <Ionicons name="chevron-forward" size={18} color={C.faint} />
       </Pressable>

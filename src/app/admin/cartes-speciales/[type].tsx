@@ -10,6 +10,7 @@ import { Button, Card, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { getArchived } from '@/lib/archive';
 import { giveCards, removeEarned } from '@/lib/card-admin';
 import { getCareers, nickOf, type Career } from '@/lib/career';
 import { CARD_KINDS, type CardKind, type EarnedCard } from '@/lib/cards';
@@ -25,13 +26,16 @@ export default function DonnerCarte() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const kind = type as CardKind;
   const info = CARD_KINDS[kind];
-  const { data, reload } = useLoad(getCareers);
+  const { data: all, reload } = useLoad(() => Promise.all([getCareers(), getArchived(true)]));
   const [period, setPeriod] = useState(() => monthLabel(new Date().toISOString().slice(0, 7)));
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Record<string, CardValues>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!ok || !data || !info) return <Loading />;
+  if (!ok || !all || !info) return <Loading />;
+  // Les joueurs archivés (anciens) ne sont pas proposés ; leurs cartes déjà données restent visibles plus bas
+  const [careers, archivedIds] = all;
+  const data = careers.filter((c) => !archivedIds.has(c.profile.id));
 
   const single = kind === 'goat';
   const n = q.trim().toLowerCase();
@@ -80,7 +84,7 @@ export default function DonnerCarte() {
   };
 
   // Cartes de ce type déjà données (à la main)
-  const given: { c: Career; card: EarnedCard }[] = data.flatMap((c) =>
+  const given: { c: Career; card: EarnedCard }[] = careers.flatMap((c) =>
     [...c.pendingCards, ...c.allCards].filter((x) => x.kind === kind && x.source === 'manual').map((card) => ({ c, card })),
   );
   const preview = first ? fromValues(picked[first.profile.id]) : null;

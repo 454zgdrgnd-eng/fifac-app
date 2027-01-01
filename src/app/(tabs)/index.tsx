@@ -120,8 +120,8 @@ export default function Home() {
         </>
       )}
 
-      {/* ───── LA VIE DU CLUB : les 7 derniers jours ───── */}
-      <BlockTitle icon="people" title="La vie du club" sub="Les 7 derniers jours" />
+      {/* ───── LA VIE DE LA FIFAC : les 7 derniers jours ───── */}
+      <BlockTitle icon="people" title="La vie de la FIFAC" sub="Les 7 derniers jours" />
       <BirthdayCard />
       <WeekFeed />
 

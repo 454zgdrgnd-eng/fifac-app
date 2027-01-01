@@ -11,7 +11,7 @@ import { MySeason } from '@/components/my-season';
 import { Button, Card, Chips, DemoBanner, ErrorBox, Field, Loading, Row, Screen, T } from '@/components/ui';
 import { CONTACT_EMAIL, DEMO_MODE, REVIEW_EMAIL } from '@/config';
 import { C, S } from '@/constants/theme';
-import { confirm, toast } from '@/hooks/use-admin';
+import { toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe, linkHistory, type Me } from '@/lib/api';
 import { DEMO_CODE, DEMO_EMAIL, backend } from '@/lib/backend';
@@ -302,12 +302,8 @@ function Onboarding({ me, onDone }: { me: Me; onDone: () => void }) {
 
 function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; onSession: () => void }) {
   const careers = useLoad(getCareersCached);
-  const [editing, setEditing] = useState(false);
-  const [pseudo, setPseudo] = useState(me.profile?.pseudo ?? '');
-  const [phone, setPhone] = useState(me.phone ?? '');
   const [bday, setBday] = useState(showBirthday(me.profile?.birthday));
   const [bdaySaved, setBdaySaved] = useState(false);
-  const [position, setPosition] = useState<Position | null>(me.profile?.position ?? null);
   const c = careers.data?.find((x) => x.profile.id === me.userId);
   const [avatar, setAvatar] = useState<string | null>(null);
 
@@ -323,29 +319,9 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
     }
   };
 
-  const save = async () => {
-    try {
-      const p = await checkPseudo(pseudo, me.userId!);
-      if (bday.trim() && !cleanBirthday(bday)) return toast('Anniversaire', 'Écris le jour et le mois, par exemple 07/03.');
-      await backend.update('profiles', me.userId!, { pseudo: p, position, birthday: cleanBirthday(bday) });
-      if (phone.trim() !== (me.phone ?? '')) await savePhone(me.userId!, phone);
-      setEditing(false);
-      onChange();
-      careers.reload();
-    } catch (e) {
-      toast(
-        'Pseudo',
-        e instanceof Error ? (e.message.includes('Déjà') ? 'Ce pseudo est déjà pris, choisis-en un autre.' : e.message) : String(e),
-      );
-    }
-  };
-
   return (
     <Screen refreshing={careers.refreshing} onRefresh={careers.refresh}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="h1">Mon profil</T>
-        <Button title={editing ? 'Fermer' : 'Modifier'} variant="ghost" onPress={() => setEditing(!editing)} style={{ height: 38 }} />
-      </Row>
+      <T variant="h1">Mon profil</T>
       <DemoBanner />
       <Row>
         <Pressable onPress={changePhoto} accessibilityLabel="Changer ma photo de profil">
@@ -365,14 +341,17 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
               📱 {me.phone} · privé
             </T>
           )}
-          <T variant="small" style={{ color: C.faint }}>
-            Photo de profil
-          </T>
+          {!!me.profile?.pseudo && (
+            <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
+              {me.profile.pseudo}
+            </T>
+          )}
         </View>
       </Row>
+      <Button title="Modifier mon profil" icon="create-outline" variant="ghost" onPress={() => router.push('/modifier-profil')} />
 
       {/* Demandé une fois : l'anniversaire (jour et mois) */}
-      {!editing && !me.profile?.birthday && !bdaySaved && (
+      {!me.profile?.birthday && !bdaySaved && (
         <Card gold style={{ gap: S.sm }}>
           <T style={{ fontWeight: '800' }}>🎂 C&apos;est quand ton anniversaire ?</T>
           <T variant="small" style={{ color: C.muted }}>
@@ -403,41 +382,6 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
         </Card>
       )}
 
-      {editing && (
-        <Card style={{ gap: S.md }}>
-          <Field label="Pseudo" value={pseudo} onChangeText={setPseudo} maxLength={20} />
-          <Field
-            label="Téléphone (privé : toi et le Président)"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="06 12 34 56 78"
-            keyboardType="phone-pad"
-            autoComplete="tel"
-          />
-          <Field
-            label="Anniversaire (jour/mois)"
-            value={bday}
-            onChangeText={setBday}
-            placeholder="07/03"
-            keyboardType="numbers-and-punctuation"
-            maxLength={5}
-          />
-          <Chips value={position} onChange={setPosition} options={POSITIONS.map((p) => ({ value: p, label: p }))} />
-          <Button title="Enregistrer" onPress={save} disabled={pseudo.trim().length < 2 || !isValidPhone(phone)} />
-          <Button
-            title="Supprimer mon compte"
-            variant="danger"
-            icon="trash-outline"
-            onPress={() =>
-              confirm('Supprimer ton compte ?', 'Ton profil et ton nom seront effacés. Les résultats des matchs restent.', async () => {
-                await backend.deleteAccount();
-                onSession();
-              })
-            }
-          />
-        </Card>
-      )}
-
       {me.refTournaments.length > 0 && (
         <Card gold onPress={() => router.push('/arbitre')} link="Feuilles de match">
           <Row>
@@ -448,7 +392,6 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
               </T>
               <T variant="h3">Mes feuilles de match</T>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={C.gold} />
           </Row>
         </Card>
       )}

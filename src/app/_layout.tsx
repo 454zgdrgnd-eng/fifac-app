@@ -123,6 +123,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/equipe-semaine" options={{ title: 'Semaine et mois' }} />
           <Stack.Screen name="hall-of-fame" options={{ title: 'Hall of Fame' }} />
           <Stack.Screen name="comparer" options={{ title: 'Comparer' }} />
+          <Stack.Screen name="modifier-profil" options={{ title: 'Modifier mon profil' }} />
           <Stack.Screen name="joueur/[id]" options={{ title: 'Joueur' }} />
           <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
           <Stack.Screen name="admin/cartes" options={{ title: 'Joueurs' }} />

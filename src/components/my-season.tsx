@@ -77,9 +77,11 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
         ]
       : []) as [string, string][]),
   ];
+  // On ne montre que ce qui existe : pas de « Titres : 0 » ni de « Moyenne : – »
+  const shown = (items: [string, string][]) => items.filter(([, v]) => !/^(0|–|0-0-0|0 🏆)$/.test(v));
   const grid = (items: [string, string][]) => (
     <View style={styles.grid}>
-      {items.map(([label, value]) => (
+      {shown(items).map(([label, value]) => (
         <View key={label} style={styles.cell}>
           <Text style={styles.value}>{value}</Text>
           <Text style={styles.label}>{label}</Text>
@@ -92,15 +94,28 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
       <T variant="label" style={{ color: C.gold }}>
         {own ? 'Ma' : 'Sa'} saison {SEASON.label}
       </T>
-      <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
-        🏆 Compétitions
-      </T>
-      {grid(compet)}
-      <View style={styles.sep} />
-      <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
-        ⚽ FIFAC League{data.fives ? ` · ${data.fives} five${data.fives > 1 ? 's' : ''}` : ''}
-      </T>
-      {grid(fives)}
+      {!!shown(compet).length && (
+        <>
+          <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
+            🏆 Compétitions
+          </T>
+          {grid(compet)}
+        </>
+      )}
+      {!!shown(compet).length && !!shown(fives).length && <View style={styles.sep} />}
+      {!!shown(fives).length && (
+        <>
+          <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
+            ⚽ FIFAC League{data.fives ? ` · ${data.fives} five${data.fives > 1 ? 's' : ''}` : ''}
+          </T>
+          {grid(fives)}
+        </>
+      )}
+      {!shown(compet).length && !shown(fives).length && (
+        <T variant="small" style={{ color: C.muted }}>
+          Pas encore de stats cette saison. Ça arrive au premier match !
+        </T>
+      )}
     </Card>
   );
 }

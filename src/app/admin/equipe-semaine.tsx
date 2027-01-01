@@ -47,7 +47,10 @@ export default function AdminEquipeSemaine() {
   const teamOf = (f: Five) => raw.find((w) => sameDay(w.date, f.date));
   // « autre » : une date tapée à la main (un five hors appli)
   const [picked, setPicked] = useState<string | null>(null);
-  const target = five ?? picked ?? played.find((f) => !teamOf(f))?.id ?? null;
+  // Par défaut : le DERNIER five officiel joué, seulement s'il n'a pas encore son équipe (jamais un vieux five oublié)
+  const last = played[0];
+  const lastDone = !!last && !!teamOf(last);
+  const target = five ?? picked ?? (last && !lastDone ? last.id : null);
 
   // Le five choisi : date et lieu repris, et l'équipe préparée avec les 6 meilleures notes (le gardien au poste de gardien)
   const targetDone = !!played.find((f) => f.id === target && teamOf(f));
@@ -193,6 +196,11 @@ export default function AdminEquipeSemaine() {
                 ]}
               />
             </>
+          )}
+          {!five && !picked && !editing && lastDone && (
+            <T variant="small" style={{ color: C.muted }}>
+              L&apos;équipe du dernier five officiel est déjà publiée ✓. Touche un five pour la modifier.
+            </T>
           )}
           {targetFive && (
             <T variant="small" style={{ color: C.gold, fontWeight: '700', textTransform: 'capitalize' }}>

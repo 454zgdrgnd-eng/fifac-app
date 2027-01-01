@@ -52,11 +52,14 @@ export default function AdminTournois() {
     }
   };
 
-  const list = [...(data ?? [])].sort(
-    (a, b) =>
-      Number(a.status === 'termine') - Number(b.status === 'termine') ||
-      (a.status === 'termine' ? (b.date ?? '').localeCompare(a.date ?? '') : (a.date ?? '').localeCompare(b.date ?? '')),
-  );
+  // Les compétitions archivées vont dans l'Historique (comme les fives)
+  const list = [...(data ?? [])]
+    .filter((t) => !t.archived_at)
+    .sort(
+      (a, b) =>
+        Number(a.status === 'termine') - Number(b.status === 'termine') ||
+        (a.status === 'termine' ? (b.date ?? '').localeCompare(a.date ?? '') : (a.date ?? '').localeCompare(b.date ?? '')),
+    );
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>

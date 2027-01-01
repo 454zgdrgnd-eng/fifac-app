@@ -5,13 +5,17 @@ import { StyleSheet, View } from 'react-native';
 import { C, S } from '@/constants/theme';
 import { fmtDate } from '@/lib/api';
 import { BET_TEMPLATES, ruleOf, type BetView } from '@/lib/bets';
-import { Card, Row, T, type IconName } from './ui';
+import { Card, Pill, Row, T, type IconName } from './ui';
 
 /** Un pari ouvert : titre, règle, date limite ; « Validé » une fois joué. */
 export function BetCard({ b }: { b: BetView }) {
   const tpl = BET_TEMPLATES[b.bet.category];
   return (
-    <Card gold={!b.mine} onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} link={b.mine ? 'Voir mon prono' : 'Pronostiquer'} style={{ gap: S.sm }}>
+    <Card
+      gold={!b.mine}
+      onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
+      link={b.mine ? 'Voir mon prono' : 'Pronostiquer'}
+      style={{ gap: S.sm }}>
       <Row style={{ gap: S.md }}>
         <View style={styles.betIcon}>
           <Ionicons name={tpl.icon as IconName} size={20} color={C.bg} />
@@ -24,16 +28,7 @@ export function BetCard({ b }: { b: BetView }) {
             {ruleOf(b.bet)}
           </T>
         </View>
-        {b.mine ? (
-          <Row style={{ gap: 4 }}>
-            <Ionicons name="lock-closed" size={14} color={C.green} />
-            <T variant="small" style={{ color: C.green, fontWeight: '800' }}>
-              Validé
-            </T>
-          </Row>
-        ) : (
-          <Ionicons name="chevron-forward" size={20} color={C.gold} />
-        )}
+        {b.mine ? <Pill label="Validé ✓" color={C.green} /> : <Pill label="À jouer" color={C.gold} />}
       </Row>
       {!!b.bet.closes_at && (
         <T variant="small" style={{ color: C.gold }}>

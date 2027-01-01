@@ -66,6 +66,34 @@ export default function Arbitre() {
           <Button title="Ouvrir la FIFAC League" icon="play" onPress={() => router.push(`/ligue/${f.id}`)} />
         </Card>
       ))}
+      {data.length > 0 && (
+        <>
+          <SectionTitle>Arbitrer un match de compétition</SectionTitle>
+          {/* Comment ça marche, en 3 temps (une seule fois pour toutes les compétitions) */}
+          <View style={styles.how}>
+            {[
+              ['play', "Coup d'envoi", 'Le chrono part tout seul.'],
+              ['football', 'Buts et cartons', 'Choisis ⚽ / 🟨 / 🟥 puis touche le joueur.'],
+              ['star', 'Fin du match', "Choisis l'homme du match."],
+            ].map(([icon, t, d], i) => (
+              <View key={t} style={styles.howItem}>
+                <View style={styles.howNum}>
+                  <Text style={styles.howNumText}>{i + 1}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Row style={{ gap: 6 }}>
+                    <Ionicons name={icon as 'play'} size={14} color={C.gold} />
+                    <T style={{ fontWeight: '800' }}>{t}</T>
+                  </Row>
+                  <T variant="small" style={{ color: C.muted }}>
+                    {d}
+                  </T>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
       {data.map((b) => {
         const byTime = [...b.matches].sort((x, y) => (x.kickoff ?? '').localeCompare(y.kickoff ?? ''));
         const live = byTime.filter((m) => m.status === 'en_direct');
@@ -108,6 +136,15 @@ export default function Arbitre() {
                   onPress={() => router.push(`/admin/match/${next.id}`)}
                 />
               </Card>
+            ) : !b.matches.length ? (
+              <Card style={{ alignItems: 'center', gap: 4 }}>
+                <Ionicons name="calendar-outline" size={26} color={C.gold} />
+                <T style={{ fontWeight: '800' }}>Les matchs ne sont pas encore programmés</T>
+                <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+                  {b.tournament.date ? `Compétition le ${fmtDate(b.tournament.date)}. ` : ''}Ils apparaîtront ici dès que le Président aura
+                  fait le programme.
+                </T>
+              </Card>
             ) : (
               <Card style={{ alignItems: 'center', gap: 4 }}>
                 <Text style={{ fontSize: 28 }}>🏁</Text>
@@ -117,30 +154,6 @@ export default function Arbitre() {
                 </T>
               </Card>
             )}
-
-            {/* Comment ça marche, en 3 temps */}
-            <View style={styles.how}>
-              {[
-                ['play', "Coup d'envoi", 'Le chrono part tout seul.'],
-                ['football', 'Buts et cartons', 'Choisis ⚽ / 🟨 / 🟥 puis touche le joueur.'],
-                ['star', 'Fin du match', "Choisis l'homme du match."],
-              ].map(([icon, t, d], i) => (
-                <View key={t} style={styles.howItem}>
-                  <View style={styles.howNum}>
-                    <Text style={styles.howNumText}>{i + 1}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Row style={{ gap: 6 }}>
-                      <Ionicons name={icon as 'play'} size={14} color={C.gold} />
-                      <T style={{ fontWeight: '800' }}>{t}</T>
-                    </Row>
-                    <T variant="small" style={{ color: C.muted }}>
-                      {d}
-                    </T>
-                  </View>
-                </View>
-              ))}
-            </View>
 
             {/* Les autres matchs */}
             {todo.filter((m) => m.id !== next?.id).length > 0 && (
@@ -153,7 +166,6 @@ export default function Arbitre() {
                   ))}
               </>
             )}
-            {!b.matches.length && <T style={{ color: C.muted }}>Les matchs ne sont pas encore programmés.</T>}
 
             {done.length > 0 && (
               <Pressable onPress={() => setShowDone(!showDone)} style={styles.toggle} accessibilityRole="button">
@@ -163,16 +175,18 @@ export default function Arbitre() {
             )}
             {showDone && done.map((m) => <MatchCard key={m.id} match={m} teams={b.teams} href={`/admin/match/${m.id}`} />)}
 
-            {/* Écran géant, expliqué */}
-            <Card onPress={() => router.push(`/ecran/${b.tournament.id}`)} link="Ouvrir l'écran géant" style={{ gap: 4 }}>
-              <Row style={{ gap: S.sm }}>
-                <Ionicons name="tv-outline" size={20} color={C.gold} />
-                <T style={{ fontWeight: '800' }}>Écran géant</T>
-              </Row>
-              <T variant="small" style={{ color: C.muted }}>
-                Le score et le chrono en grand, à afficher sur une télé (téléphone en paysage, recopié par AirPlay ou câble).
-              </T>
-            </Card>
+            {/* Écran géant, expliqué (seulement quand il y a des matchs) */}
+            {b.matches.length > 0 && (
+              <Card onPress={() => router.push(`/ecran/${b.tournament.id}`)} link="Ouvrir l'écran géant" style={{ gap: 4 }}>
+                <Row style={{ gap: S.sm }}>
+                  <Ionicons name="tv-outline" size={20} color={C.gold} />
+                  <T style={{ fontWeight: '800' }}>Écran géant</T>
+                </Row>
+                <T variant="small" style={{ color: C.muted }}>
+                  Le score et le chrono en grand, à afficher sur une télé (téléphone en paysage, recopié par AirPlay ou câble).
+                </T>
+              </Card>
+            )}
           </View>
         );
       })}

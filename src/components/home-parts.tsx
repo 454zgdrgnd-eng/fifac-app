@@ -14,19 +14,7 @@ import type { FiveBundle } from '@/lib/fives';
 import { getLeague, getMyLeagues } from '@/lib/manager';
 import { monthLabel } from '@/lib/player-photo';
 import { daysToReprise, repriseLabel, type Treve } from '@/lib/treve';
-import type {
-  Five,
-  FiveRating,
-  Goal,
-  Match,
-  MonthlyAward,
-  Photo,
-  PhotoLike,
-  Player,
-  Profile,
-  Tournament,
-  WeeklyTeam,
-} from '@/lib/types';
+import type { Five, FiveRating, Goal, Match, MonthlyAward, Photo, PhotoLike, Player, Profile, Tournament, WeeklyTeam } from '@/lib/types';
 
 import { CompIcon } from './comp-icon';
 import { Face } from './face';
@@ -34,18 +22,19 @@ import { FiveKindBadge } from './five-badge';
 import { PersonCard } from './person-card';
 import { DEMO_IMAGES } from './photo-ui';
 import { RegistrationBadge } from './registration-badge';
-import { Card, Row, T } from './ui';
+import { Card, CardLink, Row, T } from './ui';
 
 const WEEK = 7 * 86_400_000;
 
 /* ---------- Ton prochain rendez-vous : une seule carte, centrée sur toi ---------- */
 
-export function NextEvent({ five, comp }: { five: FiveBundle | null; comp: Tournament | null | undefined }) {
+/** Mes prochains rendez-vous : le prochain five ET la prochaine compétition, le plus proche en premier. */
+export function NextEvents({ five, comp }: { five: FiveBundle | null; comp: Tournament | null | undefined }) {
   const fiveAt = five ? new Date(five.five.date).getTime() : Infinity;
   const compAt = comp?.date ? new Date(comp.date).getTime() : Infinity;
-  if (!five && !comp) return null;
-  if (five && fiveAt <= compAt) return <NextFive b={five} />;
-  return comp ? <NextComp t={comp} /> : null;
+  const f = five ? <NextFive key="five" b={five} /> : null;
+  const c = comp ? <NextComp key="comp" t={comp} /> : null;
+  return <>{fiveAt <= compAt ? [f, c] : [c, f]}</>;
 }
 
 /** Bandeau « Trêve FIFAC », décidée par le Président : compte à rebours jusqu'à la reprise. */
@@ -78,7 +67,7 @@ function NextFive({ b }: { b: FiveBundle }) {
   const hour = when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
   const place = b.mine ? b.confirmed.findIndex((s) => s.id === b.mine?.id) + 1 : 0;
   return (
-    <Card gold={official} onPress={() => router.push(`/five/${f.id}`)} style={{ gap: S.md }}>
+    <Card gold={official} onPress={() => router.push(`/five/${f.id}`)} link={b.mine ? 'Voir le five' : undefined} style={{ gap: S.md }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ gap: 6 }}>
           <Text style={styles.kicker}>PROCHAIN FIVE</Text>
@@ -123,7 +112,7 @@ function NextFive({ b }: { b: FiveBundle }) {
 function NextComp({ t }: { t: Tournament }) {
   const d = daysUntil(t.date);
   return (
-    <Card gold onPress={() => router.push(`/tournoi/${t.id}`)} style={{ gap: S.md }}>
+    <Card gold onPress={() => router.push(`/tournoi/${t.id}`)} link="Voir la compétition" style={{ gap: S.md }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={styles.kicker}>PROCHAINE COMPÉTITION</Text>
         {d !== null && d >= 0 && <Text style={styles.countdown}>{d === 0 ? 'Jour J' : `J-${d}`}</Text>}
@@ -199,6 +188,9 @@ export function TotwMini({ team }: { team: WeeklyTeam }) {
           })}
         </View>
       ))}
+      <View style={{ paddingHorizontal: S.md, paddingBottom: S.sm }}>
+        <CardLink label="Voir l'équipe" />
+      </View>
     </Pressable>
   );
 }
@@ -261,6 +253,9 @@ export function TitleHolders() {
       <Text style={styles.holderEd} numberOfLines={1}>
         {[c.tournament.edition, c.tournament.date ? new Date(c.tournament.date).getFullYear() : null].filter(Boolean).join(' · ')}
       </Text>
+      <View style={{ alignSelf: 'stretch', marginTop: S.sm }}>
+        <CardLink label="Voir la compétition" />
+      </View>
     </Pressable>
   );
 }
@@ -449,7 +444,7 @@ const styles = StyleSheet.create({
   bar: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.gold, borderRadius: 3 },
   status: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
-  cta: { backgroundColor: C.gold, borderRadius: R.pill, paddingVertical: 12, alignItems: 'center' },
+  cta: { backgroundColor: C.gold, borderRadius: R.md, height: 50, justifyContent: 'center', alignItems: 'center' },
   ctaText: { color: C.bg, fontWeight: '900', fontSize: 16 },
   item: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10 },
   itemLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },

@@ -113,3 +113,6 @@ export const R = { sm: 8, md: 14, lg: 20, pill: 999 } as const;
 export const Fonts = {
   serif: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' }),
 } as const;
+
+/** Couleur très atténuée pour le fond des étiquettes d'information : « #D6A65E » → « #D6A65E26 ». */
+export const tint = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}26` : C.border);

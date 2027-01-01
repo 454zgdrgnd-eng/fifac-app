@@ -21,9 +21,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DATASET, DEMO_MODE } from '@/config';
 import { lastUpdate, useOffline } from '@/lib/offline';
-import { C, Fonts, R, S } from '@/constants/theme';
+import { C, Fonts, R, S, tint } from '@/constants/theme';
 import { bump, tap } from '@/lib/haptics';
 
+export { tint };
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** Largeur max du contenu sur les grands écrans (iPhone Duo ouvert). */
@@ -117,22 +118,90 @@ export function Card({
   style,
   onPress,
   gold,
+  link,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   gold?: boolean;
+  /** Cadre cliquable : texte du lien affiché en bas à droite (« Voir le five »), toujours avec la flèche ›. */
+  link?: string;
 }) {
   const s = [styles.card, gold && styles.cardGold, style];
   if (!onPress) return <View style={s}>{children}</View>;
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => {
         tap();
         onPress();
       }}
       style={({ pressed }) => [s, pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] }]}>
       {children}
+      {!!link && <CardLink label={link} />}
+    </Pressable>
+  );
+}
+
+/** « Voir le five › » : la même marque partout sur ce qui s'ouvre. */
+export function CardLink({ label }: { label: string }) {
+  return (
+    <View style={styles.cardLink}>
+      <Text style={styles.cardLinkText}>{label}</Text>
+      <View style={styles.cardLinkArrow}>
+        <Ionicons name="chevron-forward" size={13} color={C.bg} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Titre d'un grand bloc de l'accueil (« Tes prochains rendez-vous », « Le Journal »…) :
+ * bien plus visible qu'un titre de rubrique, pour qu'on sente qu'on change de partie.
+ */
+export function BlockTitle({
+  icon,
+  title,
+  sub,
+  action,
+  onAction,
+}: {
+  icon: IconName;
+  title: string;
+  sub?: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.block}>
+      <View style={styles.blockLine} />
+      <Row style={{ gap: S.md }}>
+        <View style={styles.blockIcon}>
+          <Ionicons name={icon} size={18} color={C.gold} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.blockTitle}>{title}</Text>
+          {!!sub && <Text style={styles.blockSub}>{sub}</Text>}
+        </View>
+        {!!action && <SeeAll label={action} onPress={onAction} />}
+      </Row>
+    </View>
+  );
+}
+
+/** « Tout voir › » : lien de rubrique, toujours doré avec sa flèche. */
+function SeeAll({ label, onPress }: { label: string; onPress?: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
+      hitSlop={10}
+      style={({ pressed }) => [styles.seeAll, pressed && { opacity: 0.6 }]}>
+      <Text style={styles.seeAllText}>{label}</Text>
+      <Ionicons name="chevron-forward" size={14} color={C.gold} />
     </Pressable>
   );
 }
@@ -142,7 +211,7 @@ export function KindChip({ kind }: { kind: 'competition' | 'five' }) {
   const five = kind === 'five';
   const color = five ? C.five : C.gold;
   return (
-    <View style={[styles.kind, { borderColor: color, backgroundColor: five ? C.fiveBg : C.goldSoft }]}>
+    <View style={[styles.kind, { backgroundColor: tint(color) }]}>
       <Ionicons name={five ? 'football' : 'trophy'} size={12} color={color} />
       <Text style={[styles.kindText, { color }]}>{five ? 'FIVE' : 'COMPÉTITION'}</Text>
     </View>
@@ -153,18 +222,7 @@ export function SectionTitle({ children, action, onAction }: { children: ReactNo
   return (
     <View style={styles.sectionRow}>
       <T variant="label">{children}</T>
-      {action && (
-        <Pressable
-          onPress={() => {
-            tap();
-            onAction?.();
-          }}
-          hitSlop={10}>
-          <T variant="small" style={{ color: C.gold }}>
-            {action}
-          </T>
-        </Pressable>
-      )}
+      {action && <SeeAll label={action} onPress={onAction} />}
     </View>
   );
 }
@@ -214,9 +272,13 @@ export function Button({
   );
 }
 
+/**
+ * Étiquette d'information (jamais cliquable) : fond teinté, sans contour, coins peu arrondis.
+ * À ne pas confondre avec les boutons (pleins ou encadrés) et les filtres (arrondis avec contour).
+ */
 export function Pill({ label, color = C.gold, dot }: { label: string; color?: string; dot?: boolean }) {
   return (
-    <View style={[styles.pill, { borderColor: color }]}>
+    <View style={[styles.pill, { backgroundColor: tint(color) }]}>
       {dot && <View style={[styles.dot, { backgroundColor: color }]} />}
       <Text style={[styles.pillText, { color }]}>{label}</Text>
     </View>
@@ -503,9 +565,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 5,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 9,
+    borderRadius: 6,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   kindText: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
@@ -519,6 +580,16 @@ const styles = StyleSheet.create({
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
   card: { backgroundColor: C.glass, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
   cardGold: { borderColor: C.gold, backgroundColor: C.goldCard },
+  cardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginTop: 2 },
+  cardLinkText: { color: C.gold, fontSize: 14, fontWeight: '800' },
+  cardLinkArrow: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+  block: { marginTop: S.lg, gap: S.md },
+  blockLine: { height: 1, backgroundColor: C.border },
+  blockIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' },
+  blockTitle: { color: C.text, fontSize: 21, fontWeight: '900', letterSpacing: -0.3 },
+  blockSub: { color: C.muted, fontSize: 13, marginTop: 1 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  seeAllText: { color: C.gold, fontSize: 13, fontWeight: '800' },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -S.sm },
   btn: {
     height: 50,
@@ -535,9 +606,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: R.pill,
-    paddingHorizontal: 9,
+    borderRadius: 6,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   pillText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },

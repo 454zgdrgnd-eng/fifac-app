@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
 
-import { C, R } from '@/constants/theme';
+import { C, tint } from '@/constants/theme';
 
 /** Badge d'un five : OFFICIEL (doré, compte pour la saison) ou ENTRAÎNEMENT (gris). */
 export function FiveKindBadge({ kind, long }: { kind?: string | null; long?: boolean }) {
@@ -20,9 +20,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: R.pill,
+    borderRadius: 6,
     overflow: 'hidden',
   },
-  gold: { color: C.bg, backgroundColor: C.gold },
-  grey: { color: C.text, backgroundColor: C.border },
+  gold: { color: C.gold, backgroundColor: tint(C.gold) },
+  grey: { color: C.muted, backgroundColor: C.border },
 });

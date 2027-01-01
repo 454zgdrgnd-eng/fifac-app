@@ -6,8 +6,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ArticleCard, MatchCard } from '@/components/cards';
 import { LigueLiveCard } from '@/components/ligue-parts';
-import { MonthlyDuo, NextEvent, TitleHolders, TotwMini, TreveBanner, WeekFeed } from '@/components/home-parts';
-import { Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { MonthlyDuo, NextEvents, TitleHolders, TotwMini, TreveBanner, WeekFeed } from '@/components/home-parts';
+import { BlockTitle, Card, DemoBanner, ErrorBox, Loading, Logo, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getHome, getMe, type Me } from '@/lib/api';
@@ -33,6 +33,8 @@ export default function Home() {
   const next = data?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
   // Compétition (pas terminée) où je suis désigné arbitre.
   const refT = data?.tournaments.find((t) => t.status !== 'termine' && me.data?.refTournaments.includes(t.id));
+  // Le five déjà affiché en direct (FIFAC League) n'est pas répété dans les rendez-vous
+  const nextFive = ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : (five.data ?? null);
 
   return (
     <Screen
@@ -68,12 +70,20 @@ export default function Home() {
       {error && <ErrorBox message={error} />}
       {!!me.data?.userId && <AbsenceCard />}
 
+      {/* ───── EN CE MOMENT : ce qui se passe maintenant (direct, convocation, trêve, arbitrage) ───── */}
+      {(!!featured.data || !!refT || !!ligue.data?.league || !!treve.data || !!data?.live.length) && (
+        <BlockTitle icon="flash" title="En ce moment" sub={treve.data ? 'La FIFAC fait une pause' : 'Ça se passe maintenant'} />
+      )}
       {/* Convocation à la une : jusqu'à ce que le Président publie le résultat du match */}
       {!!featured.data && <CallupHero f={featured.data} me={me.data ?? null} />}
-      <BirthdayCard />
-
+      {!!ligue.data?.league && <LigueLiveCard data={ligue.data} />}
+      {data?.live.map((m) => (
+        <MatchCard key={m.id} match={m} teams={data.teams} />
+      ))}
+      {/* Trêve décidée par le Président */}
+      {!!treve.data && <TreveBanner t={treve.data} />}
       {!!refT && (
-        <Card onPress={() => router.push('/arbitre')} style={{ borderColor: C.muted }}>
+        <Card onPress={() => router.push('/arbitre')} link="Feuilles de match" style={{ borderColor: C.muted }}>
           <Row>
             <Ionicons name="flag" size={22} color={C.text} />
             <View style={{ flex: 1 }}>
@@ -84,43 +94,41 @@ export default function Home() {
                 {refT.name}
               </T>
             </View>
-            <T variant="small" style={{ color: C.text, fontWeight: '800' }}>
-              Feuilles de match
-            </T>
-            <Ionicons name="chevron-forward" size={18} color={C.text} />
           </Row>
         </Card>
       )}
 
-      {/* Ton prochain rendez-vous : le plus proche, centré sur toi (le programme complet est dans Saison) */}
-      {!!ligue.data?.league && <LigueLiveCard data={ligue.data} />}
-      {/* Trêve décidée par le Président */}
-      {!!treve.data && <TreveBanner t={treve.data} />}
-      <NextEvent five={ligue.data?.league && ligue.data.b.five.id === five.data?.five.id ? null : (five.data ?? null)} comp={next} />
-
-      {!!data?.live.length && (
+      {/* ───── TES PROCHAINS RENDEZ-VOUS : five et compétition, centrés sur toi ───── */}
+      {(!!nextFive || !!next) && (
         <>
-          <SectionTitle>
-            <Text style={{ color: C.live }}>●</Text> En direct
-          </SectionTitle>
-          {data.live.map((m) => (
-            <MatchCard key={m.id} match={m} teams={data.teams} />
-          ))}
+          <BlockTitle icon="calendar" title="Tes rendez-vous" action="Programme" onAction={() => router.push('/tournois')} />
+          <NextEvents five={nextFive} comp={next} />
         </>
       )}
 
+      {/* ───── LE JOURNAL ───── */}
       {data?.article && (
         <>
-          <SectionTitle action="Le Journal" onAction={() => router.push('/journal')}>
-            À la une
-          </SectionTitle>
+          <BlockTitle
+            icon="newspaper"
+            title="Le Journal"
+            sub="La dernière une"
+            action="Tous les journaux"
+            onAction={() => router.push('/journal')}
+          />
           <ArticleCard a={data.article} big />
         </>
       )}
 
-      <SectionTitle>Cette semaine dans la FIFAC</SectionTitle>
+      {/* ───── LA VIE DU CLUB : les 7 derniers jours ───── */}
+      <BlockTitle icon="people" title="La vie du club" sub="Les 7 derniers jours" />
+      <BirthdayCard />
       <WeekFeed />
 
+      {/* ───── LES DISTINCTIONS : équipe de la semaine, joueurs du mois ───── */}
+      {(!!data?.weekly || !!data?.monthlyAll.length) && (
+        <BlockTitle icon="ribbon" title="Les distinctions" sub="Les meilleurs de la FIFAC" />
+      )}
       {data?.weekly && (
         <>
           <SectionTitle action="Tout voir" onAction={() => router.push('/equipe-semaine')}>
@@ -129,7 +137,6 @@ export default function Home() {
           <TotwMini team={data.weekly} />
         </>
       )}
-
       {!!data?.monthlyAll.length && (
         <>
           <SectionTitle action="Tout voir" onAction={() => router.push('/joueurs-du-mois')}>
@@ -139,9 +146,8 @@ export default function Home() {
         </>
       )}
 
-      <SectionTitle action="Histoire" onAction={() => router.push('/tournois')}>
-        Dernier champion
-      </SectionTitle>
+      {/* ───── PALMARÈS ───── */}
+      <BlockTitle icon="trophy" title="Palmarès" sub="Le dernier champion" action="Histoire" onAction={() => router.push('/tournois')} />
       <TitleHolders />
     </Screen>
   );

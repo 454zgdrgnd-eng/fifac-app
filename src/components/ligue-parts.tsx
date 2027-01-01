@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Row, T } from '@/components/ui';
+import { Row, T, CardLink } from '@/components/ui';
 import { C, Fonts, R, S } from '@/constants/theme';
 import type { LeaguePlayer, LeagueTeam, Standing } from '@/lib/ligue';
 
@@ -225,12 +225,7 @@ export function LigueLiveCard({ data }: { data: import('@/lib/ligue').LeagueBund
         ) : (
           <View />
         )}
-        <Row style={{ gap: 2 }}>
-          <T variant="small" style={{ color: C.gold, fontWeight: '800' }}>
-            Suivre
-          </T>
-          <Ionicons name="chevron-forward" size={14} color={C.gold} />
-        </Row>
+        <CardLink label="Suivre en direct" />
       </Row>
     </Pressable>
   );

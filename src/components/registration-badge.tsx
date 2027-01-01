@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { C, R } from '@/constants/theme';
+import { C, tint } from '@/constants/theme';
 import { fmtPrice, getRegistrationSpots, type Spots } from '@/lib/api';
 import type { Tournament } from '@/lib/types';
 
@@ -55,7 +55,7 @@ export function RegistrationBadge({ t, spots: given }: { t: Tournament; spots?: 
   if (s.kind === 'full' || s.kind === 'closed') {
     const color = s.kind === 'full' ? C.live : C.muted;
     return (
-      <View style={[styles.pill, { borderColor: color }]}>
+      <View style={[styles.pill, { backgroundColor: tint(color) }]}>
         <Ionicons name="lock-closed" size={11} color={color} />
         <Text style={[styles.text, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {s.kind === 'closed' ? 'INSCRIPTIONS CLOSES' : t.registrations_open ? "COMPLET · LISTE D'ATTENTE" : 'COMPLET'}
@@ -65,7 +65,7 @@ export function RegistrationBadge({ t, spots: given }: { t: Tournament; spots?: 
   }
   const parts = [s.price, s.left !== null ? `${s.left} place${s.left > 1 ? 's' : ''}` : ''].filter(Boolean);
   return (
-    <View style={[styles.pill, { borderColor: C.green }]}>
+    <View style={[styles.pill, { backgroundColor: tint(C.green) }]}>
       <Text style={[styles.text, { color: C.green }]}>Inscriptions ouvertes{parts.length ? ` · ${parts.join(' · ')}` : ''}</Text>
     </View>
   );
@@ -79,8 +79,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: R.pill,
-    borderWidth: 1,
+    borderRadius: 6,
     flexShrink: 1, // ne déborde jamais de la carte
   },
   text: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 },

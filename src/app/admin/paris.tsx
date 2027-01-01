@@ -160,7 +160,7 @@ export default function AdminParis() {
                 />
               </>
             ) : (
-              <T style={{ color: C.live }}>Aucune compétition à venir : crée-la d&apos;abord dans Tournois.</T>
+              <T style={{ color: C.live }}>Aucune compétition à venir : crée-la d&apos;abord dans Compétitions.</T>
             ))}
 
           {tpl.scope === 'five' && !!ctx.data.fives.length && (

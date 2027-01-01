@@ -128,7 +128,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/joueurs" options={{ title: 'Joueurs inscrits' }} />
           <Stack.Screen name="admin/cartes" options={{ title: 'Joueurs' }} />
           <Stack.Screen name="admin/journal" options={{ title: 'Journal' }} />
-          <Stack.Screen name="admin/tournois" options={{ title: 'Tournois' }} />
+          <Stack.Screen name="admin/tournois" options={{ title: 'Compétitions' }} />
           <Stack.Screen name="admin/invitation" options={{ title: "Code d'invitation" }} />
           <Stack.Screen name="admin/treve" options={{ title: 'Trêve' }} />
           <Stack.Screen name="admin/paiement" options={{ title: 'Moyens de paiement' }} />

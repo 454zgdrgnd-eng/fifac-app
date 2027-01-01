@@ -27,6 +27,8 @@ export default function AdminFives() {
   const [kind, setKind] = useState<'officiel' | 'entrainement'>('officiel');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // five en cours de modification
+  // Comme pour les compétitions : la liste d'abord, le formulaire seulement quand on crée ou modifie
+  const [showForm, setShowForm] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
 
   if (!ok) return <Loading />;
@@ -35,6 +37,7 @@ export default function AdminFives() {
 
   const reset = () => {
     setEditing(null);
+    setShowForm(false);
     setDate('');
     setNotes('');
     setPrice('');
@@ -82,43 +85,46 @@ export default function AdminFives() {
 
   return (
     <Screen scrollRef={scroll}>
-      <Card gold style={{ gap: S.md }}>
-        <T variant="label" style={{ color: C.gold }}>
-          {editing ? 'Modifier le five' : 'Nouveau five'}
-        </T>
-        <Chips<'officiel' | 'entrainement'>
-          options={[
-            { value: 'officiel', label: '🏆 Officiel' },
-            { value: 'entrainement', label: '🏃 Entraînement' },
-          ]}
-          value={kind}
-          onChange={setKind}
-        />
-        <T variant="small" style={{ color: C.muted }}>
-          {kind === 'officiel'
-            ? 'Compte pour la saison : notes, équipe de la semaine, cartes, FIFAC Manager.'
-            : 'Pour jouer : pas de notes, ne compte pas pour la saison.'}
-        </T>
-        <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
-        <Field label="Lieu" value={location} onChangeText={setLocation} />
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Field label="Nombre de places" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field label="Prix par joueur (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="8 €" />
-          </View>
-        </Row>
-        <Field label="Infos (optionnel)" value={notes} onChangeText={setNotes} placeholder="Chasubles fournies…" multiline />
-        <Button
-          title={editing ? 'Enregistrer les modifications' : 'Créer le five'}
-          icon={editing ? 'checkmark' : 'add'}
-          onPress={create}
-          loading={busy}
-          disabled={!iso || !(cap >= 2 && cap <= 100)}
-        />
-        {!!editing && <Button title="Annuler" variant="ghost" onPress={reset} />}
-      </Card>
+      {!showForm && !editing && <Button title="Nouveau five" icon="add" onPress={() => setShowForm(true)} />}
+      {(showForm || !!editing) && (
+        <Card gold style={{ gap: S.md }}>
+          <T variant="label" style={{ color: C.gold }}>
+            {editing ? 'Modifier le five' : 'Nouveau five'}
+          </T>
+          <Chips<'officiel' | 'entrainement'>
+            options={[
+              { value: 'officiel', label: '🏆 Officiel' },
+              { value: 'entrainement', label: '🏃 Entraînement' },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
+          <T variant="small" style={{ color: C.muted }}>
+            {kind === 'officiel'
+              ? 'Compte pour la saison : notes, équipe de la semaine, cartes, FIFAC Manager.'
+              : 'Pour jouer : pas de notes, ne compte pas pour la saison.'}
+          </T>
+          <DateField value={date} onChangeText={setDate} preview={previewDateTime(date)} />
+          <Field label="Lieu" value={location} onChangeText={setLocation} />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field label="Nombre de places" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field label="Prix par joueur (vide = gratuit)" value={price} onChangeText={setPrice} placeholder="8 €" />
+            </View>
+          </Row>
+          <Field label="Infos (optionnel)" value={notes} onChangeText={setNotes} placeholder="Chasubles fournies…" multiline />
+          <Button
+            title={editing ? 'Enregistrer les modifications' : 'Créer le five'}
+            icon={editing ? 'checkmark' : 'add'}
+            onPress={create}
+            loading={busy}
+            disabled={!iso || !(cap >= 2 && cap <= 100)}
+          />
+          <Button title="Annuler" variant="ghost" onPress={reset} />
+        </Card>
+      )}
 
       {!!data?.length && <SectionTitle>Fives</SectionTitle>}
       {!!data?.length && (

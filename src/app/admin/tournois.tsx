@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -62,7 +61,7 @@ export default function AdminTournois() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Button
-        title={showNew ? 'Fermer' : 'Nouveau tournoi'}
+        title={showNew ? 'Fermer' : 'Nouvelle compétition'}
         icon={showNew ? 'close' : 'add'}
         variant={showNew ? 'ghost' : 'gold'}
         onPress={() => setShowNew(!showNew)}
@@ -110,7 +109,6 @@ export default function AdminTournois() {
                   {fmtDate(t.date)}
                 </T>
               </View>
-              <Ionicons name="settings-outline" size={20} color={C.gold} />
             </Row>
           </Card>
         </View>

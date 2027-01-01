@@ -69,7 +69,7 @@ export default function AdminCallups() {
       <Empty
         icon="people-outline"
         title="Aucune sélection FIFAC"
-        text="Dans Tournois, ouvre la compétition (Euro 2027…) et coche « Sélection FIFAC (convocations) » dans ses réglages."
+        text="Dans Compétitions, ouvre la compétition (Euro 2027…) et coche « Sélection FIFAC (convocations) » dans ses réglages."
       />
     );
   const list = callups.data?.callups ?? [];

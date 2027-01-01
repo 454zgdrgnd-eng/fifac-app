@@ -14,7 +14,7 @@ import type { FiveRating } from '@/lib/types';
 
 /**
  * Stats de la saison, sans classement général : un tableau d'honneur par catégorie (chiffres que tout le monde comprend),
- * mes stats en premier, et un comparateur. Le Ballon d'Or reste décerné par le Président.
+ * mes stats en premier, et un comparateur.
  */
 export type Cat = {
   key: string;
@@ -91,14 +91,12 @@ export function SeasonBoard({
   meId,
   cats = CATEGORIES,
   mine = true,
-  footer = true,
 }: {
   data: SeasonData | { players: SeasonPlayer[] };
   meId: string | null;
   cats?: Cat[];
   /** Afficher « Mes stats » et le comparateur en haut. */
   mine?: boolean;
-  footer?: boolean;
 }) {
   const [full, setFull] = useState<string | null>(null);
   const players = data.players;
@@ -138,15 +136,6 @@ export function SeasonBoard({
         );
       })}
 
-      {footer && (
-        <View style={styles.note}>
-          <Ionicons name="trophy" size={16} color={C.gold} />
-          <T variant="small" style={{ color: C.muted, flex: 1 }}>
-            Le Ballon d&apos;Or et les trophées de fin de saison sont décernés par le Président. Les stats l&apos;aident, elles ne décident
-            pas.
-          </T>
-        </View>
-      )}
     </View>
   );
 }
@@ -265,7 +254,6 @@ const styles = StyleSheet.create({
   medal: { fontSize: 20 },
   myValue: { color: C.text, fontSize: 24, fontWeight: '900' },
   myLabel: { color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  note: { flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', padding: S.md, borderRadius: R.md, backgroundColor: C.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 8 },
   meRow: { backgroundColor: C.goldSoft, borderRadius: R.sm, marginHorizontal: -8, paddingHorizontal: 8 },
   rank: { color: C.muted, width: 24, fontWeight: '900', textAlign: 'center' },
@@ -291,5 +279,5 @@ export async function getFiveAverages(min = 1) {
 export function FivesBoard({ data, meId }: { data: SeasonData; meId: string | null }) {
   const avg = useLoad(() => getFiveAverages(3));
   const players = data.players.map((p) => ({ ...p, avg: (p.profileId && avg.data?.get(p.profileId)) || 0 }));
-  return <SeasonBoard data={{ players }} meId={meId} cats={FIVE_CATEGORIES} mine={false} footer={false} />;
+  return <SeasonBoard data={{ players }} meId={meId} cats={FIVE_CATEGORIES} mine={false} />;
 }

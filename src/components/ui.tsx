@@ -207,7 +207,7 @@ export function BlockTitle({
       <View style={styles.blockLine} />
       <Row style={{ gap: S.md }}>
         <View style={styles.blockIcon}>
-          <Ionicons name={icon} size={18} color={C.gold} />
+          <Ionicons name={icon} size={16} color={C.gold} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.blockTitle}>{title}</Text>
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
   kindText: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
   t: { color: C.text, fontSize: 15 },
   h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-  h2: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  h2: { fontSize: 19, fontWeight: '800', letterSpacing: -0.2 },
   h3: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 15, lineHeight: 21 },
   small: { fontSize: 13, lineHeight: 18 },
@@ -622,8 +622,8 @@ const styles = StyleSheet.create({
   cardLinkArrow: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   block: { marginTop: S.lg, gap: S.md },
   blockLine: { height: 1, backgroundColor: C.border },
-  blockIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' },
-  blockTitle: { color: C.text, fontSize: 21, fontWeight: '900', letterSpacing: -0.3 },
+  blockIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' },
+  blockTitle: { color: C.text, fontSize: 18, fontWeight: '900', letterSpacing: -0.2 },
   blockSub: { color: C.muted, fontSize: 13, marginTop: 1 },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   seeAllText: { color: C.gold, fontSize: 13, fontWeight: '800' },

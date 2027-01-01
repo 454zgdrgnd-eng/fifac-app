@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   },
   badgeGold: { color: C.bg, backgroundColor: C.gold },
   badgeGrey: { color: C.text, backgroundColor: C.border },
-  countdown: { color: C.gold, fontSize: 22, fontWeight: '900' },
+  countdown: { color: C.gold, fontSize: 20, fontWeight: '900' },
   bar: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.gold, borderRadius: 3 },
   status: { flexDirection: 'row', alignItems: 'center', gap: S.sm },

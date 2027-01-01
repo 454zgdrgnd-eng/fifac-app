@@ -79,7 +79,7 @@ function setFor(path: string): Art[] {
   if (path.startsWith('/admin')) return ['couronne', 'sifflet', 'trophee', 'etoile'];
   if (/^\/(plus|profil)/.test(path)) return ['couronne', 'etoile', 'ballon', 'medaille'];
   // Accueil : un peu de tout
-  return ['ballon', 'trophee', 'etoile', 'matelas', 'jaune', 'micro', 'medaille'];
+  return ['ballon', 'trophee', 'etoile', 'jaune', 'medaille'];
 }
 
 function Drawing({ art, width }: { art: Art; width: number }) {
@@ -415,7 +415,7 @@ function makeItems(arts: Art[], screenW: number): Item[] {
       art,
       width,
       left: Math.min(screenW - width, Math.max(0, (col / n) * screenW + (Math.random() * 20 - 10))),
-      opacity: near ? 0.1 : 0.06, // très discret : un décor, jamais confondu avec un bouton
+      opacity: near ? 0.07 : 0.045, // très discret : un décor, jamais confondu avec un bouton
       duration: (near ? 13000 : 19000) + Math.random() * 7000 + (motion === 'drift' ? 4000 : 0),
       phase: (i * 0.37) % 1,
       sway: motion === 'flutter' ? Math.random() * 60 + 30 : motion === 'drift' ? Math.random() * 16 - 8 : Math.random() * 30 - 15,

@@ -54,7 +54,6 @@ export const FIVE_CATEGORIES: Cat[] = [
 
 /** Onglet Saison : les compétitions. */
 export const CATEGORIES: Cat[] = [
-  { key: 'titres', icon: 'trophy', title: 'Titres', unit: (n) => plural(n, 'titre', 'titres'), value: (p) => p.titles },
   { key: 'buts', icon: 'football', title: 'Meilleurs buteurs', unit: (n) => plural(n, 'but', 'buts'), value: (p) => p.goals },
   {
     key: 'gardiens',
@@ -111,7 +110,7 @@ export function SeasonBoard({
   return (
     <View style={{ gap: S.lg }}>
       {/* Mes stats : ce qu'on regarde en premier */}
-      {me && <MyStats me={me} players={players} />}
+      {me && <MyStats me={me} />}
 
       {mine && <Button title="Comparer deux joueurs" icon="git-compare" variant="ghost" onPress={() => router.push('/comparer')} />}
 
@@ -182,25 +181,18 @@ function Podium({ rows, unit }: { rows: { p: SeasonPlayer; rank: number; v: numb
   );
 }
 
-function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] }) {
-  // Un gardien voit ses stats de gardien : clean sheets et buts encaissés par match
+function MyStats({ me }: { me: SeasonPlayer }) {
+  // Un gardien voit ses stats de gardien : clean sheets et buts pris par match
   const tiles: [string, string][] = me.isKeeper
     ? [
-        ['Titres', String(me.titles)],
         ['Clean sheets', String(me.cleanSheets)],
         ['Buts pris/match', me.matches ? dec(concededAvg(me)) : '–'],
         ['H. du match', String(me.motm)],
       ]
     : [
-        ['Titres', String(me.titles)],
         ['Buts', String(me.goals)],
         ['H. du match', String(me.motm)],
       ];
-  // Mes meilleures places dans le tableau d'honneur
-  const places = CATEGORIES.map((c) => ({ c, r: rankOf(c, players).find((x) => x.p.key === me.key) }))
-    .filter((x) => x.r)
-    .sort((a, b) => a.r!.rank - b.r!.rank)
-    .slice(0, 3);
   return (
     <Card gold onPress={() => open(me)} link="Ma fiche" style={{ gap: S.md }}>
       <Row style={{ gap: S.md }}>
@@ -220,19 +212,6 @@ function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] })
           </View>
         ))}
       </Row>
-      {!!places.length && (
-        <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          {places.map(({ c, r }) => (
-            <View key={c.key} style={styles.place}>
-              <Text style={styles.placeText}>
-                {r!.rank === 1 ? '🥇 ' : ''}
-                {r!.rank}
-                {r!.rank === 1 ? 'er' : 'e'} · {c.title.replace(/^(Meilleurs|Les plus) /, '')}
-              </Text>
-            </View>
-          ))}
-        </Row>
-      )}
     </Card>
   );
 }
@@ -286,8 +265,6 @@ const styles = StyleSheet.create({
   medal: { fontSize: 20 },
   myValue: { color: C.text, fontSize: 24, fontWeight: '900' },
   myLabel: { color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  place: { backgroundColor: C.goldSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  placeText: { color: C.gold, fontSize: 12, fontWeight: '800' },
   note: { flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', padding: S.md, borderRadius: R.md, backgroundColor: C.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 8 },
   meRow: { backgroundColor: C.goldSoft, borderRadius: R.sm, marginHorizontal: -8, paddingHorizontal: 8 },

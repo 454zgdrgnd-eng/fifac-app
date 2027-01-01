@@ -11,15 +11,27 @@ import { normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
 
 /** Deux joueurs face à face : leurs stats de la saison, ligne par ligne (le meilleur en or). */
-const LINES: { label: string; v: (p: SeasonPlayer) => number; fmt?: (n: number) => string }[] = [
-  { label: 'Buts', v: (p) => p.goals },
-  { label: 'Buts par match', v: (p) => (p.matches ? p.goals / p.matches : 0), fmt: (n) => n.toFixed(1) },
+type Line = { label: string; v: (p: SeasonPlayer) => number; fmt?: (n: number) => string; lowerIsBetter?: boolean };
+const dec = (n: number) => n.toFixed(1).replace('.', ',');
+const COMMON: Line[] = [
   { label: 'Hommes du match', v: (p) => p.motm },
   { label: 'Équipe de la semaine', v: (p) => p.weekly },
   { label: 'Joueur du mois', v: (p) => p.monthly },
   { label: 'Titres', v: (p) => p.titles },
-  { label: 'Clean sheets', v: (p) => p.cleanSheets },
 ];
+/** Joueurs de champ (ou un gardien face à un joueur de champ) : les buts. */
+const FIELD: Line[] = [
+  { label: 'Buts', v: (p) => p.goals },
+  { label: 'Buts par match', v: (p) => (p.matches ? p.goals / p.matches : 0), fmt: dec },
+  ...COMMON,
+];
+/** Deux gardiens : leurs stats de gardien, pas de buts. */
+const KEEPER: Line[] = [
+  { label: 'Clean sheets', v: (p) => p.cleanSheets },
+  { label: 'Buts pris par match', v: (p) => (p.matches ? p.conceded / p.matches : 0), fmt: dec, lowerIsBetter: true },
+  ...COMMON,
+];
+const beats = (l: Line, x: number, y: number) => (l.lowerIsBetter ? x < y : x > y);
 
 export default function Comparer() {
   const season = useLoad(getSeason);
@@ -33,7 +45,9 @@ export default function Comparer() {
   const mine = me.data?.userId ? players.find((p) => p.profileId === me.data?.userId)?.key : null;
   const pa = players.find((p) => p.key === (a ?? mine)) ?? null;
   const pb = players.find((p) => p.key === b) ?? null;
-  const score = pa && pb ? LINES.reduce((n, l) => n + Math.sign(l.v(pa) - l.v(pb)), 0) : 0;
+  const keepers = !!pa?.isKeeper && !!pb?.isKeeper;
+  const LINES = keepers ? KEEPER : FIELD;
+  const score = pa && pb ? LINES.reduce((n, l) => n + (beats(l, l.v(pa), l.v(pb)) ? 1 : beats(l, l.v(pb), l.v(pa)) ? -1 : 0), 0) : 0;
 
   return (
     <Screen>
@@ -45,15 +59,20 @@ export default function Comparer() {
 
       {pa && pb ? (
         <Card style={{ gap: 0 }}>
+          {keepers && (
+            <T variant="label" style={{ color: C.gold, textAlign: 'center', marginBottom: S.sm }}>
+              Duel de gardiens
+            </T>
+          )}
           {LINES.map((l, i) => {
             const va = l.v(pa);
             const vb = l.v(pb);
             const f = l.fmt ?? ((n: number) => String(n));
             return (
               <View key={l.label} style={[styles.line, i > 0 && styles.lineSep]}>
-                <Text style={[styles.val, va > vb && styles.win]}>{f(va)}</Text>
+                <Text style={[styles.val, beats(l, va, vb) && styles.win]}>{f(va)}</Text>
                 <Text style={styles.label}>{l.label}</Text>
-                <Text style={[styles.val, vb > va && styles.win]}>{f(vb)}</Text>
+                <Text style={[styles.val, beats(l, vb, va) && styles.win]}>{f(vb)}</Text>
               </View>
             );
           })}

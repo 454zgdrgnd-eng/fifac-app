@@ -8,13 +8,12 @@ import { C, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
-import { getSeason } from '@/lib/season';
 import { FIVE_SLOTS, SUB_INDEX, type SeasonAward, type SeasonTeam } from '@/lib/types';
 
 type Pick = { name: string; profile_id: string | null };
 const empty = (): Pick => ({ name: '', profile_id: null });
 
-/** Les récompenses de fin de saison, validées par le Président (le classement sert de suggestion). */
+/** Les récompenses de fin de saison, choisies par le Président (cases vides au départ : rien n'est proposé). */
 const AWARDS = [
   { title: "Ballon d'Or", rank: 1, label: "Ballon d'Or · 1er" },
   { title: "Ballon d'Or", rank: 2, label: "Ballon d'Argent · 2e" },
@@ -31,31 +30,22 @@ export default function AdminSaison() {
   const ok = useAdminGuard();
   const [season, setSeason] = useState(SEASON.label);
   const { data, reload } = useLoad(async () => {
-    const [awards, teams, ranking] = await Promise.all([
+    const [awards, teams] = await Promise.all([
       backend.list<SeasonAward>('season_awards').catch(() => [] as SeasonAward[]),
       backend.list<SeasonTeam>('season_teams').catch(() => [] as SeasonTeam[]),
-      getSeason().catch(() => null),
     ]);
-    return { awards, teams, ranking };
+    return { awards, teams };
   });
-  // Ce que le Président a modifié à la main (sinon : ce qui est publié, sinon le classement actuel)
+  // Ce que le Président a écrit (sinon : ce qui est déjà publié, sinon rien)
   const [edits, setEdits] = useState<Record<number, Pick>>({});
   const [totyEdits, setTotyEdits] = useState<Record<number, Pick>>({});
   const [busy, setBusy] = useState(false);
 
   if (!ok || !data) return <Loading />;
-  const r = data.ranking;
-  const suggestion: (Pick | null)[] = [
-    r?.ballonDor[0] ? { name: r.ballonDor[0].name, profile_id: r.ballonDor[0].profileId } : null,
-    r?.ballonDor[1] ? { name: r.ballonDor[1].name, profile_id: r.ballonDor[1].profileId } : null,
-    r?.ballonDor[2] ? { name: r.ballonDor[2].name, profile_id: r.ballonDor[2].profileId } : null,
-    r?.mainDor[0] ? { name: r.mainDor[0].name, profile_id: r.mainDor[0].profileId } : null,
-    r?.soulierDor[0] ? { name: r.soulierDor[0].name, profile_id: r.soulierDor[0].profileId } : null,
-  ];
   const picks: Pick[] = AWARDS.map((a, i) => {
     if (edits[i]) return edits[i];
     const done = data.awards.find((x) => x.season === season && x.title === a.title && (x.rank ?? null) === a.rank);
-    return done ? { name: done.player_name, profile_id: done.profile_id ?? null } : (suggestion[i] ?? empty());
+    return done ? { name: done.player_name, profile_id: done.profile_id ?? null } : empty();
   });
   const teamDone = data.teams.find((t) => t.season === season);
   const toty: Pick[] = FIVE_SLOTS.map(
@@ -141,7 +131,7 @@ export default function AdminSaison() {
       <Screen>
         <Field label="Saison" value={season} onChangeText={changeSeason} maxLength={20} />
         <T variant="small" style={{ color: C.muted }}>
-          Les noms proposés viennent du classement actuel : change-les si besoin. Les cartes vont automatiquement aux vainqueurs.
+          Écris le nom de chaque vainqueur à la fin de la saison. Les cartes vont automatiquement aux vainqueurs.
         </T>
 
         <Card gold style={{ gap: S.md }}>
@@ -157,7 +147,13 @@ export default function AdminSaison() {
               onChange={(name, profile_id) => setEdits((e) => ({ ...e, [i]: { name, profile_id } }))}
             />
           ))}
-          <Button title="Publier les récompenses" icon="trophy" onPress={saveAwards} loading={busy} />
+          <Button
+            title="Publier les récompenses"
+            icon="trophy"
+            onPress={saveAwards}
+            loading={busy}
+            disabled={!picks.some((p) => p.name.trim().length >= 2)}
+          />
           {AWARDS.some((_, i) => published(i)) && (
             <Button title="Annuler la publication" icon="arrow-undo" variant="danger" onPress={cancelAwards} />
           )}

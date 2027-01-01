@@ -439,7 +439,7 @@ function MyProfile({ me, onChange, onSession }: { me: Me; onChange: () => void; 
       )}
 
       {me.refTournaments.length > 0 && (
-        <Card gold onPress={() => router.push('/arbitre')}>
+        <Card gold onPress={() => router.push('/arbitre')} link="Feuilles de match">
           <Row>
             <Ionicons name="flag" size={22} color={C.gold} />
             <View style={{ flex: 1 }}>

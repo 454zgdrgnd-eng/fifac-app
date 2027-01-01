@@ -128,7 +128,7 @@ export default function AdminFives() {
         </T>
       )}
       {data?.map((f) => (
-        <Card key={f.id} onPress={() => router.push(`/five/${f.id}`)}>
+        <Card key={f.id} chevron onPress={() => router.push(`/five/${f.id}`)}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <View style={{ gap: 4 }}>

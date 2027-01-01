@@ -98,7 +98,7 @@ export default function AdminTournois() {
           {(i === 0 || (list[i - 1].status !== 'termine') !== (t.status !== 'termine')) && (
             <SectionTitle>{t.status === 'termine' ? 'Terminés' : 'À venir et en cours'}</SectionTitle>
           )}
-          <Card onPress={() => router.push(`/admin/tournoi/${t.id}`)}>
+          <Card chevron onPress={() => router.push(`/admin/tournoi/${t.id}`)}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1, gap: 4 }}>
                 <TournamentStatusPill t={t} />

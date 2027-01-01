@@ -195,7 +195,7 @@ export default function AdminEquipeSemaine() {
 
         {!!data?.length && <SectionTitle>Équipes déjà publiées</SectionTitle>}
         {data?.map((w) => (
-          <Card key={w.id} onPress={() => load(w)}>
+          <Card key={w.id} chevron onPress={() => load(w)}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
                 <T variant="h3">

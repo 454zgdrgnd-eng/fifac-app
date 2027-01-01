@@ -119,6 +119,7 @@ export function Card({
   onPress,
   gold,
   link,
+  chevron,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -126,9 +127,26 @@ export function Card({
   gold?: boolean;
   /** Cadre cliquable : texte du lien affiché en bas à droite (« Voir le five »), toujours avec la flèche ›. */
   link?: string;
+  /** Petit cadre cliquable dans une liste : flèche › à droite (au lieu du lien en bas). */
+  chevron?: boolean;
 }) {
   const s = [styles.card, gold && styles.cardGold, style];
   if (!onPress) return <View style={s}>{children}</View>;
+  if (chevron) {
+    const { gap = S.sm, alignItems } = StyleSheet.flatten(style) ?? {};
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          tap();
+          onPress();
+        }}
+        style={({ pressed }) => [s, { flexDirection: 'row', alignItems: 'center', gap: S.md }, pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] }]}>
+        <View style={{ flex: 1, gap, alignItems }}>{children}</View>
+        <Ionicons name="chevron-forward" size={18} color={C.faint} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"

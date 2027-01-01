@@ -112,13 +112,10 @@ export default function TournoiScreen() {
 
       {/* Sélection (Euro 2027…) : convocations publiées par la FIFAC */}
       {!!callups.data?.callups.length && (
-        <Card onPress={() => router.push(`/convocations/${t.id}`)} style={{ gap: 4 }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="label" style={{ color: C.gold }}>
-              📣 Convocations ({callups.data.callups.length})
-            </T>
-            <Text style={{ color: C.gold, fontWeight: '800' }}>Voir ›</Text>
-          </Row>
+        <Card onPress={() => router.push(`/convocations/${t.id}`)} link="Voir les convocations" style={{ gap: 4 }}>
+          <T variant="label" style={{ color: C.gold }}>
+            📣 Convocations ({callups.data.callups.length})
+          </T>
           <T style={{ fontWeight: '800' }}>
             {callups.data.callups[0].final ? 'Liste finale' : `Dernière : convocation n°${callups.data.callups[0].number}`}
           </T>

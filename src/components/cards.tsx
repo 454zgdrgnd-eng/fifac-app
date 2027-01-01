@@ -35,7 +35,7 @@ export function MatchCard({ match, teams, href }: { match: Match; teams: Team[];
   const homeWin = played && (match.home_score > match.away_score || (match.home_score === match.away_score && !!pens && homePens));
   const awayWin = played && (match.away_score > match.home_score || (match.home_score === match.away_score && !!pens && !homePens));
   return (
-    <Card onPress={() => router.push((href ?? `/match/${match.id}`) as never)}>
+    <Card chevron onPress={() => router.push((href ?? `/match/${match.id}`) as never)}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="small" style={{ color: C.muted }}>
           {match.stage}
@@ -73,7 +73,7 @@ function TeamLine({ name, color, score, bold }: { name: string; color?: string |
 export function TournamentCard({ t }: { t: Tournament }) {
   const d = daysUntil(t.date);
   return (
-    <Card onPress={() => router.push(`/tournoi/${t.id}`)} gold={t.status !== 'termine'}>
+    <Card onPress={() => router.push(`/tournoi/${t.id}`)} link="Voir la compétition" gold={t.status !== 'termine'}>
       <Row style={{ justifyContent: 'space-between' }}>
         <TournamentStatusPill t={t} />
         <RegistrationBadge t={t} />

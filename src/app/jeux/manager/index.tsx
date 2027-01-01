@@ -48,7 +48,7 @@ export default function ManagerHome() {
       <DemoBanner />
       <SectionTitle>Mes ligues</SectionTitle>
       {data.leagues.map((l) => (
-        <Card key={l.id} onPress={() => router.push(`/jeux/manager/${l.id}`)}>
+        <Card key={l.id} chevron onPress={() => router.push(`/jeux/manager/${l.id}`)}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1, gap: 2 }}>
               <T variant="h3">{l.name}</T>

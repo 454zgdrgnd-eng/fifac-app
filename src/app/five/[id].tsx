@@ -74,7 +74,7 @@ export default function FiveScreen() {
       <FiveCard b={b} onChange={reload} />
       {!!b.five.notes && <T style={{ color: C.muted }}>{b.five.notes}</T>}
       {b.five.kind === 'officiel' && (
-        <Card gold onPress={() => router.push({ pathname: '/ligue/[id]', params: { id: b.five.id } })}>
+        <Card gold onPress={() => router.push({ pathname: '/ligue/[id]', params: { id: b.five.id } })} link="Voir la FIFAC League">
           <Row>
             <Ionicons name="trophy" size={22} color={C.gold} />
             <View style={{ flex: 1 }}>
@@ -85,7 +85,6 @@ export default function FiveScreen() {
                 Équipes, scores en direct et classement du soir
               </T>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={C.gold} />
           </Row>
         </Card>
       )}

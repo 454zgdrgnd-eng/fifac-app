@@ -165,7 +165,7 @@ function CallupHero({ f, me }: { f: NonNullable<Awaited<ReturnType<typeof getFea
     : null;
   const comp = f.tournament.name.split(/\s+[—–-]\s+/)[0];
   return (
-    <Card gold onPress={() => router.push(`/convocations/${f.tournament.id}`)} style={{ gap: S.sm, borderWidth: 2 }}>
+    <Card gold onPress={() => router.push(`/convocations/${f.tournament.id}`)} link="Voir la convocation" style={{ gap: S.sm, borderWidth: 2 }}>
       {isLive(c) ? (
         <Text style={[styles.heroKicker, { color: C.live }]}>🔴 EN DIRECT</Text>
       ) : (

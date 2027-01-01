@@ -31,7 +31,7 @@ export function PlayerHighlight({
   onPress?: () => void;
 }) {
   return (
-    <Card gold={gold} onPress={onPress} style={styles.card}>
+    <Card gold={gold} chevron={!!onPress} onPress={onPress} style={styles.card}>
       <Row style={{ gap: 6 }}>
         <Ionicons name={icon} size={15} color={C.gold} />
         <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>

@@ -36,7 +36,7 @@ export function BirthdayCard() {
           c?.weekly && `${c.weekly} TOTW`,
         ].filter(Boolean);
         return (
-          <Card key={p.id} gold onPress={() => router.push(`/joueur/${p.id}`)} style={styles.card}>
+          <Card key={p.id} gold chevron onPress={() => router.push(`/joueur/${p.id}`)} style={styles.card}>
             {c && <CareerCard c={c} width={110} />}
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.kicker}>🎂 C&apos;EST SON ANNIVERSAIRE</Text>

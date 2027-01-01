@@ -98,6 +98,7 @@ export default function Classements() {
               <Text style={[styles.h, styles.cell]}>Buts</Text>
               <Text style={[styles.h, styles.cell]}>MJ</Text>
               <Text style={[styles.h, styles.cell]}>Ratio</Text>
+              <View style={{ width: 14 }} />
             </Row>
             {data.soulierDor.map((p, i) => (
               <Pressable key={p.key} onPress={() => open(p)}>
@@ -112,6 +113,7 @@ export default function Classements() {
                   <Text style={[styles.v, styles.cell, { color: C.gold, fontWeight: '900', fontSize: 18 }]}>{p.goals}</Text>
                   <Text style={[styles.v, styles.cell]}>{p.matches}</Text>
                   <Text style={[styles.v, styles.cell]}>{p.matches ? (p.goals / p.matches).toFixed(1) : '–'}</Text>
+                  <Ionicons name="chevron-forward" size={14} color={C.faint} />
                 </Row>
               </Pressable>
             ))}
@@ -164,6 +166,7 @@ export default function Classements() {
                 <Text style={[styles.h, styles.cellSm]}>CS</Text>
                 <Text style={[styles.h, styles.cellSm]}>BE</Text>
                 <Text style={[styles.h, styles.cellSm]}>Moy.</Text>
+                <View style={{ width: 14 }} />
               </Row>
               {[...data.mainDor]
                 .filter((p) => p.matches > 0)
@@ -182,6 +185,7 @@ export default function Classements() {
                       <Text style={[styles.v, styles.cellSm, { color: C.gold, fontWeight: '900' }]}>{p.cleanSheets}</Text>
                       <Text style={[styles.v, styles.cellSm]}>{p.conceded}</Text>
                       <Text style={[styles.v, styles.cellSm]}>{(p.conceded / p.matches).toFixed(1)}</Text>
+                      <Ionicons name="chevron-forward" size={14} color={C.faint} />
                     </Row>
                   </Pressable>
                 ))}
@@ -337,6 +341,7 @@ function StatRow({ rank, p, extra, onPress }: { rank: number; p: SeasonPlayer; e
             </T>
           )}
         </View>
+        <Ionicons name="chevron-forward" size={16} color={C.faint} />
       </Row>
     </Pressable>
   );

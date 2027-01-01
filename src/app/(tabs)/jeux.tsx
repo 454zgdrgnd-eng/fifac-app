@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Card, DemoBanner, Row, Screen, T, type IconName } from '@/components/ui';
-import { C, R, S } from '@/constants/theme';
+import { C, S, tint } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMyLeagues } from '@/lib/manager';
 import { getPronos } from '@/lib/pronos';
@@ -42,7 +42,7 @@ export default function Jeux() {
 
 function Game({ icon, title, text, badge, onPress }: { icon: IconName; title: string; text: string; badge: string; onPress: () => void }) {
   return (
-    <Card gold onPress={onPress} style={{ padding: S.lg, gap: 6 }}>
+    <Card gold onPress={onPress} link="Jouer" style={{ padding: S.lg, gap: 6 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={styles.icon}>
           <Ionicons name={icon} size={26} color={C.bg} />
@@ -63,10 +63,9 @@ const styles = StyleSheet.create({
     color: C.gold,
     fontWeight: '800',
     fontSize: 12,
-    borderWidth: 1,
-    borderColor: C.gold,
-    borderRadius: R.pill,
-    paddingHorizontal: 10,
+    backgroundColor: tint(C.gold),
+    borderRadius: 6,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     overflow: 'hidden',
   },

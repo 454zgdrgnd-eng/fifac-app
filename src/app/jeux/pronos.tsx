@@ -71,7 +71,7 @@ export default function Pronos() {
                       {items.length} prono{items.length > 1 ? 's' : ''} · {left ? `${left} à jouer` : 'tout est joué ✓'}
                     </T>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color={C.gold} />
+                  <Ionicons name="chevron-forward" size={20} color={C.faint} />
                 </Row>
               </Card>
             );
@@ -102,6 +102,7 @@ export default function Pronos() {
               {items.map((b) => (
                 <Card
                   key={b.bet.id}
+                  chevron
                   onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
                   style={{ gap: S.sm }}>
                   <Row style={{ justifyContent: 'space-between' }}>

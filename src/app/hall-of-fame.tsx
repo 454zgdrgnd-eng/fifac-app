@@ -62,7 +62,7 @@ export default function HallOfFame() {
 
 function Line({ c }: { c: Career }) {
   return (
-    <Card onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: c.profile.id } })} gold={c.hof.inducted}>
+    <Card chevron onPress={() => router.push({ pathname: '/joueur/[id]', params: { id: c.profile.id } })} gold={c.hof.inducted}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1 }}>
           <Text style={styles.rating}>{c.rating}</Text>

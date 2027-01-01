@@ -61,7 +61,7 @@ export default function EquipeSemaine() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       {!!toty.data?.length && (
-        <Card gold onPress={() => router.push('/toty')} style={{ alignItems: 'center' }}>
+        <Card gold onPress={() => router.push('/toty')} link="Voir la TOTY" style={{ alignItems: 'center' }}>
           <T style={{ color: C.gold, fontWeight: '800' }}>🌍 Team of the Year {toty.data[0].season} ›</T>
         </Card>
       )}

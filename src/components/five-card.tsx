@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { C, R, S } from '@/constants/theme';
+import { C, R, S, tint } from '@/constants/theme';
 import { toast } from '@/hooks/use-admin';
 import { fmtFiveDate, joinFive, leaveFive, type FiveBundle } from '@/lib/fives';
 import { PaidTag, PayButton } from './pay-button';
@@ -42,6 +42,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
   return (
     <Card
       onPress={compact ? () => router.push(`/five/${five.id}`) : undefined}
+      link={compact ? 'Voir le five' : undefined}
       style={[{ gap: S.md, backgroundColor: C.fiveBg, borderColor: closed ? C.border : C.fiveBorder }]}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ gap: 6 }}>
@@ -49,7 +50,7 @@ export function FiveCard({ b, onChange, compact }: { b: FiveBundle; onChange: ()
           <FiveKindBadge kind={five.kind} />
         </Row>
         {closed || full ? (
-          <View style={[styles.lock, closed && { borderColor: C.border }]}>
+          <View style={[styles.lock, { backgroundColor: tint(closed ? C.muted : C.live) }]}>
             <Ionicons name="lock-closed" size={12} color={closed ? C.muted : C.live} />
             <Text style={[styles.lockText, closed && { color: C.muted }]}>{closed ? 'FERMÉ' : 'COMPLET'}</Text>
           </View>
@@ -139,16 +140,7 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: R.pill, backgroundColor: C.cardAlt, overflow: 'hidden' },
   count: { color: C.five, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   fill: { height: '100%', backgroundColor: C.five, borderRadius: R.pill },
-  lock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: R.pill,
-    borderWidth: 1,
-    borderColor: C.live,
-  },
+  lock: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   lockText: { color: C.live, fontSize: 11, fontWeight: '900', letterSpacing: 1 },
   sheet: { padding: S.md, borderRadius: R.md, borderWidth: 1, borderColor: C.fiveBorder, backgroundColor: C.cardAlt },
   sheetText: { color: C.text, fontWeight: '700', textAlign: 'center', lineHeight: 20 },

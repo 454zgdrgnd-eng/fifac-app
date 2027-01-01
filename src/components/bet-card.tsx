@@ -11,7 +11,7 @@ import { Card, Row, T, type IconName } from './ui';
 export function BetCard({ b }: { b: BetView }) {
   const tpl = BET_TEMPLATES[b.bet.category];
   return (
-    <Card gold={!b.mine} onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} style={{ gap: S.sm }}>
+    <Card gold={!b.mine} onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })} link={b.mine ? 'Voir mon prono' : 'Pronostiquer'} style={{ gap: S.sm }}>
       <Row style={{ gap: S.md }}>
         <View style={styles.betIcon}>
           <Ionicons name={tpl.icon as IconName} size={20} color={C.bg} />

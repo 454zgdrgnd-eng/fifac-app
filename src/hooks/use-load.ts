@@ -18,24 +18,21 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = [], pollMs?: 
   });
   const key = JSON.stringify(deps);
 
-  const run = useCallback(
-    async (mode: 'initial' | 'refresh' | 'silent') => {
-      if (mode === 'refresh') setRefreshing(true);
-      try {
-        const d = await fnRef.current();
-        setData(d);
-        setError(null);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Erreur de chargement');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-      // `key` relance le chargement quand les paramètres changent
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    },
-    [key],
-  );
+  const run = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
+    if (mode === 'refresh') setRefreshing(true);
+    try {
+      const d = await fnRef.current();
+      setData(d);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erreur de chargement');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+    // `key` relance le chargement quand les paramètres changent
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   useFocusEffect(
     useCallback(() => {

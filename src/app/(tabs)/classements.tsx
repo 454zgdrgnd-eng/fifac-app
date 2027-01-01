@@ -16,7 +16,7 @@ import { backend } from '@/lib/backend';
 import { displayName, normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
 import { getMe } from '@/lib/api';
-import { SeasonBoard } from '@/components/season-board';
+import { FivesBoard, SeasonBoard } from '@/components/season-board';
 import type { SeasonAward } from '@/lib/types';
 
 type Section = 'saison' | 'ligue' | 'palmares';
@@ -52,7 +52,12 @@ export default function Classements() {
       {section !== 'palmares' && <T variant="label">Saison {SEASON.label}</T>}
 
       {section === 'palmares' && <PastSeasons />}
-      {section === 'ligue' && <LigueRanking />}
+      {section === 'ligue' && (
+        <>
+          <LigueRanking />
+          <FivesBoard data={data} meId={me.data?.userId ?? null} />
+        </>
+      )}
 
       {section === 'saison' && !legacy && <SeasonBoard data={data} meId={me.data?.userId ?? null} />}
 

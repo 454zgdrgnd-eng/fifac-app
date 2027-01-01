@@ -7,12 +7,16 @@ import { Face } from '@/components/face';
 import { Button, Card, Row, SectionTitle, T, type IconName } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import type { SeasonData, SeasonPlayer } from '@/lib/season';
+import { SEASON } from '@/config';
+import { useLoad } from '@/hooks/use-load';
+import { backend } from '@/lib/backend';
+import type { FiveRating } from '@/lib/types';
 
 /**
  * Stats de la saison, sans classement général : un tableau d'honneur par catégorie (chiffres que tout le monde comprend),
  * mes stats en premier, et un comparateur. Le Ballon d'Or reste décerné par le Président.
  */
-type Cat = {
+export type Cat = {
   key: string;
   icon: IconName;
   title: string;
@@ -20,11 +24,29 @@ type Cat = {
   value: (p: SeasonPlayer) => number;
   /** Qui peut être classé dans cette catégorie (ex. les gardiens entre eux). */
   who?: (p: SeasonPlayer) => boolean;
+  /** Petite règle sous le titre (ex. « 3 fives notés minimum »). */
+  hint?: string;
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
+/** Onglet FIFAC League : tout ce qui se joue aux fives. */
+export const FIVE_CATEGORIES: Cat[] = [
+  {
+    key: 'note',
+    icon: 'star',
+    title: 'Meilleure note moyenne',
+    hint: '3 fives notés minimum',
+    unit: (n) => `${n.toFixed(1).replace('.', ',')}/10`,
+    value: (p) => (p as SeasonPlayer & { avg?: number }).avg ?? 0,
+  },
+  { key: 'totw', icon: 'people', title: 'Équipe de la semaine', unit: (n) => plural(n, 'sélection', 'sélections'), value: (p) => p.weekly },
+  { key: 'mois', icon: 'ribbon', title: 'Joueur du mois', unit: (n) => plural(n, 'fois', 'fois'), value: (p) => p.monthly },
+];
+
+/** Onglet Saison : les compétitions. */
 export const CATEGORIES: Cat[] = [
+  { key: 'titres', icon: 'trophy', title: 'Titres', unit: (n) => plural(n, 'titre', 'titres'), value: (p) => p.titles },
   { key: 'buts', icon: 'football', title: 'Meilleurs buteurs', unit: (n) => plural(n, 'but', 'buts'), value: (p) => p.goals },
   {
     key: 'gardiens',
@@ -35,7 +57,6 @@ export const CATEGORIES: Cat[] = [
     who: (p) => p.isKeeper,
   },
   { key: 'motm', icon: 'medal', title: 'Hommes du match', unit: (n) => plural(n, 'fois', 'fois'), value: (p) => p.motm },
-  { key: 'totw', icon: 'people', title: 'Équipe de la semaine', unit: (n) => plural(n, 'sélection', 'sélections'), value: (p) => p.weekly },
   { key: 'matchs', icon: 'flame', title: 'Les plus assidus', unit: (n) => plural(n, 'match', 'matchs'), value: (p) => p.matches },
 ];
 
@@ -54,12 +75,25 @@ export function rankOf(cat: Cat, players: SeasonPlayer[]) {
 const open = (p: SeasonPlayer) => router.push({ pathname: '/joueur/[id]', params: { id: p.profileId ?? p.key } });
 const first = (n: string) => n.split(' ')[0];
 
-export function SeasonBoard({ data, meId }: { data: SeasonData; meId: string | null }) {
+export function SeasonBoard({
+  data,
+  meId,
+  cats = CATEGORIES,
+  mine = true,
+  footer = true,
+}: {
+  data: SeasonData | { players: SeasonPlayer[] };
+  meId: string | null;
+  cats?: Cat[];
+  /** Afficher « Mes stats » et le comparateur en haut. */
+  mine?: boolean;
+  footer?: boolean;
+}) {
   const [full, setFull] = useState<string | null>(null);
   const players = data.players;
-  const me = meId ? players.find((p) => p.profileId === meId) : null;
+  const me = mine && meId ? players.find((p) => p.profileId === meId) : null;
 
-  const cat = CATEGORIES.find((c) => c.key === full);
+  const cat = cats.find((c) => c.key === full);
   if (cat) return <FullList cat={cat} players={players} meId={meId} onBack={() => setFull(null)} />;
 
   return (
@@ -67,10 +101,10 @@ export function SeasonBoard({ data, meId }: { data: SeasonData; meId: string | n
       {/* Mes stats : ce qu'on regarde en premier */}
       {me && <MyStats me={me} players={players} />}
 
-      <Button title="Comparer deux joueurs" icon="git-compare" variant="ghost" onPress={() => router.push('/comparer')} />
+      {mine && <Button title="Comparer deux joueurs" icon="git-compare" variant="ghost" onPress={() => router.push('/comparer')} />}
 
       <SectionTitle>Tableau d&apos;honneur</SectionTitle>
-      {CATEGORIES.map((c) => {
+      {cats.map((c) => {
         const r = rankOf(c, players);
         if (!r.length) return null;
         return (
@@ -79,20 +113,29 @@ export function SeasonBoard({ data, meId }: { data: SeasonData; meId: string | n
               <View style={styles.catIcon}>
                 <Ionicons name={c.icon} size={16} color={C.gold} />
               </View>
-              <T style={{ fontWeight: '900', flex: 1 }}>{c.title}</T>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontWeight: '900' }}>{c.title}</T>
+                {!!c.hint && (
+                  <T variant="small" style={{ color: C.faint }}>
+                    {c.hint}
+                  </T>
+                )}
+              </View>
             </Row>
             <Podium rows={r.slice(0, 3)} unit={c.unit} />
           </Card>
         );
       })}
 
-      <View style={styles.note}>
-        <Ionicons name="trophy" size={16} color={C.gold} />
-        <T variant="small" style={{ color: C.muted, flex: 1 }}>
-          Le Ballon d&apos;Or et les trophées de fin de saison sont décernés par le Président. Les stats l&apos;aident, elles ne décident
-          pas.
-        </T>
-      </View>
+      {footer && (
+        <View style={styles.note}>
+          <Ionicons name="trophy" size={16} color={C.gold} />
+          <T variant="small" style={{ color: C.muted, flex: 1 }}>
+            Le Ballon d&apos;Or et les trophées de fin de saison sont décernés par le Président. Les stats l&apos;aident, elles ne décident
+            pas.
+          </T>
+        </View>
+      )}
     </View>
   );
 }
@@ -131,7 +174,7 @@ function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] })
     ['Matchs', me.matches],
     ['Buts', me.goals],
     ['H. du match', me.motm],
-    ['Éq. semaine', me.weekly],
+    ['Titres', me.titles],
   ];
   // Mes meilleures places dans le tableau d'honneur
   const places = CATEGORIES.map((c) => ({ c, r: rankOf(c, players).find((x) => x.p.key === me.key) }))
@@ -231,3 +274,22 @@ const styles = StyleSheet.create({
   rank: { color: C.muted, width: 24, fontWeight: '900', textAlign: 'center' },
   rowValue: { color: C.gold, fontWeight: '900', fontSize: 14 },
 });
+
+/**
+ * Onglet FIFAC League : le tableau d'honneur des fives (note moyenne, équipe de la semaine, joueur du mois).
+ * La note moyenne ne compte que les fives de la saison, avec 3 fives notés minimum.
+ */
+export function FivesBoard({ data, meId }: { data: SeasonData; meId: string | null }) {
+  const avg = useLoad(async () => {
+    const [ratings, fives] = await Promise.all([
+      backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
+      backend.list<{ id: string; date: string }>('fives', { columns: 'id,date' }).catch(() => [] as { id: string; date: string }[]),
+    ]);
+    const inSeason = new Set(fives.filter((f) => f.date >= SEASON.start && f.date <= `${SEASON.end}T23:59`).map((f) => f.id));
+    const by = new Map<string, number[]>();
+    ratings.filter((r) => inSeason.has(r.five_id)).forEach((r) => by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.rating]));
+    return new Map([...by].filter(([, v]) => v.length >= 3).map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
+  });
+  const players = data.players.map((p) => ({ ...p, avg: (p.profileId && avg.data?.get(p.profileId)) || 0 }));
+  return <SeasonBoard data={{ players }} meId={meId} cats={FIVE_CATEGORIES} mine={false} footer={false} />;
+}

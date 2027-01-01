@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { Button, DemoBanner, ListGroup, ListRow, Loading, Screen, T } from '@/components/ui';
-import { C, S } from '@/constants/theme';
+import { BlockTitle, Button, DemoBanner, ListGroup, ListRow, Loading, Row, Screen, T } from '@/components/ui';
+import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { getMe, getTournaments } from '@/lib/api';
@@ -13,6 +13,8 @@ import { notifyAll } from '@/lib/push';
 import { getReports } from '@/lib/social';
 import type { AppSettings, Five, FivePayment, FiveRating, FiveSignup, Registration, WeeklyTeam } from '@/lib/types';
 import { getCareersCached } from '@/lib/career';
+import { getArchived } from '@/lib/archive';
+import { accountsToLink, getSkipped } from '@/lib/palmares-match';
 import { TWITCH_URL } from '@/config';
 
 export default function AdminHome() {
@@ -136,6 +138,10 @@ function Dashboard() {
       .sort((x, y) => y.date.localeCompare(x.date))
       .slice(0, 1);
     const pendingCards = careers.reduce((n, c) => n + c.pendingCards.length, 0);
+    // Comptes pour lesquels l'appli a trouvé leur palmarès d'avant dans l'historique (reste juste à valider)
+    const toLink = accountsToLink(careers, await getArchived().catch(() => new Set<string>()), await getSkipped()).filter(
+      (x) => x.guess,
+    ).length;
     const nextFive = fives.filter((f) => new Date(f.date).getTime() > now).sort((x, y) => x.date.localeCompare(y.date))[0] ?? null;
     // Pas encore payé : compétitions et fives payants à venir, sans la liste d'attente
     const byDate = <X extends { created_at: string }>(a: X, b: X) => a.created_at.localeCompare(b.created_at);
@@ -177,6 +183,7 @@ function Dashboard() {
       toClose,
       pendingCards,
       claims: claims.filter((c) => !c.status).length,
+      toLink,
     };
   });
   const d = todo.data;
@@ -186,119 +193,130 @@ function Dashboard() {
     <Screen refreshing={todo.refreshing} onRefresh={todo.refresh}>
       <DemoBanner />
 
-      {!!d &&
-        (d.reports > 0 ||
-          d.unpaid > 0 ||
-          !d.nextFive ||
-          d.toRate.length > 0 ||
-          d.toTotw.length > 0 ||
-          d.pendingCards > 0 ||
-          d.claims > 0) && (
-          <ListGroup title="À faire">
-            {d.reports > 0 && (
-              <ListRow
-                icon="flag"
-                iconBg="rgba(255,90,82,0.16)"
-                iconColor={C.live}
-                title="Signalements à traiter"
-                value={String(d.reports)}
-                onPress={go('/admin/moderation')}
-              />
-            )}
-            {d.toClose.map((f) => (
-              <ListRow
-                key={`close-${f.id}`}
-                icon="flag"
-                iconBg={C.goldSoft}
-                iconColor={C.gold}
-                title={`Clôturer la FIFAC League · ${dayMonth(f.date)}`}
-                value="FIFAC League"
-                onPress={go(`/ligue/${f.id}`)}
-              />
-            ))}
-            {d.toRate.map((f) => (
-              <ListRow
-                key={f.id}
-                icon="star"
-                iconBg={C.goldSoft}
-                iconColor={C.gold}
-                title={`Noter le five du ${dayMonth(f.date)}`}
-                value="Notes sur 10"
-                onPress={go(`/admin/notes/${f.id}`)}
-              />
-            ))}
-            {d.toTotw.map((f) => (
-              <ListRow
-                key={`totw-${f.id}`}
-                icon="people"
-                iconBg={C.goldSoft}
-                iconColor={C.gold}
-                title="Valider l'équipe de la semaine"
-                value={`Five du ${dayMonth(f.date)}`}
-                onPress={go(`/admin/equipe-semaine?five=${f.id}`)}
-              />
-            ))}
-            {d.pendingCards > 0 && (
-              <ListRow
-                icon="sparkles"
-                iconBg={C.goldSoft}
-                iconColor={C.gold}
-                title="Cartes à révéler"
-                value={String(d.pendingCards)}
-                onPress={go('/admin/cartes-a-reveler')}
-              />
-            )}
-            {d.claims > 0 && (
-              <ListRow icon="cash" title="Paiements annoncés" value={String(d.claims)} onPress={go('/admin/inscriptions')} />
-            )}
-            {d.unpaidByEvent.map((e) => (
-              <ListRow
-                key={e.key}
-                icon="card"
-                title={e.label}
-                subtitle="Pas encore payé"
-                value={String(e.n)}
-                onPress={go('/admin/inscriptions')}
-              />
-            ))}
-            {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" value="Créer" onPress={go('/admin/fives')} />}
-          </ListGroup>
-        )}
+      {/* Résumé en un coup d'œil */}
+      <Row style={{ gap: S.sm }}>
+        <Stat n={d ? d.toRate.length + d.toTotw.length + d.toClose.length + d.pendingCards + d.reports + d.claims : null} label="à faire" />
+        <Stat n={d?.unpaid ?? null} label="pas payés" onPress={go('/admin/inscriptions')} />
+        <Stat n={d?.members ?? null} label="comptes" onPress={go('/admin/cartes')} />
+      </Row>
 
-      <ListGroup title="Événements">
-        <ListRow icon="trophy" title="Tournois" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
+      {/* ───── À FAIRE : seulement ce qui attend une action ───── */}
+      <BlockTitle icon="checkmark-done" title="À faire" sub={hasTodo(d) ? 'Ce qui attend ton action' : 'Rien en attente 👌'} />
+      {!!d && hasTodo(d) && (
+        <ListGroup>
+          {d.reports > 0 && (
+            <ListRow
+              icon="flag"
+              iconBg="rgba(255,90,82,0.16)"
+              iconColor={C.live}
+              title="Signalements à traiter"
+              value={String(d.reports)}
+              onPress={go('/admin/moderation')}
+            />
+          )}
+          {d.toClose.map((f) => (
+            <ListRow
+              key={`close-${f.id}`}
+              icon="flag"
+              title="Clôturer la FIFAC League"
+              subtitle={`Five du ${dayMonth(f.date)}`}
+              onPress={go(`/ligue/${f.id}`)}
+            />
+          ))}
+          {d.toRate.map((f) => (
+            <ListRow
+              key={f.id}
+              icon="star"
+              title="Noter le five"
+              subtitle={`Five du ${dayMonth(f.date)} · notes sur 10`}
+              onPress={go(`/admin/notes/${f.id}`)}
+            />
+          ))}
+          {d.toTotw.map((f) => (
+            <ListRow
+              key={`totw-${f.id}`}
+              icon="people"
+              title="Valider l'équipe de la semaine"
+              subtitle={`Five du ${dayMonth(f.date)}`}
+              onPress={go(`/admin/equipe-semaine?five=${f.id}`)}
+            />
+          ))}
+          {d.pendingCards > 0 && (
+            <ListRow icon="sparkles" title="Cartes à révéler" value={String(d.pendingCards)} onPress={go('/admin/cartes-a-reveler')} />
+          )}
+          {d.claims > 0 && (
+            <ListRow icon="cash" title="Paiements annoncés à vérifier" value={String(d.claims)} onPress={go('/admin/inscriptions')} />
+          )}
+          {d.unpaid > 0 && (
+            <ListRow
+              icon="card"
+              title="Pas encore payé"
+              subtitle={`${d.unpaidByEvent.length} événement${d.unpaidByEvent.length > 1 ? 's' : ''} · ${d.unpaidByEvent
+                .slice(0, 2)
+                .map((e) => e.label)
+                .join(', ')}${d.unpaidByEvent.length > 2 ? '…' : ''}`}
+              value={String(d.unpaid)}
+              onPress={go('/admin/inscriptions')}
+            />
+          )}
+          {d.toLink > 0 && (
+            <ListRow
+              icon="link"
+              title="Comptes à relier"
+              subtitle="Leur palmarès d'avant est retrouvé"
+              value={String(d.toLink)}
+              onPress={go('/admin/relier')}
+            />
+          )}
+          {!d.nextFive && <ListRow icon="football" title="Aucun five de prévu" subtitle="En créer un" onPress={go('/admin/fives')} />}
+        </ListGroup>
+      )}
+
+      {/* ───── FIVES ET COMPÉTITIONS ───── */}
+      <BlockTitle icon="football" title="Fives et compétitions" sub="Organiser, inscrire, arbitrer" />
+      <ListGroup>
         <ListRow icon="football" title="Fives" value={d?.nextFive ? shortDate(d.nextFive.date) : null} onPress={go('/admin/fives')} />
+        <ListRow icon="trophy" title="Compétitions" value={d?.upcoming ? `${d.upcoming} à venir` : null} onPress={go('/admin/tournois')} />
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
-        <ListRow icon="archive" title="Historique" value="fives et compétitions" onPress={go('/admin/historique')} />
-        <ListRow icon="card" title="Moyens de paiement" value="Revolut, Wero, IBAN" onPress={go('/admin/paiement')} />
-        <ListRow icon="people" title="Convocations" value="Euro 2027…" onPress={go('/admin/convocations')} />
+        <ListRow icon="megaphone" title="Convocations" subtitle="Sélection Euro 2027…" onPress={go('/admin/convocations')} />
         <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />
-        <ListRow icon="flask" title="Tester le mode arbitre" value="Simulation" onPress={go('/admin/test-arbitre')} />
+        <ListRow
+          icon="flask"
+          title="Tester le mode arbitre"
+          subtitle="Simulation, sans rien enregistrer"
+          onPress={go('/admin/test-arbitre')}
+        />
+        <ListRow icon="archive" title="Historique" subtitle="Fives et compétitions passés" onPress={go('/admin/historique')} />
       </ListGroup>
 
-      <ListGroup title="Récompenses et cartes">
-        <ListRow icon="podium" title="Course aux trophées" value="toi seul" onPress={go('/admin/course-trophees')} />
+      {/* ───── JOUEURS ET CARTES ───── */}
+      <BlockTitle icon="people" title="Joueurs et cartes" sub="Fiches, palmarès, récompenses" />
+      <ListGroup>
+        <ListRow icon="people" title="Joueurs et membres" value={d?.members ? String(d.members) : null} onPress={go('/admin/cartes')} />
+        <ListRow icon="link" title="Comptes à relier" value={d?.toLink ? String(d.toLink) : null} onPress={go('/admin/relier')} />
+        <ListRow icon="pulse" title="Activité des membres" subtitle="Dernière visite, inactifs" onPress={go('/admin/membres')} />
         <ListRow
           icon="albums"
           title="Cartes FIFAC"
-          value={d?.pendingCards ? `${d.pendingCards} à révéler` : 'donner, révéler, saison'}
+          value={d?.pendingCards ? `${d.pendingCards} à révéler` : null}
+          subtitle="Donner, révéler, saison"
           onPress={go('/admin/cartes-speciales')}
         />
-        <ListRow icon="people" title="Équipe de la semaine et joueurs du mois" onPress={go('/admin/equipe-semaine')} />
-        <ListRow icon="trophy" title="Récompenses de la saison" value="Ballon d'Or, TOTY…" onPress={go('/admin/saison')} />
+        <ListRow icon="star" title="Équipe de la semaine" subtitle="Et joueurs du mois" onPress={go('/admin/equipe-semaine')} />
+        <ListRow icon="trophy" title="Récompenses de la saison" subtitle="Ballon d'Or, TOTY…" onPress={go('/admin/saison')} />
+        <ListRow icon="podium" title="Course aux trophées" subtitle="Visible par toi seul" onPress={go('/admin/course-trophees')} />
       </ListGroup>
 
-      <ListGroup title="Jeux">
-        <ListRow icon="analytics" title="Pronos spéciaux FIFAC" onPress={go('/admin/paris')} />
-      </ListGroup>
-
-      <ListGroup title="Contenu">
-        <ListRow icon="newspaper" title="Journal (unes en PDF)" onPress={go('/admin/journal')} />
+      {/* ───── ACTU ET JEUX ───── */}
+      <BlockTitle icon="newspaper" title="Actu et jeux" sub="Journal, live, pronos" />
+      <ListGroup>
+        <ListRow icon="newspaper" title="Journal" subtitle="Publier une une en PDF" onPress={go('/admin/journal')} />
         <ListRow
           icon="radio"
           iconBg="rgba(255,90,82,0.16)"
           iconColor={C.live}
           title="Annoncer le live"
+          subtitle="Notification à tout le monde"
           onPress={() =>
             confirm('Envoyer la notification ?', 'Tout le monde recevra : « 🔴 Foot Sans Filtre est en live ! »', async () => {
               try {
@@ -310,22 +328,67 @@ function Dashboard() {
             })
           }
         />
+        <ListRow icon="analytics" title="Pronos spéciaux" onPress={go('/admin/paris')} />
+        <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
       </ListGroup>
 
-      <ListGroup title="Communauté">
-        <ListRow
-          icon="people"
-          title="Joueurs et membres"
-          value={d?.members ? `${d.members} comptes` : 'carte, compte, droits'}
-          onPress={go('/admin/cartes')}
-        />
-        <ListRow icon="pulse" title="Activité des membres" value="dernière visite, inactifs" onPress={go('/admin/membres')} />
-        <ListRow icon="flag" title="Signalements" value={d?.reports ? String(d.reports) : null} onPress={go('/admin/moderation')} />
-        <ListRow icon="pause-circle" title="Trêve" value={null} onPress={go('/admin/treve')} />
+      {/* ───── RÉGLAGES ───── */}
+      <BlockTitle icon="settings" title="Réglages" sub="Paiement, accès, trêve" />
+      <ListGroup>
+        <ListRow icon="card" title="Moyens de paiement" subtitle="Revolut, Wero, IBAN" onPress={go('/admin/paiement')} />
         <ListRow icon="key" title="Code d'invitation" value={d?.code || null} onPress={go('/admin/invitation')} />
+        <ListRow icon="pause-circle" title="Trêve" onPress={go('/admin/treve')} />
         <ListRow icon="bug" title="Rapports d'erreurs" value={d?.errors ? String(d.errors) : null} onPress={go('/admin/erreurs')} />
       </ListGroup>
     </Screen>
+  );
+}
+
+type Todo = {
+  reports: number;
+  unpaid: number;
+  nextFive: unknown;
+  toRate: unknown[];
+  toTotw: unknown[];
+  toClose: unknown[];
+  pendingCards: number;
+  claims: number;
+  toLink: number;
+};
+function hasTodo(d: Todo | null | undefined) {
+  return (
+    !!d &&
+    (d.reports > 0 ||
+      d.unpaid > 0 ||
+      !d.nextFive ||
+      d.toRate.length + d.toTotw.length + d.toClose.length > 0 ||
+      d.pendingCards > 0 ||
+      d.claims > 0 ||
+      d.toLink > 0)
+  );
+}
+
+/** Petite case chiffrée en haut de l'Espace président. */
+function Stat({ n, label, onPress }: { n: number | null; label: string; onPress?: () => void }) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          flex: 1,
+          backgroundColor: C.card,
+          borderRadius: R.md,
+          borderWidth: 1,
+          borderColor: C.border,
+          paddingVertical: S.md,
+          alignItems: 'center',
+        },
+        pressed && { opacity: 0.7 },
+      ]}>
+      <Text style={{ color: C.text, fontSize: 24, fontWeight: '900' }}>{n ?? '–'}</Text>
+      <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
   );
 }
 

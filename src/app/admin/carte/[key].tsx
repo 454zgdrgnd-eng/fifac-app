@@ -89,6 +89,8 @@ function Editor({
     }
   };
   const preview = { ...c, cardName: cardName.trim() || c.cardName, rating: v.rating ?? c.rating, stats: v.stats, position };
+  // Fiche en 3 onglets : la carte, le palmarès, le compte (au lieu d'une seule page très longue)
+  const [tab, setTab] = useState<'carte' | 'palmares' | 'compte'>(c.hasAccount && !c.profile.player_key ? 'palmares' : 'carte');
 
   return (
     <Screen>
@@ -110,68 +112,118 @@ function Editor({
           Carte {CARD_KINDS[c.baseKind].name} à la place de sa carte or, tant qu&apos;il a ce rôle.
         </T>
       )}
-      <PalmaresBox c={c} careers={careers} reload={reload} />
-      <Card style={{ gap: S.md }}>
-        <T variant="label">Sa carte</T>
-        <Field
-          label="Prénom et nom (nom officiel)"
-          value={cardName}
-          onChangeText={setCardNameText}
-          placeholder={c.cardName}
-          autoCapitalize="words"
-        />
-        <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
-          Corrigé ici, il change partout : carte, stats, feuilles de match, équipe de la semaine, joueurs du mois, palmarès.
-        </T>
-        <T variant="small" style={{ color: C.muted }}>
-          Poste
-        </T>
-        <Chips<Position> options={POSITIONS.map((p) => ({ value: p, label: p }))} value={position} onChange={setPosition} />
-        <CardValuesEditor value={values} onChange={setValues} position={position} kind={c.baseKind} />
-        <T variant="small" style={{ color: C.muted }}>
-          Stats : toutes ou aucune. Elles servent de base aux cartes spéciales.
-        </T>
-        <Button title="Enregistrer la carte" icon="checkmark" onPress={save} />
-        {!!c.photo && (
-          <Button
-            title="Recadrer la photo"
-            icon="crop-outline"
-            variant="ghost"
-            onPress={() => router.push({ pathname: '/admin/recadrer/[key]', params: { key: c.profile.id } })}
-          />
-        )}
-        {!!c.photo && (
-          <Button
-            title="Retirer la photo"
-            icon="trash-outline"
-            variant="danger"
-            onPress={() =>
-              confirm('Retirer la photo ?', 'La carte reprend la silhouette.', async () => {
-                await removeCardPhoto(c.profile.id);
-                reload();
-              })
-            }
-          />
-        )}
-      </Card>
+      <Segmented<'carte' | 'palmares' | 'compte'>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'carte', label: 'Carte' },
+          { value: 'palmares', label: 'Palmarès' },
+          ...(c.hasAccount ? [{ value: 'compte' as const, label: 'Compte' }] : []),
+        ]}
+      />
+      {tab === 'palmares' && (
+        <>
+          <PalmaresBox c={c} careers={careers} reload={reload} />
+          {c.hasAccount && (
+            <Card style={{ gap: S.md }}>
+              <T variant="label">Palmarès d&apos;avant l&apos;appli (à la main)</T>
+              <T variant="small" style={{ color: C.muted }}>
+                Seulement si un titre ou une récompense n&apos;apparaît pas dans l&apos;historique relié au-dessus.
+              </T>
+              <Row>
+                <View style={{ flex: 1 }}>
+                  <Field label="Titres avant l'appli" value={titles} onChangeText={setTitles} keyboardType="number-pad" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field label="Récompenses avant" value={awards} onChangeText={setAwards} keyboardType="number-pad" />
+                </View>
+              </Row>
+              <Button
+                title="Enregistrer le palmarès d'avant"
+                variant="ghost"
+                onPress={async () => {
+                  try {
+                    await backend.upsert('profile_legacy', {
+                      id: c.profile.id,
+                      titles: Math.max(0, parseInt(titles, 10) || 0),
+                      awards: Math.max(0, parseInt(awards, 10) || 0),
+                    });
+                    toast('Palmarès enregistré');
+                    reload();
+                  } catch (e) {
+                    toast('Erreur', String(e));
+                  }
+                }}
+              />
+            </Card>
+          )}
+        </>
+      )}
+      {tab === 'carte' && (
+        <>
+          <Card style={{ gap: S.md }}>
+            <T variant="label">Sa carte</T>
+            <Field
+              label="Prénom et nom (nom officiel)"
+              value={cardName}
+              onChangeText={setCardNameText}
+              placeholder={c.cardName}
+              autoCapitalize="words"
+            />
+            <T variant="small" style={{ color: C.faint, marginTop: -S.sm }}>
+              Corrigé ici, il change partout : carte, stats, feuilles de match, équipe de la semaine, joueurs du mois, palmarès.
+            </T>
+            <T variant="small" style={{ color: C.muted }}>
+              Poste
+            </T>
+            <Chips<Position> options={POSITIONS.map((p) => ({ value: p, label: p }))} value={position} onChange={setPosition} />
+            <CardValuesEditor value={values} onChange={setValues} position={position} kind={c.baseKind} />
+            <T variant="small" style={{ color: C.muted }}>
+              Stats : toutes ou aucune. Elles servent de base aux cartes spéciales.
+            </T>
+            <Button title="Enregistrer la carte" icon="checkmark" onPress={save} />
+            {!!c.photo && (
+              <Button
+                title="Recadrer la photo"
+                icon="crop-outline"
+                variant="ghost"
+                onPress={() => router.push({ pathname: '/admin/recadrer/[key]', params: { key: c.profile.id } })}
+              />
+            )}
+            {!!c.photo && (
+              <Button
+                title="Retirer la photo"
+                icon="trash-outline"
+                variant="danger"
+                onPress={() =>
+                  confirm('Retirer la photo ?', 'La carte reprend la silhouette.', async () => {
+                    await removeCardPhoto(c.profile.id);
+                    reload();
+                  })
+                }
+              />
+            )}
+          </Card>
 
-      <Card style={{ gap: S.sm }}>
-        <T variant="label">Ses cartes · {c.allCards.length}</T>
-        <T variant="small" style={{ color: C.muted }}>
-          Pour lui en donner une nouvelle : Espace président › Cartes FIFAC. Touche « Modifier » pour changer la note et les stats
-          d&apos;une version.
-        </T>
-        {!c.allCards.length && !c.pendingCards.length && (
-          <T variant="small" style={{ color: C.muted }}>
-            Aucune pour l&apos;instant.
-          </T>
-        )}
-        {[...c.pendingCards, ...c.allCards].map((x) => (
-          <EarnedRow key={x.uid} c={c} card={x} reload={reload} />
-        ))}
-      </Card>
+          <Card style={{ gap: S.sm }}>
+            <T variant="label">Ses cartes · {c.allCards.length}</T>
+            <T variant="small" style={{ color: C.muted }}>
+              Pour lui en donner une nouvelle : Espace président › Cartes FIFAC. Touche « Modifier » pour changer la note et les stats
+              d&apos;une version.
+            </T>
+            {!c.allCards.length && !c.pendingCards.length && (
+              <T variant="small" style={{ color: C.muted }}>
+                Aucune pour l&apos;instant.
+              </T>
+            )}
+            {[...c.pendingCards, ...c.allCards].map((x) => (
+              <EarnedRow key={x.uid} c={c} card={x} reload={reload} />
+            ))}
+          </Card>
+        </>
+      )}
 
-      {c.hasAccount && (
+      {tab === 'compte' && c.hasAccount && (
         <Card style={{ gap: S.md }}>
           <T variant="label">Son compte</T>
           {!!nickOf(c) && (
@@ -207,31 +259,6 @@ function Editor({
               />
             )}
           </Row>
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Field label="Titres avant l'appli" value={titles} onChangeText={setTitles} keyboardType="number-pad" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Récompenses avant" value={awards} onChangeText={setAwards} keyboardType="number-pad" />
-            </View>
-          </Row>
-          <Button
-            title="Enregistrer le palmarès d'avant"
-            variant="ghost"
-            onPress={async () => {
-              try {
-                await backend.upsert('profile_legacy', {
-                  id: c.profile.id,
-                  titles: Math.max(0, parseInt(titles, 10) || 0),
-                  awards: Math.max(0, parseInt(awards, 10) || 0),
-                });
-                toast('Palmarès enregistré');
-                reload();
-              } catch (e) {
-                toast('Erreur', String(e));
-              }
-            }}
-          />
           {!isMe && (
             <View style={{ gap: 6 }}>
               <T variant="label">Statut</T>
@@ -295,9 +322,9 @@ function Editor({
           )}
         </Card>
       )}
-      {!isMe && <ArchiveButton id={c.profile.id} name={c.cardName} />}
+      {(tab === 'compte' || !c.hasAccount) && !isMe && <ArchiveButton id={c.profile.id} name={c.cardName} />}
       {/* Compte avec de fausses infos (faux numéro, n'importe quoi…) : suppression définitive */}
-      {!isMe && !isAdmin && !c.profile.id.startsWith('n:') && (
+      {tab === 'compte' && !isMe && !isAdmin && !c.profile.id.startsWith('n:') && (
         <Button
           title="Supprimer définitivement son compte"
           icon="trash-outline"

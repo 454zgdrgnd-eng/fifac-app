@@ -158,6 +158,7 @@ export default function RootLayout() {
           <Stack.Screen name="jeux/paris/[group]" options={{ title: 'Pronos' }} />
           <Stack.Screen name="admin/paris" options={{ title: 'Pronos spéciaux' }} />
           <Stack.Screen name="admin/membres" options={{ title: 'Activité des membres' }} />
+          <Stack.Screen name="admin/relier" options={{ title: 'Comptes à relier' }} />
           <Stack.Screen name="admin/erreurs" options={{ title: "Rapports d'erreurs" }} />
           <Stack.Screen name="admin/convocations" options={{ title: 'Convocations' }} />
           <Stack.Screen name="admin/match-selection/[id]" options={{ title: 'Match' }} />

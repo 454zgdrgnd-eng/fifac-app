@@ -26,7 +26,15 @@ export type Cat = {
   who?: (p: SeasonPlayer) => boolean;
   /** Petite règle sous le titre (ex. « 3 fives notés minimum »). */
   hint?: string;
+  /** Classé du plus petit au plus grand (ex. buts encaissés par match). */
+  lowerIsBetter?: boolean;
+  /** Qui a assez joué pour être classé (par défaut : une valeur au-dessus de 0). */
+  eligible?: (p: SeasonPlayer) => boolean;
 };
+
+const dec = (n: number) => n.toFixed(1).replace('.', ',');
+/** Buts encaissés par son équipe, en moyenne par match. */
+export const concededAvg = (p: SeasonPlayer) => (p.matches ? p.conceded / p.matches : 0);
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -52,9 +60,12 @@ export const CATEGORIES: Cat[] = [
     key: 'gardiens',
     icon: 'hand-left',
     title: 'Meilleurs gardiens',
-    unit: (n) => plural(n, 'clean sheet', 'clean sheets'),
-    value: (p) => p.cleanSheets,
+    hint: 'Moins de buts pris par match · 3 matchs minimum',
+    unit: (n) => `${dec(n)} pris/match`,
+    value: concededAvg,
     who: (p) => p.isKeeper,
+    lowerIsBetter: true,
+    eligible: (p) => p.matches >= 3,
   },
   { key: 'motm', icon: 'medal', title: 'Hommes du match', unit: (n) => plural(n, 'fois', 'fois'), value: (p) => p.motm },
 ];
@@ -62,11 +73,13 @@ export const CATEGORIES: Cat[] = [
 /** Classement d'une catégorie : ex æquo au même rang (1, 2, 2, 4…). */
 export function rankOf(cat: Cat, players: SeasonPlayer[]) {
   const list = players
-    .filter((p) => (cat.who ? cat.who(p) : true) && cat.value(p) > 0)
-    .sort((a, b) => cat.value(b) - cat.value(a) || a.name.localeCompare(b.name));
+    .filter((p) => (cat.who ? cat.who(p) : true) && (cat.eligible ? cat.eligible(p) : cat.value(p) > 0))
+    .sort((a, b) => (cat.lowerIsBetter ? cat.value(a) - cat.value(b) : cat.value(b) - cat.value(a)) || a.name.localeCompare(b.name));
+  // Ex æquo comparés au centième (les moyennes ne tombent jamais pile)
+  const same = (a: SeasonPlayer, b: SeasonPlayer) => Math.round(cat.value(a) * 100) === Math.round(cat.value(b) * 100);
   let rank = 0;
   return list.map((p, i) => {
-    if (i === 0 || cat.value(p) !== cat.value(list[i - 1])) rank = i + 1;
+    if (i === 0 || !same(p, list[i - 1])) rank = i + 1;
     return { p, rank, v: cat.value(p) };
   });
 }
@@ -170,11 +183,19 @@ function Podium({ rows, unit }: { rows: { p: SeasonPlayer; rank: number; v: numb
 }
 
 function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] }) {
-  const tiles: [string, number][] = [
-    ['Titres', me.titles],
-    ['Buts', me.goals],
-    ['H. du match', me.motm],
-  ];
+  // Un gardien voit ses stats de gardien : clean sheets et buts encaissés par match
+  const tiles: [string, string][] = me.isKeeper
+    ? [
+        ['Titres', String(me.titles)],
+        ['Clean sheets', String(me.cleanSheets)],
+        ['Buts pris/match', me.matches ? dec(concededAvg(me)) : '–'],
+        ['H. du match', String(me.motm)],
+      ]
+    : [
+        ['Titres', String(me.titles)],
+        ['Buts', String(me.goals)],
+        ['H. du match', String(me.motm)],
+      ];
   // Mes meilleures places dans le tableau d'honneur
   const places = CATEGORIES.map((c) => ({ c, r: rankOf(c, players).find((x) => x.p.key === me.key) }))
     .filter((x) => x.r)
@@ -191,7 +212,7 @@ function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] })
           <T style={{ fontWeight: '900' }}>{me.name}</T>
         </View>
       </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         {tiles.map(([l, v]) => (
           <View key={l} style={{ alignItems: 'center', flex: 1 }}>
             <Text style={styles.myValue}>{v}</Text>
@@ -264,7 +285,7 @@ const styles = StyleSheet.create({
   },
   medal: { fontSize: 20 },
   myValue: { color: C.text, fontSize: 24, fontWeight: '900' },
-  myLabel: { color: C.muted, fontSize: 11, fontWeight: '700' },
+  myLabel: { color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   place: { backgroundColor: C.goldSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   placeText: { color: C.gold, fontSize: 12, fontWeight: '800' },
   note: { flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', padding: S.md, borderRadius: R.md, backgroundColor: C.card },

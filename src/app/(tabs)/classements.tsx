@@ -15,6 +15,8 @@ import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { displayName, normName } from '@/lib/names';
 import { getSeason, type SeasonPlayer } from '@/lib/season';
+import { getMe } from '@/lib/api';
+import { SeasonBoard } from '@/components/season-board';
 import type { SeasonAward } from '@/lib/types';
 
 type Section = 'saison' | 'ligue' | 'palmares';
@@ -26,6 +28,9 @@ export default function Classements() {
   const p = params.tab as string | undefined;
   const [section, setSection] = useState<Section>(p === 'ligue' ? 'ligue' : p === 'saisons' || p === 'palmares' ? 'palmares' : 'saison');
   const [tab, setTab] = useState<Tab>(p === 'soulier' || p === 'main' ? p : 'ballon');
+  // Anciens liens directs vers les buteurs / gardiens : on garde ces listes ; sinon, le tableau d'honneur
+  const legacy = p === 'soulier' || p === 'main';
+  const me = useLoad(getMe);
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Pas encore de classement" />;
 
@@ -49,7 +54,9 @@ export default function Classements() {
       {section === 'palmares' && <PastSeasons />}
       {section === 'ligue' && <LigueRanking />}
 
-      {section === 'saison' && (
+      {section === 'saison' && !legacy && <SeasonBoard data={data} meId={me.data?.userId ?? null} />}
+
+      {section === 'saison' && legacy && (
         <Chips<Tab>
           value={tab}
           onChange={setTab}
@@ -61,7 +68,7 @@ export default function Classements() {
         />
       )}
 
-      {section === 'saison' && tab === 'ballon' && (
+      {section === 'saison' && legacy && tab === 'ballon' && (
         <>
           <T variant="small" style={{ color: C.muted }}>
             Les stats de la saison en compétition et aux fives officiels. Les trophées sont remis par le Président en fin de saison.
@@ -76,7 +83,7 @@ export default function Classements() {
         </>
       )}
 
-      {section === 'saison' && tab === 'soulier' && (
+      {section === 'saison' && legacy && tab === 'soulier' && (
         <>
           {data.soulierDor[0] && (
             <Leader
@@ -145,7 +152,7 @@ export default function Classements() {
         </>
       )}
 
-      {section === 'saison' && tab === 'main' && (
+      {section === 'saison' && legacy && tab === 'main' && (
         <>
           <T variant="label">Statistiques des gardiens</T>
           <Card style={{ gap: S.md }}>

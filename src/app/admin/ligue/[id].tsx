@@ -334,7 +334,7 @@ function Builder({ data, draft }: { data: LeagueBundle; draft: Draft | null }) {
                 () => {
                   clearDraft(id);
                   setSavedAt(null);
-                  toast('Équipes publiées ✅', 'Tout le monde peut les voir dans la FIFAC League.');
+                  toast('Équipes publiées ✅', 'Chaque joueur reçoit une notification avec son équipe (la première fois).');
                 },
               )
             }

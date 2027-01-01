@@ -319,31 +319,36 @@ export function Chips<V extends string>({
   options,
   value,
   onChange,
+  wrap,
 }: {
   options: { value: V; label: string }[];
   value: V | null;
   onChange: (v: V) => void;
+  /** Sur plusieurs lignes au lieu d'une ligne qui défile (pour voir tous les choix d'un coup). */
+  wrap?: boolean;
 }) {
+  const items = options.map((o) => {
+    const on = o.value === value;
+    return (
+      <Pressable
+        key={o.value}
+        onPress={() => {
+          tap();
+          onChange(o.value);
+        }}
+        style={[styles.chip, on && { backgroundColor: C.gold, borderColor: C.gold }]}>
+        <Text style={[styles.chipText, on && { color: C.bg }]}>{o.label}</Text>
+      </Pressable>
+    );
+  });
+  if (wrap) return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{items}</View>;
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{ gap: S.sm, alignItems: 'center' }}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => {
-              tap();
-              onChange(o.value);
-            }}
-            style={[styles.chip, on && { backgroundColor: C.gold, borderColor: C.gold }]}>
-            <Text style={[styles.chipText, on && { color: C.bg }]}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
+      {items}
     </ScrollView>
   );
 }

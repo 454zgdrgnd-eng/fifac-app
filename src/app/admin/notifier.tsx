@@ -6,25 +6,50 @@ import { Button, Card, Chips, Field, Loading, Row, Screen, SectionTitle, T } fro
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
+import { getHome } from '@/lib/api';
 import { backend } from '@/lib/backend';
+import type { Five } from '@/lib/types';
 
-/** Où mène la notification quand on la touche. */
-const LINKS = [
+/** Où mène la notification quand on la touche : les pages de l'appli, et ce qui arrive (prochain five, compétition, dernier journal). */
+type Dest = { value: string; label: string };
+const FIXED: Dest[] = [
   { value: '/', label: 'Accueil' },
+  { value: '/modifier-profil', label: 'Modifier son profil (photo)' },
+  { value: '/inscription', label: 'Inscriptions' },
   { value: '/jeux/pronos', label: 'Pronos' },
+  { value: '/jeux', label: 'Jeux' },
   { value: '/journal', label: 'Actu' },
   { value: '/tournois', label: 'Saison' },
-  { value: '/inscription', label: 'Inscriptions' },
   { value: '/classements', label: 'Stats' },
-] as const;
-type Link = (typeof LINKS)[number]['value'];
+  { value: '/collection', label: 'Collection' },
+];
+const short = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+async function destinations(): Promise<Dest[]> {
+  const [fives, home] = await Promise.all([
+    backend.list<Five>('fives', { order: { column: 'date' } }).catch(() => [] as Five[]),
+    getHome().catch(() => null),
+  ]);
+  const out: Dest[] = [];
+  const five = fives.find((f) => !f.archived_at && new Date(f.date).getTime() > Date.now() - 3 * 3600_000);
+  if (five) {
+    out.push({ value: `/five/${five.id}`, label: `Five du ${short(five.date)}` });
+    if (five.kind === 'officiel') out.push({ value: `/ligue/${five.id}`, label: `Équipes du five du ${short(five.date)}` });
+  }
+  const comp = home?.tournaments.filter((t) => t.status !== 'termine' && t.date).sort((a, b) => (a.date! < b.date! ? -1 : 1))[0];
+  if (comp) out.push({ value: `/tournoi/${comp.id}`, label: comp.name });
+  if (home?.article) out.push({ value: `/article/${home.article.id}`, label: 'Dernier journal' });
+  // Le lien doit rester simple (lettres, chiffres, tirets) : c'est vérifié côté serveur
+  return [...out.filter((d) => /^\/[a-z0-9/_-]*$/.test(d.value)), ...FIXED];
+}
 
 /** Président : écrire une notification, envoyée à tous les membres. */
 export default function Notifier() {
   const ok = useAdminGuard();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [link, setLink] = useState<Link>('/');
+  const [link, setLink] = useState('/');
+  const dests = useLoad(destinations);
   const [busy, setBusy] = useState(false);
   // Les derniers messages envoyés à tout le monde
   const last = useLoad(() =>
@@ -76,7 +101,7 @@ export default function Notifier() {
         placeholder="Il reste 4 places, dépêchez-vous…"
       />
       <SectionTitle>Quand on la touche, ça ouvre</SectionTitle>
-      <Chips<Link> value={link} onChange={setLink} options={LINKS.map((l) => ({ value: l.value, label: l.label }))} />
+      <Chips<string> wrap value={link} onChange={setLink} options={dests.data ?? FIXED} />
 
       {/* Aperçu façon écran verrouillé */}
       <SectionTitle>Aperçu</SectionTitle>

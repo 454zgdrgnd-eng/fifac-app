@@ -46,74 +46,61 @@ export function MySeason({ c, userId, own = true }: { c: Career; userId: string;
     };
   }, [userId]);
   if (!data) return null;
-  const cards = c.cards.filter((x) => x.at.slice(0, 10) >= SEASON.start).length;
-  const stats: [string, string][] = [
-    ['Fives officiels', String(data.fives)],
+  // Compétitions (comme l'onglet Stats › Saison) : pas de « matchs joués », pas de rang général
+  const compet: [string, string][] = [
+    ['Titres', String(data.me?.titles ?? 0)],
+    ...((data.keeper
+      ? [['Clean sheets', String(data.me?.cleanSheets ?? 0)]]
+      : [['Buts', String(data.me?.goals ?? 0)]]) as [string, string][]),
+    ['Hommes du match', String(data.me?.motm ?? 0)],
+  ];
+  // Fives (comme l'onglet Stats › FIFAC League)
+  const lg = data.ligue;
+  const fives: [string, string][] = [
     ['Moyenne', data.avg !== null ? `${data.avg.toFixed(1).replace('.', ',')}/10` : '–'],
     ['Meilleure note', data.best !== null ? `${data.best}/10` : '–'],
-    ['TOTW', String(data.me?.weekly ?? 0)],
-    ['Matchs en compét', String(data.me?.matches ?? 0)],
-    ...((data.keeper
+    ['Éq. semaine', String(data.me?.weekly ?? 0)],
+    ['Joueur du mois', String(data.me?.monthly ?? 0)],
+    ...((lg
       ? [
-          ['Clean sheets', String(data.me?.cleanSheets ?? 0)],
-          ['Encaissés / match', data.me?.matches ? (data.me.conceded / data.me.matches).toFixed(1).replace('.', ',') : '–'],
+          ...(data.keeper && data.mur
+            ? [
+                ['Clean sheets', String(data.mur.cleanSheets)],
+                ['Rang gardiens', data.murRank === 1 ? '1er' : `${data.murRank}e`],
+              ]
+            : [
+                ['Buts', String(lg.goals)],
+                ['Rang buteurs', data.pichichi ? (data.pichichi === 1 ? '1er' : `${data.pichichi}e`) : '–'],
+              ]),
+          ['Bilan G-N-P', `${lg.won}-${lg.drawn}-${lg.lost}`],
+          ['Fives gagnés', `${lg.fivesWon} 🏆`],
         ]
-      : [['Buts en compét', String(data.me?.goals ?? 0)]]) as [string, string][]),
-    ['Titres', String(data.me?.titles ?? 0)],
-    ['Cartes débloquées', String(cards)],
+      : []) as [string, string][]),
   ];
-  const lg = data.ligue;
-  const ligueStats: [string, string][] = lg
-    ? [
-        ...((data.keeper && data.mur
-          ? [
-              ['Clean sheets', String(data.mur.cleanSheets)],
-              ['Rang gardiens', data.murRank === 1 ? '1er' : `${data.murRank}e`],
-            ]
-          : [
-              ['Buts', String(lg.goals)],
-              ['Rang buteurs', data.pichichi ? (data.pichichi === 1 ? '1er' : `${data.pichichi}e`) : '–'],
-            ]) as [string, string][]),
-        ['Bilan G-N-P', `${lg.won}-${lg.drawn}-${lg.lost}`],
-        ['Fives gagnés', `${lg.fivesWon} 🏆`],
-      ]
-    : [];
+  const grid = (items: [string, string][]) => (
+    <View style={styles.grid}>
+      {items.map(([label, value]) => (
+        <View key={label} style={styles.cell}>
+          <Text style={styles.value}>{value}</Text>
+          <Text style={styles.label}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
   return (
     <Card style={{ gap: S.md }}>
-      <View style={styles.head}>
-        <T variant="label" style={{ color: C.gold }}>
-          {own ? 'Ma' : 'Sa'} saison {SEASON.label}
-        </T>
-        {!!data.bo && (
-          <Text style={styles.rank}>
-            {data.keeper ? 'Stats des gardiens' : 'Stats de la saison'} : {data.bo === 1 ? '1er' : `${data.bo}e`}
-          </Text>
-        )}
-      </View>
-      <View style={styles.grid}>
-        {stats.map(([label, value]) => (
-          <View key={label} style={styles.cell}>
-            <Text style={styles.value}>{value}</Text>
-            <Text style={styles.label}>{label}</Text>
-          </View>
-        ))}
-      </View>
-      {lg && (
-        <>
-          <View style={styles.sep} />
-          <T variant="label" style={{ color: C.gold }}>
-            FIFAC League · {lg.matches} match{lg.matches > 1 ? 's' : ''}
-          </T>
-          <View style={styles.grid}>
-            {ligueStats.map(([label, value]) => (
-              <View key={label} style={styles.cell}>
-                <Text style={styles.value}>{value}</Text>
-                <Text style={styles.label}>{label}</Text>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
+      <T variant="label" style={{ color: C.gold }}>
+        {own ? 'Ma' : 'Sa'} saison {SEASON.label}
+      </T>
+      <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
+        🏆 Compétitions
+      </T>
+      {grid(compet)}
+      <View style={styles.sep} />
+      <T variant="small" style={{ color: C.muted, fontWeight: '800' }}>
+        ⚽ FIFAC League{data.fives ? ` · ${data.fives} five${data.fives > 1 ? 's' : ''}` : ''}
+      </T>
+      {grid(fives)}
     </Card>
   );
 }
@@ -123,7 +110,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rank: { color: C.gold, fontWeight: '800', fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: S.md },
-  cell: { width: '25%', alignItems: 'center', gap: 2 },
+  cell: { width: '33.33%', alignItems: 'center', gap: 2 },
   value: { color: C.text, fontWeight: '900', fontSize: 18 },
   label: { color: C.muted, fontSize: 11, textAlign: 'center' },
 });

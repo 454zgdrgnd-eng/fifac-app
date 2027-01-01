@@ -7,7 +7,7 @@ import type { PlayerChoice } from '@/lib/bets';
 import { normName } from '@/lib/names';
 import { tap } from '@/lib/haptics';
 import { Face } from './face';
-import { Row, T } from './ui';
+import { Row, T, useFocusToTop } from './ui';
 
 /**
  * Choisir ses réponses : des joueurs (recherche par nom, photo, prénom et nom) ou une équipe / une réponse.
@@ -30,6 +30,7 @@ export function BetPicker({
   pointsOf?: (id: string) => number;
 }) {
   const [q, setQ] = useState('');
+  const [searchRef, onSearchFocus] = useFocusToTop();
   const toggle = (id: string) => {
     tap();
     if (value.includes(id)) return onChange(value.filter((x) => x !== id));
@@ -92,6 +93,8 @@ export function BetPicker({
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={C.faint} />
         <TextInput
+          ref={searchRef}
+          onFocus={onSearchFocus}
           value={q}
           onChangeText={setQ}
           placeholder="Chercher un joueur"

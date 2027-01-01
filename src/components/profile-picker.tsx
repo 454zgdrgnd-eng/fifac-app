@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useFocusToTop } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
@@ -38,6 +39,7 @@ export function ProfilePicker({
 }) {
   const { data } = useLoad(loadProfiles);
   const [q, setQ] = useState('');
+  const [searchRef, onSearchFocus] = useFocusToTop();
   const current = data?.find((p) => p.id === value);
 
   if (current) {
@@ -63,6 +65,8 @@ export function ProfilePicker({
   return (
     <View style={{ gap: 6 }}>
       <TextInput
+        ref={searchRef}
+        onFocus={onSearchFocus}
         value={q}
         onChangeText={setQ}
         placeholder={placeholder}
@@ -133,6 +137,7 @@ export function PlayerNameInput({
   // Tous les joueurs (comptes et historique), toujours sous leur prénom et nom, le pseudo à côté
   const { data } = useLoad(() => getCareersCached().then(playersOnly)); // pas les supporters
   const archived = useLoad(() => getArchived());
+  const [searchRef, onSearchFocus] = useFocusToTop();
   const n = name.trim().toLowerCase();
   // Les joueurs archivés ne sont plus proposés (on peut toujours taper leur nom : ils sortent alors des archives)
   const suggestions =
@@ -150,6 +155,8 @@ export function PlayerNameInput({
       </Text>
       <View>
         <TextInput
+          ref={searchRef}
+          onFocus={onSearchFocus}
           value={name}
           onChangeText={(v) => onChange(v, null)}
           placeholder="Prénom et nom"

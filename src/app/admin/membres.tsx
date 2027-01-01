@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Face } from '@/components/face';
-import { Card, Chips, Loading, Row, Screen, T } from '@/components/ui';
+import { Card, Chips, Loading, Row, Screen, T, SearchInput } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
@@ -111,7 +111,7 @@ export default function AdminMembres() {
         <Stat value={thisWeek} label="cette semaine" />
         <Stat value={noCode} label="sans code" />
       </Row>
-      <TextInput
+      <SearchInput
         value={q}
         onChangeText={setQ}
         placeholder="Chercher un nom ou un pseudo"

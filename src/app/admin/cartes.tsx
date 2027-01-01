@@ -68,7 +68,7 @@ export default function AdminCartes() {
       <T variant="small" style={{ color: C.muted }}>
         Touche un joueur pour tout gérer au même endroit : sa carte (photo, note, stats), ses cartes spéciales et son compte.
       </T>
-      <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
+      <Field label="" toTop value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
       <Button
         title={picking ? 'Annuler' : 'Archiver plusieurs joueurs'}
         icon={picking ? 'close' : 'archive-outline'}

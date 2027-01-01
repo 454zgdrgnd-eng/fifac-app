@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Face } from '@/components/face';
 import { getFiveAverages } from '@/components/season-board';
-import { Card, Loading, Row, Screen, T } from '@/components/ui';
+import { Card, Loading, Row, Screen, Sheet, SheetList, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { getMe } from '@/lib/api';
@@ -166,34 +166,31 @@ function Picker({
   const nq = normName(q);
   const list = players.filter((p) => !nq || normName(p.name).includes(nq)).sort((x, y) => x.name.localeCompare(y.name));
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.sheet}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T variant="h3">Choisir un joueur</T>
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={24} color={C.muted} />
+    <Sheet open={visible} onClose={onClose}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="h3">Choisir un joueur</T>
+        <Pressable onPress={onClose} hitSlop={10}>
+          <Ionicons name="close" size={24} color={C.muted} />
+        </Pressable>
+      </Row>
+      <TextInput
+        value={q}
+        onChangeText={setQ}
+        placeholder="Chercher un joueur"
+        placeholderTextColor={C.faint}
+        style={styles.search}
+        autoCorrect={false}
+      />
+      <SheetList>
+        {list.map((p) => (
+          <Pressable key={p.key} onPress={() => onPick(p.key)} style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
+            <Face name={p.name} id={p.profileId ?? p.key} size={32} />
+            <T style={{ flex: 1, fontWeight: '700' }}>{p.name}</T>
+            <Ionicons name="chevron-forward" size={14} color={C.faint} />
           </Pressable>
-        </Row>
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="Chercher un joueur"
-          placeholderTextColor={C.faint}
-          style={styles.search}
-          autoCorrect={false}
-        />
-        <ScrollView style={{ maxHeight: 420 }}>
-          {list.map((p) => (
-            <Pressable key={p.key} onPress={() => onPick(p.key)} style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
-              <Face name={p.name} id={p.profileId ?? p.key} size={32} />
-              <T style={{ flex: 1, fontWeight: '700' }}>{p.name}</T>
-              <Ionicons name="chevron-forward" size={14} color={C.faint} />
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-    </Modal>
+        ))}
+      </SheetList>
+    </Sheet>
   );
 }
 
@@ -206,8 +203,6 @@ const styles = StyleSheet.create({
   val: { width: 64, textAlign: 'center', color: C.muted, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   win: { color: C.gold, fontWeight: '900' },
   label: { flex: 1, textAlign: 'center', color: C.text, fontSize: 13, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: '#000000A0' },
-  sheet: { backgroundColor: C.card, padding: S.lg, gap: S.md, borderTopLeftRadius: R.lg, borderTopRightRadius: R.lg },
   search: {
     borderWidth: 1,
     borderColor: C.border,

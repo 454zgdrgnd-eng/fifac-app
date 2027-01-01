@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Chips, DemoBanner, Empty, Loading, Pill, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, Chips, DemoBanner, Empty, Loading, Pill, Row, Screen, SectionTitle, T, useFocusToTop } from '@/components/ui';
 import { MANAGER } from '@/config';
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
@@ -93,6 +93,7 @@ type Run = (fn: () => Promise<void>) => Promise<void>;
 function Mercato({ b, run }: { b: LeagueBundle; run: Run }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [q, setQ] = useState('');
+  const [searchRef, onSearchFocus] = useFocusToTop();
   const bidOf = (pid: string) => edits[pid] ?? String(b.myBids.find((x) => x.player_id === pid)?.amount ?? '');
   const total = b.pool.reduce((a, p) => a + (parseInt(bidOf(p.id), 10) || 0), 0);
   const nBids = b.pool.filter((p) => (parseInt(bidOf(p.id), 10) || 0) > 0).length;
@@ -125,7 +126,15 @@ function Mercato({ b, run }: { b: LeagueBundle; run: Run }) {
         </T>
         <Button title="Enregistrer mes offres" icon="cash-outline" onPress={saveAll} disabled={!Object.keys(edits).length || over} />
       </Card>
-      <TextInput value={q} onChangeText={setQ} placeholder="Chercher un joueur" placeholderTextColor={C.faint} style={styles.search} />
+      <TextInput
+        ref={searchRef}
+        onFocus={onSearchFocus}
+        value={q}
+        onChangeText={setQ}
+        placeholder="Chercher un joueur"
+        placeholderTextColor={C.faint}
+        style={styles.search}
+      />
       <Card style={{ gap: S.sm }}>
         {list.map((p) => (
           <Row key={p.id} style={{ justifyContent: 'space-between', minHeight: 44 }}>
@@ -575,6 +584,7 @@ const left = (iso: string) => {
 
 function Market({ b, run }: { b: LeagueBundle; run: Run }) {
   const [q, setQ] = useState('');
+  const [searchRef, onSearchFocus] = useFocusToTop();
   if (!b.mine || !b.me) return <Empty title="Tu ne fais pas partie de cette ligue" />;
   const me = b.me;
   const team = (u: string | null) => b.members.find((m) => m.user_id === u)?.team_name ?? 'personne';
@@ -670,7 +680,15 @@ function Market({ b, run }: { b: LeagueBundle; run: Run }) {
           )}
 
           <SectionTitle>Cartes libres · offres secrètes</SectionTitle>
-          <TextInput value={q} onChangeText={setQ} placeholder="Chercher un joueur" placeholderTextColor={C.faint} style={styles.search} />
+          <TextInput
+            ref={searchRef}
+            onFocus={onSearchFocus}
+            value={q}
+            onChangeText={setQ}
+            placeholder="Chercher un joueur"
+            placeholderTextColor={C.faint}
+            style={styles.search}
+          />
           {free.slice(0, 40).map((a) => (
             <AuctionRow key={`${a.player.profile.id}|${a.cardId}`} b={b} a={a} run={run} />
           ))}

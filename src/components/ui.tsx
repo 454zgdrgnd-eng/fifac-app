@@ -1,9 +1,11 @@
 import { Backdrop } from './backdrop';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode, RefObject } from 'react';
+import { createContext, useContext, useMemo, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,7 +13,10 @@ import {
   Text,
   TextInput,
   View,
+  type HostInstance,
   type ScrollViewInstance,
+  type TextInputInstance,
+  type ViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -29,6 +34,37 @@ export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** Largeur max du contenu sur les grands écrans (iPhone Duo ouvert). */
 export const MAX_WIDTH = 680;
+
+/**
+ * Recherche dans une page : quand on touche le champ, la page remonte pour le mettre en haut,
+ * et les résultats restent visibles au-dessus du clavier (plus besoin de baisser le clavier pour les voir).
+ */
+type ScreenScroll = { toTop: (node: HostInstance | null) => void };
+const ScreenScrollContext = createContext<ScreenScroll | null>(null);
+
+export function useFocusToTop<N extends HostInstance = TextInputInstance>() {
+  const ctx = useContext(ScreenScrollContext);
+  const ref = useRef<N | null>(null);
+  const onFocus = () => ctx?.toTop(ref.current);
+  return [ref, onFocus] as const;
+}
+
+/** Champ de recherche d'une page : il remonte en haut quand on le touche (les résultats restent visibles au-dessus du clavier). */
+export function SearchInput(props: TextInputProps) {
+  const [ref, onTop] = useFocusToTop();
+  return (
+    <TextInput
+      placeholderTextColor={C.faint}
+      autoCorrect={false}
+      {...props}
+      ref={ref}
+      onFocus={(e) => {
+        onTop();
+        props.onFocus?.(e);
+      }}
+    />
+  );
+}
 
 export function Screen({
   children,
@@ -50,12 +86,36 @@ export function Screen({
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const insets = useSafeAreaInsets();
+  const ownRef = useRef<ScrollViewInstance | null>(null);
+  const sv = scrollRef ?? ownRef;
+  const box = useRef<ViewInstance | null>(null);
+  const offset = useRef(0);
+  const scroll = useMemo<ScreenScroll>(
+    () => ({
+      toTop: (node) => {
+        if (!node) return;
+        // On attend que le clavier soit sorti, puis on place le champ en haut de la page
+        setTimeout(() => {
+          box.current?.measureInWindow((_x, top) => {
+            node.measureInWindow((_x2, y) => {
+              sv.current?.scrollTo({ y: Math.max(0, offset.current + y - top - S.md), animated: true });
+            });
+          });
+        }, 280);
+      },
+    }),
+    [sv],
+  );
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View ref={box} style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Fond animé (dessins qui tombent), fixe derrière le contenu qui défile */}
       <Backdrop />
       <ScrollView
-        ref={scrollRef}
+        ref={sv}
+        onScroll={(e) => {
+          offset.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={32}
         style={{ flex: 1, backgroundColor: 'transparent' }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
@@ -90,7 +150,7 @@ export function Screen({
           ) : undefined
         }>
         <OfflineBanner />
-        {children}
+        <ScreenScrollContext.Provider value={scroll}>{children}</ScreenScrollContext.Provider>
       </ScrollView>
       {!!footer && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, S.md) }]}>
@@ -353,7 +413,39 @@ export function Chips<V extends string>({
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+/**
+ * Fenêtre qui monte du bas (choisir un joueur…). Elle reste au-dessus du clavier :
+ * le champ de recherche en haut, la liste juste en dessous, toujours visible.
+ */
+export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
+          <View style={{ flex: 1, backgroundColor: '#000000A0' }} />
+        </Pressable>
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, S.lg), marginTop: insets.top + S.xl }]}>{children}</View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** La liste d'une Sheet : elle prend la place qui reste et défile ; un toucher choisit tout de suite, même clavier ouvert. */
+export function SheetList({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Field({
+  label,
+  toTop,
+  ...props
+}: TextInputProps & { label: string; /** Champ de recherche : remonte en haut au toucher. */ toTop?: boolean }) {
+  const [focusRef, onFocusTop] = useFocusToTop();
   return (
     <View style={{ gap: 6 }}>
       {!!label && (
@@ -364,6 +456,11 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
       <TextInput
         placeholderTextColor={C.faint}
         {...props}
+        ref={toTop ? focusRef : undefined}
+        onFocus={(e) => {
+          if (toTop) onFocusTop();
+          props.onFocus?.(e);
+        }}
         style={[styles.input, props.multiline && { minHeight: 110, textAlignVertical: 'top' }, props.style]}
       />
     </View>
@@ -595,6 +692,17 @@ export function Logo({ width = 220 }: { width?: number }) {
 }
 
 const styles = StyleSheet.create({
+  sheet: {
+    backgroundColor: C.card,
+    padding: S.lg,
+    gap: S.md,
+    borderTopLeftRadius: R.lg,
+    borderTopRightRadius: R.lg,
+    flexShrink: 1,
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+  },
   kind: {
     flexDirection: 'row',
     alignItems: 'center',

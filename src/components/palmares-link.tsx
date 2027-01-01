@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Field, Row, T } from '@/components/ui';
+import { Button, Card, Field, Row, Sheet, SheetList, T } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { confirm, toast } from '@/hooks/use-admin';
 import { backend } from '@/lib/backend';
@@ -129,30 +129,27 @@ export function PalmaresBox({ c, careers, reload }: { c: Career; careers: Career
         </>
       )}
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
-        <View style={styles.sheet}>
-          <Row style={{ justifyContent: 'space-between', marginBottom: S.sm }}>
-            <T variant="h3">Son ancien nom</T>
-            <Pressable onPress={() => setOpen(false)} hitSlop={10}>
-              <Ionicons name="close" size={24} color={C.muted} />
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <Row style={{ justifyContent: 'space-between', marginBottom: S.sm }}>
+          <T variant="h3">Son ancien nom</T>
+          <Pressable onPress={() => setOpen(false)} hitSlop={10}>
+            <Ionicons name="close" size={24} color={C.muted} />
+          </Pressable>
+        </Row>
+        <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher dans l'historique" autoCapitalize="none" />
+        <SheetList>
+          {history.map((h) => (
+            <Pressable key={h.profile.id} onPress={() => link(h)} style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
+              <T style={{ fontWeight: '700' }}>{h.cardName}</T>
+              <T variant="small" style={{ color: C.muted }}>
+                {h.matches} matchs · {h.goals} buts
+                {h.titles.length ? ` · ${h.titles.length} titre${h.titles.length > 1 ? 's' : ''}` : ''}
+              </T>
             </Pressable>
-          </Row>
-          <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher dans l'historique" autoCapitalize="none" />
-          <ScrollView style={{ maxHeight: 420, marginTop: S.sm }}>
-            {history.map((h) => (
-              <Pressable key={h.profile.id} onPress={() => link(h)} style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
-                <T style={{ fontWeight: '700' }}>{h.cardName}</T>
-                <T variant="small" style={{ color: C.muted }}>
-                  {h.matches} matchs · {h.goals} buts
-                  {h.titles.length ? ` · ${h.titles.length} titre${h.titles.length > 1 ? 's' : ''}` : ''}
-                </T>
-              </Pressable>
-            ))}
-            {!history.length && <T style={{ color: C.muted, paddingVertical: S.md }}>Aucun joueur de l&apos;historique ne correspond.</T>}
-          </ScrollView>
-        </View>
-      </Modal>
+          ))}
+          {!history.length && <T style={{ color: C.muted, paddingVertical: S.md }}>Aucun joueur de l&apos;historique ne correspond.</T>}
+        </SheetList>
+      </Sheet>
     </Card>
   );
 }
@@ -161,15 +158,5 @@ const styles = StyleSheet.create({
   value: { color: C.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
   label: { color: C.faint, fontSize: 11, fontWeight: '700' },
   status: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: S.md },
-  backdrop: { flex: 1, backgroundColor: '#0008' },
-  sheet: {
-    backgroundColor: C.card,
-    borderTopLeftRadius: R.lg,
-    borderTopRightRadius: R.lg,
-    padding: S.lg,
-    paddingBottom: S.xxl,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
   pick: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border, gap: 2 },
 });

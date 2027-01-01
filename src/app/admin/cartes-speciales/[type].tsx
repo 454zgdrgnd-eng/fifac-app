@@ -116,7 +116,7 @@ export default function DonnerCarte() {
             Une seule personne peut être GOAT : à la révélation, l&apos;ancien GOAT perd la carte (elle reste dans la Collection).
           </T>
         )}
-        <Field label="" value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
+        <Field label="" toTop value={q} onChangeText={setQ} placeholder="Rechercher un joueur" autoCapitalize="none" />
         <T variant="small" style={{ color: C.muted }}>
           Coche {single ? 'le joueur' : 'les joueurs'}. Note et stats reprises de leur carte or : touche un joueur coché pour les changer.
         </T>

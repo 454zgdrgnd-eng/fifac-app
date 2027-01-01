@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { C, R, S } from '@/constants/theme';
 import { normName } from '@/lib/names';
 import { Face } from './face';
-import { T } from './ui';
+import { T, useFocusToTop } from './ui';
 
 export interface OddsItem {
   id: string;
@@ -30,6 +30,7 @@ export function OddsEditor({
   onChange: (v: Record<string, number>) => void;
 }) {
   const [q, setQ] = useState('');
+  const [searchRef, onSearchFocus] = useFocusToTop();
   const set = (id: string, n: number) => {
     const v = Math.max(1, Math.min(100, n));
     const next = { ...value };
@@ -52,6 +53,8 @@ export function OddsEditor({
       </T>
       {many && (
         <TextInput
+          ref={searchRef}
+          onFocus={onSearchFocus}
           value={q}
           onChangeText={setQ}
           placeholder="Chercher un joueur"

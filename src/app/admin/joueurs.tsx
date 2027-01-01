@@ -43,7 +43,7 @@ export default function AdminJoueurs() {
         {data.careers.filter((c) => c.hasAccount).length} comptes. Touche un joueur pour saisir son palmarès d&apos;avant l&apos;appli ou
         lui donner les droits admin. Les arbitres se désignent dans chaque tournoi (Réglages).
       </T>
-      <Field label="Rechercher" value={q} onChangeText={setQ} placeholder="Pseudo ou nom" autoCapitalize="none" />
+      <Field label="Rechercher" toTop value={q} onChangeText={setQ} placeholder="Pseudo ou nom" autoCapitalize="none" />
       {rows.map(({ c, id, past }) => (
         <Card
           key={c.profile.id}

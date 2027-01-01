@@ -32,9 +32,9 @@ const WEEK = 7 * 86_400_000;
 export function NextEvents({ five, comp }: { five: FiveBundle | null; comp: Tournament | null | undefined }) {
   const fiveAt = five ? new Date(five.five.date).getTime() : Infinity;
   const compAt = comp?.date ? new Date(comp.date).getTime() : Infinity;
-  const f = five ? <NextFive key="five" b={five} /> : null;
-  const c = comp ? <NextComp key="comp" t={comp} /> : null;
-  return <>{fiveAt <= compAt ? [f, c] : [c, f]}</>;
+  // Seulement le rendez-vous le plus proche (five ou compétition) ; le reste est dans « Programme › »
+  if (five && fiveAt <= compAt) return <NextFive b={five} />;
+  return comp ? <NextComp t={comp} /> : null;
 }
 
 /** Bandeau « Trêve FIFAC », décidée par le Président : compte à rebours jusqu'à la reprise. */

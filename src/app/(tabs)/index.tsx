@@ -101,7 +101,7 @@ export default function Home() {
       {/* ───── TES PROCHAINS RENDEZ-VOUS : five et compétition, centrés sur toi ───── */}
       {(!!nextFive || !!next) && (
         <>
-          <BlockTitle icon="calendar" title="Tes rendez-vous" action="Programme" onAction={() => router.push('/tournois')} />
+          <BlockTitle icon="calendar" title="Ton prochain rendez-vous" action="Programme" onAction={() => router.push('/tournois')} />
           <NextEvents five={nextFive} comp={next} />
         </>
       )}

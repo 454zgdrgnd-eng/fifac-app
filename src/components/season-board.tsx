@@ -143,7 +143,8 @@ export function SeasonBoard({
 function Podium({ rows, unit }: { rows: { p: SeasonPlayer; rank: number; v: number }[]; unit: (n: number) => string }) {
   const order = [rows[1], rows[0], rows[2]];
   const heights = [54, 74, 40];
-  const medals = ['🥈', '🥇', '🥉'];
+  // La médaille suit le rang, pas la place sur le podium : deux ex æquo à la 1re place ont tous les deux l'or
+  const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉');
   return (
     <Row style={{ alignItems: 'flex-end', gap: S.sm }}>
       {order.map((x, i) =>
@@ -157,7 +158,7 @@ function Podium({ rows, unit }: { rows: { p: SeasonPlayer; rank: number; v: numb
             </Text>
             <Text style={styles.podValue}>{unit(x.v)}</Text>
             <View style={[styles.step, { height: heights[i] }, i === 1 && { backgroundColor: C.goldSoft, borderColor: C.gold }]}>
-              <Text style={styles.medal}>{medals[i]}</Text>
+              <Text style={styles.medal}>{medal(x.rank)}</Text>
             </View>
           </Pressable>
         ) : (

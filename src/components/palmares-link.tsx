@@ -85,7 +85,15 @@ export function PalmaresBox({ c, careers, reload }: { c: Career; careers: Career
       </Row>
       {c.titles.length > 0 && (
         <T variant="small" style={{ color: C.muted }}>
-          🏆 {c.titles.map((t) => t.label).join(' · ')}
+          🏆{' '}
+          {[
+            ...c.titles.filter((t) => !t.past).map((t) => t.label),
+            ...(c.titles.some((t) => t.past)
+              ? [
+                  `${c.titles.filter((t) => t.past).length} titre${c.titles.filter((t) => t.past).length > 1 ? 's' : ''} ajouté${c.titles.filter((t) => t.past).length > 1 ? 's' : ''} à la main`,
+                ]
+              : []),
+          ].join(' · ')}
         </T>
       )}
 

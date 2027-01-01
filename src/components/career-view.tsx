@@ -31,13 +31,29 @@ type PalmaresItem = { label: string; icon: IconName; past: boolean };
 /** Palmarès en deux onglets : les trophées collectifs et les trophées individuels (le plus récent d'abord). */
 function Palmares({ c }: { c: Career }) {
   const [tab, setTab] = useState<'equipe' | 'perso'>('equipe');
-  const past = (n: number, w: string) => ({ label: plural(n, w) + ' avant l’appli', past: true });
+  // Titres et récompenses sans nom précis (saisis à la main par le Président) : « 2 titres », ou « 2 autres titres »
+  // s'il y en a aussi avec un nom. Aucune différence d'affichage : un titre est un titre.
+  const past = (n: number, w: string, others: boolean) => ({
+    label: others ? `${n} autre${n > 1 ? 's' : ''} ${plural(n, w).replace(/^\d+ /, '')}` : plural(n, w),
+    past: false,
+  });
   const team: PalmaresItem[] = [
     ...c.titles
       .filter((x) => !x.past)
       .map((x) => ({ label: x.label, icon: 'trophy' as const, past: false }))
       .reverse(),
-    ...(c.titles.some((x) => x.past) ? [{ ...past(c.titles.filter((x) => x.past).length, 'titre'), icon: 'trophy' as const }] : []),
+    ...(c.titles.some((x) => x.past)
+      ? [
+          {
+            ...past(
+              c.titles.filter((x) => x.past).length,
+              'titre',
+              c.titles.some((x) => !x.past),
+            ),
+            icon: 'trophy' as const,
+          },
+        ]
+      : []),
   ];
   const solo: PalmaresItem[] = [
     ...c.awards
@@ -46,7 +62,18 @@ function Palmares({ c }: { c: Career }) {
       .reverse(),
     ...c.podiums.map((label) => ({ label, icon: 'podium' as const, past: false })),
     ...c.monthly.map((label) => ({ label, icon: 'ribbon' as const, past: false })),
-    ...(c.awards.some((x) => x.past) ? [{ ...past(c.awards.filter((x) => x.past).length, 'récompense'), icon: 'medal' as const }] : []),
+    ...(c.awards.some((x) => x.past)
+      ? [
+          {
+            ...past(
+              c.awards.filter((x) => x.past).length,
+              'récompense',
+              c.awards.some((x) => !x.past),
+            ),
+            icon: 'medal' as const,
+          },
+        ]
+      : []),
   ];
   if (!team.length && !solo.length) return null;
   const list = tab === 'equipe' ? team : solo;

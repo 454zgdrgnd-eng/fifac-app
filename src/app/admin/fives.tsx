@@ -1,16 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { FiveKindBadge } from '@/components/five-badge';
-import { Button, Card, Chips, DateField, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
+import { Button, Card, Chips, DateField, Field, Loading, Row, Screen, SectionTitle, T, type IconName } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { confirm, parseLocalDateTime, previewDateTime, toast, toLocalInput, useAdminGuard } from '@/hooks/use-admin';
 import { useLoad } from '@/hooks/use-load';
 import { backend } from '@/lib/backend';
 import { fmtPrice } from '@/lib/api';
 import { fiveStarted, fmtFiveDate, getFives } from '@/lib/fives';
+import { setArchived } from '@/lib/history';
 import type { Five, FiveRating } from '@/lib/types';
 
 /** Admin : créer un five (nombre de places au choix), l'ouvrir / le fermer, noter les joueurs après le five (FIFAC Manager). */
@@ -32,6 +33,9 @@ export default function AdminFives() {
   const scroll = useRef<ScrollViewInstance>(null);
 
   if (!ok) return <Loading />;
+  const live = (data ?? []).filter((f) => !f.archived_at);
+  const upcoming = live.filter((f) => !fiveStarted(f.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const past = live.filter((f) => fiveStarted(f.date)).sort((a, b) => b.date.localeCompare(a.date));
   const iso = parseLocalDateTime(date);
   const cap = parseInt(capacity, 10);
 
@@ -126,64 +130,105 @@ export default function AdminFives() {
         </Card>
       )}
 
-      {!!data?.length && <SectionTitle>Fives</SectionTitle>}
-      {!!data?.length && (
+      {/* À venir d'abord ; les fives passés restent ici jusqu'à ce qu'on les archive (ensuite : l'Historique) */}
+      {!!upcoming.length && <SectionTitle>À venir</SectionTitle>}
+      {upcoming.map((f) => (
+        <FiveRow key={f.id} f={f} onEdit={() => edit(f)} reload={reload} />
+      ))}
+      {!!past.length && <SectionTitle>Passés · à archiver</SectionTitle>}
+      {!!past.length && (
         <T variant="small" style={{ color: C.muted }}>
-          Après chaque five officiel, note les joueurs sur 10 : ces notes font les scores de FIFAC Manager. Les entraînements ne se notent
-          pas.
+          Note les joueurs des fives officiels, puis archive le five quand tout est payé : il part dans l&apos;Historique.
         </T>
       )}
-      {data?.map((f) => (
-        <Card key={f.id} chevron onPress={() => router.push(`/five/${f.id}`)}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <View style={{ gap: 4 }}>
-                <FiveKindBadge kind={f.kind} />
-                <T variant="h3" style={{ textTransform: 'capitalize' }}>
-                  {fmtFiveDate(f.date)}
-                </T>
-              </View>
-              <T variant="small" style={{ color: C.muted }}>
-                {[f.location, `${f.capacity} places`, fmtPrice(f.price) || 'gratuit', f.status === 'ferme' ? 'fermé' : 'ouvert']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </T>
-            </View>
-            <Pressable hitSlop={10} style={{ marginRight: S.lg }} onPress={() => edit(f)} accessibilityLabel="Modifier le five">
-              <Ionicons name="create-outline" size={20} color={C.gold} />
-            </Pressable>
-            <Pressable
-              hitSlop={10}
-              style={{ marginRight: S.lg }}
-              onPress={async () => {
-                await backend.update('fives', f.id, { status: f.status === 'ouvert' ? 'ferme' : 'ouvert' });
-                reload();
-              }}>
-              <Ionicons name={f.status === 'ouvert' ? 'lock-open-outline' : 'lock-closed'} size={20} color={C.gold} />
-            </Pressable>
-            <Pressable
-              hitSlop={10}
-              onPress={() =>
-                confirm('Supprimer ce five ?', 'Les inscriptions seront supprimées.', async () => {
-                  await backend.remove('fives', f.id);
-                  reload();
-                })
-              }>
-              <Ionicons name="trash-outline" size={20} color={C.live} />
-            </Pressable>
-          </Row>
-          {fiveStarted(f.date) && f.kind !== 'entrainement' && (
-            <View style={{ marginTop: S.md }}>
-              <Button
-                title={rated.has(f.id) ? 'Modifier les notes' : 'Noter les joueurs'}
-                icon="star-half-outline"
-                variant={rated.has(f.id) ? 'ghost' : 'gold'}
-                onPress={() => router.push(`/admin/notes/${f.id}`)}
-              />
-            </View>
-          )}
-        </Card>
+      {past.map((f) => (
+        <FiveRow key={f.id} f={f} past rated={rated.has(f.id)} onEdit={() => edit(f)} reload={reload} />
       ))}
+      {!upcoming.length && !past.length && !showForm && (
+        <T style={{ color: C.muted, textAlign: 'center' }}>Aucun five en cours. Les anciens sont dans l&apos;Historique.</T>
+      )}
+      <Button title="Historique" icon="archive-outline" variant="ghost" onPress={() => router.push('/admin/historique')} />
     </Screen>
+  );
+}
+
+/** Un five de la liste : les infos en entier, puis les actions sur une ligne à part (lisibles, pas serrées). */
+function FiveRow({ f, past, rated, onEdit, reload }: { f: Five; past?: boolean; rated?: boolean; onEdit: () => void; reload: () => void }) {
+  const open = f.status === 'ouvert';
+  const actions: { icon: IconName; label: string; color?: string; onPress: () => void }[] = [
+    { icon: 'create-outline', label: 'Modifier', onPress: onEdit },
+    past
+      ? {
+          icon: 'archive-outline',
+          label: 'Archiver',
+          onPress: () =>
+            confirm('Archiver ce five ?', "Il sort de la liste et des alertes, et reste dans l'Historique.", async () => {
+              await setArchived('five', f.id, true);
+              toast('Five archivé ✅', "Tu le retrouves dans l'Historique.");
+              reload();
+            }),
+        }
+      : {
+          icon: open ? 'lock-closed-outline' : 'lock-open-outline',
+          label: open ? 'Fermer' : 'Rouvrir',
+          onPress: async () => {
+            await backend.update('fives', f.id, { status: open ? 'ferme' : 'ouvert' });
+            reload();
+          },
+        },
+    {
+      icon: 'trash-outline',
+      label: 'Supprimer',
+      color: C.live,
+      onPress: () =>
+        confirm('Supprimer ce five ?', 'Les inscriptions seront supprimées.', async () => {
+          await backend.remove('fives', f.id);
+          reload();
+        }),
+    },
+  ];
+  return (
+    <Card chevron onPress={() => router.push(`/five/${f.id}`)} style={{ gap: S.sm }}>
+      <View style={{ gap: 4 }}>
+        <FiveKindBadge kind={f.kind} />
+        <T variant="h3" style={{ textTransform: 'capitalize' }}>
+          {fmtFiveDate(f.date)}
+        </T>
+        <T variant="small" style={{ color: C.muted }}>
+          {[
+            f.location,
+            `${f.capacity} places`,
+            fmtPrice(f.price) || 'gratuit',
+            past ? null : open ? 'inscriptions ouvertes' : 'inscriptions fermées',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </T>
+      </View>
+      {past && f.kind !== 'entrainement' && (
+        <Button
+          title={rated ? 'Modifier les notes' : 'Noter les joueurs'}
+          icon="star-half-outline"
+          variant={rated ? 'ghost' : 'gold'}
+          onPress={() => router.push(`/admin/notes/${f.id}`)}
+        />
+      )}
+      <Row style={{ borderTopWidth: 1, borderTopColor: C.border, paddingTop: S.sm, justifyContent: 'space-around' }}>
+        {actions.map((a) => (
+          <Pressable
+            key={a.label}
+            onPress={a.onPress}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8 },
+              pressed && { opacity: 0.6 },
+            ]}>
+            <Ionicons name={a.icon} size={17} color={a.color ?? C.gold} />
+            <Text style={{ color: a.color ?? C.gold, fontWeight: '700', fontSize: 14 }}>{a.label}</Text>
+          </Pressable>
+        ))}
+      </Row>
+    </Card>
   );
 }

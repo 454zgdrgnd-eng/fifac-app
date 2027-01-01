@@ -8,7 +8,7 @@ import { availableTabs, AwardsView, MatchesView, StandingsView, TeamsView } from
 import { Button, Card, Empty, Segmented, ErrorBox, Loading, Row, Screen, T } from '@/components/ui';
 import { C, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, fmtPrice, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
+import { fmtDate, fmtPrice, getMyRegistrations, getRegisteredNames, getTournamentBundle, isEightVsEight } from '@/lib/api';
 import { CompIcon } from '@/components/comp-icon';
 import { Face } from '@/components/face';
 import { getCallups } from '@/lib/callups';
@@ -23,11 +23,20 @@ export default function TournoiScreen() {
   const callups = useLoad(() => getCallups(id), [id]);
   const [picked, setTab] = useState<Tab | null>(null);
   const spots = useSpots(true); // recompté à chaque ouverture
+  const mine = useLoad(getMyRegistrations, []);
 
   if (loading && !b) return <Loading />;
   if (!b) return error ? <ErrorBox message={error} /> : <Empty title="Tournoi introuvable" />;
   const t = b.tournament;
   const reg = registrationState(t, spots);
+  // Mon inscription : joueur (dans les places) ou en liste d'attente (après les places)
+  const cap = t.capacity ?? null;
+  const myReg = mine.data?.find((r) => r.tournament_id === t.id) ?? null;
+  const myRank = spots?.get(t.id)?.myRank ?? null;
+  const waitNo = myReg && cap && myRank && myRank > cap ? myRank - cap : null;
+  const list = regs.data ?? [];
+  const players = cap ? list.slice(0, cap) : list;
+  const waiting = cap ? list.slice(cap) : [];
   // 8 contre 8 en draft : deux équipes, un match. Pas de poules ni de classement.
   const draft = isEightVsEight(t.name) && b.teams.length === 2;
   // Seulement les onglets qui ont des données (pas de « matchs non saisis » ni de classement vide)
@@ -38,7 +47,7 @@ export default function TournoiScreen() {
     classement: 'Classement',
     equipes: 'Équipes',
     recompenses: 'Récompenses',
-    inscrits: `Inscrits (${regs.data?.length ?? 0})`,
+    inscrits: `Inscrits (${players.length})`,
   };
 
   return (
@@ -69,12 +78,35 @@ export default function TournoiScreen() {
         )}
         {t.description && <T variant="small">{t.description}</T>}
         <RegistrationBadge t={t} spots={spots} />
-        {t.registrations_open && !t.selection && (
-          <Button
-            title={reg?.kind === 'full' ? "M'inscrire en liste d'attente" : t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}
-            icon={reg?.kind === 'full' ? 'lock-closed' : 'create-outline'}
-            onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
-          />
+        {myReg && !t.selection ? (
+          <>
+            <T style={{ fontWeight: '800', color: waitNo ? C.gold : C.green }}>
+              {waitNo ? `⏳ Liste d'attente : tu es n°${waitNo}` : '✅ Tu es inscrit'}
+            </T>
+            {!waitNo && !!t.price && !myReg.paid ? (
+              <Button
+                title={`Payer mon inscription · ${fmtPrice(t.price)}`}
+                icon="card-outline"
+                onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
+              />
+            ) : (
+              <Button
+                title="Voir mon inscription"
+                icon="document-text-outline"
+                variant="ghost"
+                onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
+              />
+            )}
+          </>
+        ) : (
+          t.registrations_open &&
+          !t.selection && (
+            <Button
+              title={reg?.kind === 'full' ? "M'inscrire en liste d'attente" : t.price ? `S'inscrire · ${fmtPrice(t.price)}` : "S'inscrire"}
+              icon={reg?.kind === 'full' ? 'lock-closed' : 'create-outline'}
+              onPress={() => router.push({ pathname: '/inscription', params: { t: t.id } })}
+            />
+          )
         )}
       </Card>
 
@@ -108,15 +140,34 @@ export default function TournoiScreen() {
           {tab === 'equipes' && <TeamsView b={b} />}
           {tab === 'recompenses' && <AwardsView b={b} />}
           {tab === 'inscrits' && (
-            <Card style={{ gap: 6 }}>
-              {regs.data?.map((r, i) => (
-                <Row key={i}>
-                  <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
-                  <Face name={r.full_name} size={26} />
-                  <T>{r.full_name}</T>
-                </Row>
-              ))}
-            </Card>
+            <>
+              <Card style={{ gap: 6 }}>
+                {players.map((r, i) => (
+                  <Row key={i}>
+                    <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
+                    <Face name={r.full_name} size={26} />
+                    <T>{r.full_name}</T>
+                  </Row>
+                ))}
+              </Card>
+              {waiting.length > 0 && (
+                <Card style={{ gap: 6 }}>
+                  <T variant="label" style={{ color: C.gold }}>
+                    ⏳ Liste d&apos;attente ({waiting.length})
+                  </T>
+                  <T variant="small" style={{ color: C.muted }}>
+                    Si un inscrit se désiste, le premier de la liste prend sa place.
+                  </T>
+                  {waiting.map((r, i) => (
+                    <Row key={i}>
+                      <Text style={{ color: C.faint, width: 22 }}>{i + 1}.</Text>
+                      <Face name={r.full_name} size={26} />
+                      <T style={{ color: C.muted }}>{r.full_name}</T>
+                    </Row>
+                  ))}
+                </Card>
+              )}
+            </>
           )}
         </>
       )}

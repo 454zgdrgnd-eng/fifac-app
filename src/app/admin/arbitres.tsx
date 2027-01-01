@@ -16,7 +16,7 @@ import type { Five } from '@/lib/types';
 /**
  * Président : désigner les arbitres.
  * · Compétition : ils tiennent les feuilles de match de cette compétition.
- * · Five officiel : ils tiennent la soirée de FIFAC League de ce five (équipes, matchs, buts).
+ * · Five officiel : une fois la soirée lancée par le Président, ils tiennent les matchs (démarrer, buts, terminer).
  */
 export default function AdminArbitres() {
   const ok = useAdminGuard();
@@ -51,7 +51,7 @@ export default function AdminArbitres() {
 
       {kind === 'fives' && (
         <>
-          <BlockTitle icon="football" title="Fives officiels" sub="L'arbitre tient la FIFAC League du soir : équipes, matchs, buts" />
+          <BlockTitle icon="football" title="Fives officiels" sub="Tu lances la soirée, l'arbitre tient les matchs : démarrer, buts, terminer" />
           {!data.fives.length && <Empty icon="football-outline" title="Aucun five officiel à venir" text="Crée-le d'abord dans Fives." />}
           {data.fives.map((f) => (
             <Card key={f.id} style={{ gap: S.md }}>

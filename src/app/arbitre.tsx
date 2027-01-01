@@ -60,9 +60,10 @@ export default function Arbitre() {
             {new Date(f.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}
           </T>
           <T variant="small" style={{ color: C.muted }}>
-            Tu tiens la soirée : équipes, matchs, buts, puis la clôture.
+            Le Président fait les équipes et lance la soirée. Ensuite, tu choisis ton match : tu le démarres, tu notes les buts, tu le
+            termines.
           </T>
-          <Button title="Tenir la FIFAC League" icon="play" onPress={() => router.push(`/ligue/${f.id}`)} />
+          <Button title="Ouvrir la FIFAC League" icon="play" onPress={() => router.push(`/ligue/${f.id}`)} />
         </Card>
       ))}
       {data.map((b) => {

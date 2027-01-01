@@ -12,7 +12,7 @@ import { Card, Row, T } from './ui';
 
 /**
  * Président : arbitres désignés pour une compétition ou pour un five officiel (accès retiré en les enlevant).
- * Compétition : feuilles de match. Five : la soirée de FIFAC League (équipes, matchs, buts).
+ * Compétition : feuilles de match. Five : les matchs de la soirée de FIFAC League, une fois lancée par le Président.
  */
 export function RefereesCard({ tournamentId, fiveId, bare }: { tournamentId?: string; fiveId?: string; bare?: boolean }) {
   const table = fiveId ? 'five_referees' : 'tournament_referees';

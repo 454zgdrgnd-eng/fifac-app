@@ -39,6 +39,8 @@ export default function LigueScreen() {
   if (!data) return <Empty title="Five introuvable" />;
   // Président, admins, et l'arbitre désigné pour ce five
   const staff = !!me.data?.isStaff || !!me.data?.refFives.includes(id);
+  // Faire les équipes et lancer la soirée : le Président seulement
+  const president = !!me.data?.isAdmin;
   const { b, league, matches } = data;
   const dateLabel = fmtFiveDate(b.five.date).split(' · ')[0];
 
@@ -65,8 +67,10 @@ export default function LigueScreen() {
           title="Les équipes ne sont pas encore faites"
           text="Elles seront faites sur place, au début du five."
         />
-        {staff && (
+        {president ? (
           <Button title="Faire les équipes" icon="shuffle" onPress={() => router.push({ pathname: '/admin/ligue/[id]', params: { id } })} />
+        ) : (
+          staff && <RefereeWait />
         )}
       </Screen>
     );
@@ -107,12 +111,14 @@ export default function LigueScreen() {
       {league.status === 'equipes' && (
         <>
           <T style={{ color: C.muted, textAlign: 'center' }}>Les équipes sont prêtes. Le programme démarre au coup d&apos;envoi.</T>
-          {staff && (
+          {president ? (
             <Button
               title="Modifier les équipes / lancer"
               icon="create-outline"
               onPress={() => router.push({ pathname: '/admin/ligue/[id]', params: { id } })}
             />
+          ) : (
+            staff && <RefereeWait />
           )}
         </>
       )}
@@ -388,6 +394,19 @@ function LiveMatch({
           </T>
         </>
       )}
+    </Card>
+  );
+}
+
+/** Arbitre (ou admin) avant le lancement : c'est le Président qui fait les équipes et lance la soirée. */
+function RefereeWait() {
+  return (
+    <Card style={{ gap: 6, alignItems: 'center' }}>
+      <Ionicons name="hourglass-outline" size={22} color={C.gold} />
+      <T style={{ fontWeight: '800', textAlign: 'center' }}>Le Président lance la soirée</T>
+      <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+        Dès que c&apos;est lancé, le programme apparaît ici : tu choisis ton match, tu le démarres, tu notes les buts et tu le termines.
+      </T>
     </Card>
   );
 }

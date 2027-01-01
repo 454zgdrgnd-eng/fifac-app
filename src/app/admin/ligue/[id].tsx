@@ -30,7 +30,8 @@ import {
 /** Président, admins et arbitre du five : faire les équipes de la soirée et lancer la FIFAC League. */
 export default function LigueEquipes() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ok = useAdminGuard('staff', id);
+  // Seul le Président fait les équipes et lance la soirée (les arbitres tiennent ensuite les matchs)
+  const ok = useAdminGuard('president');
   const { data } = useLoad(async () => {
     const [league, draft] = await Promise.all([getLeague(id), readDraft(id)]);
     return league ? { league, draft } : null;

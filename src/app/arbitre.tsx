@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,10 +12,12 @@ import { backend } from '@/lib/backend';
 import type { Five } from '@/lib/types';
 
 /**
- * Espace arbitre : d'abord LE match à arbitrer (en direct ou le prochain), puis les autres.
- * Les matchs terminés sont repliés, l'écran géant expliqué à part.
+ * Espace arbitre : d'abord la liste de ses événements (fives et compétitions) ; on en touche un
+ * et on ne voit plus que lui. Dans une compétition : LE match à arbitrer (en direct ou le prochain), puis les autres.
  */
 export default function Arbitre() {
+  // ?comp=… : une seule compétition
+  const { comp } = useLocalSearchParams<{ comp?: string }>();
   const {
     data: all,
     loading,
@@ -38,62 +40,20 @@ export default function Arbitre() {
   });
   const [showDone, setShowDone] = useState(false);
   if (loading && !all) return <Loading />;
-  const data = all?.bundles ?? [];
-  const fives = all?.fives ?? [];
-  if (!data.length && !fives.length)
+  const allComps = all?.bundles ?? [];
+  const allFives = all?.fives ?? [];
+  if (!allComps.length && !allFives.length)
     return (
       <Empty icon="flag-outline" title="Rien à arbitrer pour l'instant" text="Le Président te désignera pour un five ou une compétition." />
     );
+  // Plusieurs événements : on choisit d'abord lequel (on ne voit pas tout mélangé)
+  if (!comp && (allFives.length > 0 || allComps.length > 1))
+    return <EventList comps={allComps} fives={allFives} refreshing={refreshing} onRefresh={refresh} />;
+  const data = comp ? allComps.filter((b) => b.tournament.id === comp) : allComps;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
-      {/* Fives officiels : la soirée de FIFAC League */}
-      {fives.map((f) => (
-        <Card key={f.id} gold style={{ gap: S.md, borderWidth: 2 }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={styles.kicker}>FIFAC LEAGUE · FIVE OFFICIEL</Text>
-            <Ionicons name="football" size={18} color={C.gold} />
-          </Row>
-          <T variant="h3" style={{ textTransform: 'capitalize' }}>
-            {new Date(f.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-            {new Date(f.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}
-          </T>
-          <T variant="small" style={{ color: C.muted }}>
-            Le Président fait les équipes et lance la soirée. Ensuite, tu choisis ton match : tu le démarres, tu notes les buts, tu le
-            termines.
-          </T>
-          <Button title="Ouvrir la FIFAC League" icon="play" onPress={() => router.push(`/ligue/${f.id}`)} />
-        </Card>
-      ))}
-      {data.length > 0 && (
-        <>
-          <SectionTitle>Arbitrer un match de compétition</SectionTitle>
-          {/* Comment ça marche, en 3 temps (une seule fois pour toutes les compétitions) */}
-          <View style={styles.how}>
-            {[
-              ['play', "Coup d'envoi", 'Le chrono part tout seul.'],
-              ['football', 'Buts et cartons', 'Choisis ⚽ / 🟨 / 🟥 puis touche le joueur.'],
-              ['star', 'Fin du match', "Choisis l'homme du match."],
-            ].map(([icon, t, d], i) => (
-              <View key={t} style={styles.howItem}>
-                <View style={styles.howNum}>
-                  <Text style={styles.howNumText}>{i + 1}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Row style={{ gap: 6 }}>
-                    <Ionicons name={icon as 'play'} size={14} color={C.gold} />
-                    <T style={{ fontWeight: '800' }}>{t}</T>
-                  </Row>
-                  <T variant="small" style={{ color: C.muted }}>
-                    {d}
-                  </T>
-                </View>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
       {data.map((b) => {
         const byTime = [...b.matches].sort((x, y) => (x.kickoff ?? '').localeCompare(y.kickoff ?? ''));
         const live = byTime.filter((m) => m.status === 'en_direct');
@@ -188,6 +148,102 @@ export default function Arbitre() {
               </Card>
             )}
           </View>
+        );
+      })}
+      {data.length > 0 && (
+        <>
+          <SectionTitle>Comment arbitrer</SectionTitle>
+          {/* Comment ça marche, en 3 temps (une seule fois pour toutes les compétitions) */}
+          <View style={styles.how}>
+            {[
+              ['play', "Coup d'envoi", 'Le chrono part tout seul.'],
+              ['football', 'Buts et cartons', 'Choisis ⚽ / 🟨 / 🟥 puis touche le joueur.'],
+              ['star', 'Fin du match', "Choisis l'homme du match."],
+            ].map(([icon, t, d], i) => (
+              <View key={t} style={styles.howItem}>
+                <View style={styles.howNum}>
+                  <Text style={styles.howNumText}>{i + 1}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Row style={{ gap: 6 }}>
+                    <Ionicons name={icon as 'play'} size={14} color={C.gold} />
+                    <T style={{ fontWeight: '800' }}>{t}</T>
+                  </Row>
+                  <T variant="small" style={{ color: C.muted }}>
+                    {d}
+                  </T>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+type Bundle = NonNullable<Awaited<ReturnType<typeof getTournamentBundle>>>;
+
+/** La liste de ses événements : un five ouvre sa FIFAC League, une compétition ouvre ses matchs. */
+function EventList({
+  comps,
+  fives,
+  refreshing,
+  onRefresh,
+}: {
+  comps: Bundle[];
+  fives: Five[];
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <DemoBanner />
+      <T style={{ color: C.muted }}>Choisis l&apos;événement que tu arbitres.</T>
+      {fives.length > 0 && <SectionTitle>Fives officiels</SectionTitle>}
+      {fives.map((f) => (
+        <Card key={f.id} gold onPress={() => router.push(`/ligue/${f.id}`)} link="Ouvrir la FIFAC League" style={{ gap: 6 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Text style={styles.kicker}>FIFAC LEAGUE · FIVE OFFICIEL</Text>
+            <Ionicons name="football" size={18} color={C.gold} />
+          </Row>
+          <T variant="h3" style={{ textTransform: 'capitalize' }}>
+            {new Date(f.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+            {new Date(f.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            Le Président lance la soirée, puis tu tiens les matchs : démarrer, buts, terminer.
+          </T>
+        </Card>
+      ))}
+      {comps.length > 0 && <SectionTitle>Compétitions</SectionTitle>}
+      {comps.map((b) => {
+        const live = b.matches.filter((m) => m.status === 'en_direct').length;
+        const todo = b.matches.filter((m) => m.status === 'a_venir').length;
+        const status = live
+          ? `● ${live} match${live > 1 ? 's' : ''} en cours`
+          : todo
+            ? `${todo} match${todo > 1 ? 's' : ''} à arbitrer`
+            : b.matches.length
+              ? 'Tous les matchs sont arbitrés 🏁'
+              : 'Matchs pas encore programmés';
+        return (
+          <Card
+            key={b.tournament.id}
+            onPress={() => router.push({ pathname: '/arbitre', params: { comp: b.tournament.id } })}
+            link="Voir les matchs"
+            style={{ gap: 6 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text style={[styles.kicker, !!live && { color: C.live }]}>{status.toUpperCase()}</Text>
+              <Ionicons name="trophy-outline" size={18} color={C.gold} />
+            </Row>
+            <T variant="h3">{b.tournament.name}</T>
+            {!!b.tournament.date && (
+              <T variant="small" style={{ color: C.muted }}>
+                {fmtDate(b.tournament.date)}
+              </T>
+            )}
+          </Card>
         );
       })}
     </Screen>

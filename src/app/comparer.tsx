@@ -12,7 +12,6 @@ import { getSeason, type SeasonPlayer } from '@/lib/season';
 
 /** Deux joueurs face à face : leurs stats de la saison, ligne par ligne (le meilleur en or). */
 const LINES: { label: string; v: (p: SeasonPlayer) => number; fmt?: (n: number) => string }[] = [
-  { label: 'Matchs', v: (p) => p.matches },
   { label: 'Buts', v: (p) => p.goals },
   { label: 'Buts par match', v: (p) => (p.matches ? p.goals / p.matches : 0), fmt: (n) => n.toFixed(1) },
   { label: 'Hommes du match', v: (p) => p.motm },

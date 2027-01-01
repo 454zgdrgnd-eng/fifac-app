@@ -57,7 +57,6 @@ export const CATEGORIES: Cat[] = [
     who: (p) => p.isKeeper,
   },
   { key: 'motm', icon: 'medal', title: 'Hommes du match', unit: (n) => plural(n, 'fois', 'fois'), value: (p) => p.motm },
-  { key: 'matchs', icon: 'flame', title: 'Les plus assidus', unit: (n) => plural(n, 'match', 'matchs'), value: (p) => p.matches },
 ];
 
 /** Classement d'une catégorie : ex æquo au même rang (1, 2, 2, 4…). */
@@ -171,10 +170,9 @@ function Podium({ rows, unit }: { rows: { p: SeasonPlayer; rank: number; v: numb
 
 function MyStats({ me, players }: { me: SeasonPlayer; players: SeasonPlayer[] }) {
   const tiles: [string, number][] = [
-    ['Matchs', me.matches],
+    ['Titres', me.titles],
     ['Buts', me.goals],
     ['H. du match', me.motm],
-    ['Titres', me.titles],
   ];
   // Mes meilleures places dans le tableau d'honneur
   const places = CATEGORIES.map((c) => ({ c, r: rankOf(c, players).find((x) => x.p.key === me.key) }))

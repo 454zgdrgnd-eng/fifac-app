@@ -164,6 +164,8 @@ export default function AdminMatch() {
         },
       );
     }
+    setMode('but');
+    toast(mode === 'jaune' ? '🟨 Carton jaune' : '🟥 Carton rouge', `${p.name}${minute ? ` · ${minute}e` : ''}`);
     return act({ cards: [...cards, { player_id: p.id, color: mode === 'jaune' ? 'J' : 'R', minute }] });
   };
 
@@ -318,86 +320,124 @@ export default function AdminMatch() {
         </Row>
       </View>
 
-      {/* Joueurs : un appui = un but (ou un carton) */}
-      <View style={styles.modes}>
-        {(
-          [
-            ['but', '⚽ But'],
-            ['jaune', '🟨 Jaune'],
-            ['rouge', '🟥 Rouge'],
-          ] as const
-        ).map(([v, label]) => (
-          <Pressable
-            key={v}
-            onPress={() => {
-              setMode(v);
-              setCscFor(null);
-            }}
-            style={[styles.mode, mode === v && (v === 'but' ? styles.modeOn : v === 'jaune' ? styles.modeJ : styles.modeR)]}>
-            <Text style={[styles.modeText, mode === v && { color: v === 'rouge' ? '#fff' : C.bg }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <T variant="small" style={{ color: cscFor ? C.live : C.muted, textAlign: 'center' }}>
-        {cscFor
-          ? 'Touche le joueur qui a marqué contre son camp.'
-          : mode === 'but'
-            ? `Touche le buteur : le but s'ajoute${minute ? ` à la ${minute}e minute` : ''}.`
-            : `Touche le joueur qui prend un carton ${mode}.`}
-      </T>
-      <View style={styles.teams}>
-        {[home, away].map((t) =>
-          t ? (
-            <View key={t.id} style={{ flex: 1, gap: 6 }}>
-              <Row style={{ gap: 6 }}>
-                <TeamDot color={t.color} />
-                <Text style={styles.colTitle} numberOfLines={2}>
-                  {t.name}
-                </Text>
-              </Row>
-              {players
-                .filter((p) => p.team_id === t.id)
-                .map((p) => {
-                  const n = goalsOf(p.id);
-                  const pc = cardsOf(p.id);
-                  const dim = !!cscFor && cscFor !== t.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      disabled={dim}
-                      onPress={() => tapPlayer(p)}
-                      style={({ pressed }) => [
-                        styles.player,
-                        { borderLeftColor: t.color ?? C.gold },
-                        mode === 'jaune' && !cscFor && { borderColor: '#F2C230' },
-                        mode === 'rouge' && !cscFor && { borderColor: '#D0202E' },
-                        cscFor === t.id && { borderColor: C.live },
-                        dim && { opacity: 0.35 },
-                        pressed && { opacity: 0.6 },
-                      ]}>
-                      <Text style={styles.playerName} numberOfLines={2}>
-                        {p.name}
-                      </Text>
-                      {pc.map((c, i) => (
-                        <View key={i} style={[styles.card, { backgroundColor: c.color === 'J' ? '#F2C230' : '#D0202E' }]} />
-                      ))}
-                      {n > 0 && <Text style={styles.goalsBadge}>{n}</Text>}
-                    </Pressable>
-                  );
-                })}
-              {mode === 'but' && (
-                <Pressable
-                  onPress={() => setCscFor(cscFor === t.id ? null : t.id)}
-                  style={[styles.csc, cscFor === t.id && { borderColor: C.live }]}>
-                  <Text style={{ color: cscFor === t.id ? C.live : C.muted, fontWeight: '700', fontSize: 13 }}>
-                    {cscFor === t.id ? 'Annuler CSC' : 'CSC (contre son camp)'}
+      {/* Où j'en suis : avant, pendant, après le match, avec la consigne du moment */}
+      <PhaseGuide status={m.status} />
+
+      {/* Avant le coup d'envoi : les compositions, sans rien pouvoir toucher par erreur */}
+      {m.status === 'a_venir' && (
+        <View style={styles.teams}>
+          {[home, away].map((t) =>
+            t ? (
+              <View key={t.id} style={{ flex: 1, gap: 6 }}>
+                <Row style={{ gap: 6 }}>
+                  <TeamDot color={t.color} />
+                  <Text style={styles.colTitle} numberOfLines={2}>
+                    {t.name}
                   </Text>
-                </Pressable>
-              )}
-            </View>
-          ) : null,
-        )}
-      </View>
+                </Row>
+                {players
+                  .filter((p) => p.team_id === t.id)
+                  .map((p) => (
+                    <Text key={p.id} style={styles.lineup} numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                  ))}
+              </View>
+            ) : null,
+          )}
+        </View>
+      )}
+
+      {/* Pendant le match : un appui = un but (ou un carton) */}
+      {m.status === 'en_direct' && (
+        <>
+          <View style={styles.modes}>
+            {(
+              [
+                ['but', '⚽ But'],
+                ['jaune', '🟨 Jaune'],
+                ['rouge', '🟥 Rouge'],
+              ] as const
+            ).map(([v, label]) => (
+              <Pressable
+                key={v}
+                onPress={() => {
+                  setMode(v);
+                  setCscFor(null);
+                }}
+                style={[styles.mode, mode === v && (v === 'but' ? styles.modeOn : v === 'jaune' ? styles.modeJ : styles.modeR)]}>
+                <Text style={[styles.modeText, mode === v && { color: v === 'rouge' ? '#fff' : C.bg }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <T variant="small" style={{ color: cscFor ? C.live : C.muted, textAlign: 'center' }}>
+            {cscFor
+              ? 'Touche le joueur qui a marqué contre son camp.'
+              : mode === 'but'
+                ? `Touche le buteur : le but s'ajoute${minute ? ` à la ${minute}e minute` : ''}.`
+                : `Touche le joueur qui prend un carton ${mode}.`}
+          </T>
+          <View style={styles.teams}>
+            {[home, away].map((t) =>
+              t ? (
+                <View key={t.id} style={{ flex: 1, gap: 6 }}>
+                  <Row style={{ gap: 6 }}>
+                    <TeamDot color={t.color} />
+                    <Text style={styles.colTitle} numberOfLines={2}>
+                      {t.name}
+                    </Text>
+                  </Row>
+                  {players
+                    .filter((p) => p.team_id === t.id)
+                    .map((p) => {
+                      const n = goalsOf(p.id);
+                      const pc = cardsOf(p.id);
+                      const dim = !!cscFor && cscFor !== t.id;
+                      return (
+                        <Pressable
+                          key={p.id}
+                          disabled={dim}
+                          onPress={() => tapPlayer(p)}
+                          style={({ pressed }) => [
+                            styles.player,
+                            { borderLeftColor: t.color ?? C.gold },
+                            mode === 'jaune' && !cscFor && { borderColor: '#F2C230' },
+                            mode === 'rouge' && !cscFor && { borderColor: '#D0202E' },
+                            cscFor === t.id && { borderColor: C.live },
+                            dim && { opacity: 0.35 },
+                            pressed && { opacity: 0.6 },
+                          ]}>
+                          <Text style={styles.playerName} numberOfLines={2}>
+                            {p.name}
+                          </Text>
+                          {pc.map((c, i) => (
+                            <View key={i} style={[styles.card, { backgroundColor: c.color === 'J' ? '#F2C230' : '#D0202E' }]} />
+                          ))}
+                          {n > 0 && <Text style={styles.goalsBadge}>{n}</Text>}
+                        </Pressable>
+                      );
+                    })}
+                  {mode === 'but' && (
+                    <Pressable
+                      onPress={() => setCscFor(cscFor === t.id ? null : t.id)}
+                      style={[styles.csc, cscFor === t.id && { borderColor: C.live }]}>
+                      <Text style={{ color: cscFor === t.id ? C.live : C.muted, fontWeight: '700', fontSize: 13 }}>
+                        {cscFor === t.id ? 'Annuler CSC' : 'CSC (contre son camp)'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              ) : null,
+            )}
+          </View>
+        </>
+      )}
+
+      {m.status === 'termine' && (
+        <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+          Un but ou un carton oublié ? Touche « Rouvrir le match » en haut pour corriger.
+        </T>
+      )}
 
       {events.length > 0 && (
         <>
@@ -420,7 +460,8 @@ export default function AdminMatch() {
         </>
       )}
 
-      {knockout && m.home_score === m.away_score && m.status !== 'a_venir' && (
+      {/* Tirs au but : seulement une fois le temps réglementaire écoulé */}
+      {knockout && m.home_score === m.away_score && (m.status === 'termine' || (m.status === 'en_direct' && rem <= 0 && !halfTime)) && (
         <>
           <SectionTitle>Tirs au but</SectionTitle>
           <Card style={{ gap: S.sm }}>
@@ -444,60 +485,64 @@ export default function AdminMatch() {
         </>
       )}
 
-      <SectionTitle>{final ? 'MVP de la finale · vote des organisateurs' : "Homme du match (choix de l'arbitre)"}</SectionTitle>
-      {final && !isAdmin ? (
-        <Card>
-          <T style={{ color: C.muted }}>Le MVP de la finale est voté par les organisateurs de la FIFAC.</T>
-        </Card>
-      ) : (
-        <Card style={{ gap: S.md }}>
-          <T variant="small" style={{ color: C.muted }}>
-            {final
-              ? `Touche un joueur pour voter (1 voix par organisateur, modifiable). ${votes.length} vote${votes.length > 1 ? 's' : ''} pour l'instant.`
-              : "Touche le joueur choisi par l'arbitre."}
-          </T>
-          {ranked.map((p) => {
-            const on = m.motm_player_id === p.id;
-            const mine = final && votes.some((v) => v.voter_id === me.data?.userId && v.player_id === p.id);
-            const n = tally.get(p.id) ?? 0;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() =>
-                  run(() => (final ? castOrganizerVote(m.id, p.id) : backend.update('matches', m.id, { motm_player_id: on ? null : p.id })))
-                }
-                style={[styles.pick, (final ? mine : on) && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Row>
-                    {on && <Ionicons name="star" size={16} color={C.gold} />}
-                    <T style={{ fontWeight: on || mine ? '800' : '500' }}>{p.name}</T>
-                    {mine && (
-                      <T variant="small" style={{ color: C.gold }}>
-                        mon vote
-                      </T>
-                    )}
-                  </Row>
-                  {final && n > 0 && (
-                    <T variant="small" style={{ color: C.muted }}>
-                      {n} voix
-                    </T>
-                  )}
-                </Row>
-              </Pressable>
-            );
-          })}
-          {final && ranked[0] && (tally.get(ranked[0].id) ?? 0) > 0 && (
-            <Button
-              title={m.motm_player_id === ranked[0].id ? `MVP validé : ${ranked[0].name}` : `Valider le MVP : ${ranked[0].name}`}
-              icon="star"
-              variant={m.motm_player_id === ranked[0].id ? 'ghost' : 'gold'}
-              onPress={() => run(() => backend.update('matches', m.id, { motm_player_id: ranked[0].id }))}
-            />
+      {m.status === 'termine' && (
+        <>
+          <SectionTitle>{final ? 'MVP de la finale · vote des organisateurs' : "Homme du match (choix de l'arbitre)"}</SectionTitle>
+          {final && !isAdmin ? (
+            <Card>
+              <T style={{ color: C.muted }}>Le MVP de la finale est voté par les organisateurs de la FIFAC.</T>
+            </Card>
+          ) : (
+            <Card style={{ gap: S.md }}>
+              <T variant="small" style={{ color: C.muted }}>
+                {final
+                  ? `Touche un joueur pour voter (1 voix par organisateur, modifiable). ${votes.length} vote${votes.length > 1 ? 's' : ''} pour l'instant.`
+                  : "Touche le joueur choisi par l'arbitre."}
+              </T>
+              <View style={styles.motmGrid}>
+                {ranked.map((p) => {
+                  const on = m.motm_player_id === p.id;
+                  const mine = final && votes.some((v) => v.voter_id === me.data?.userId && v.player_id === p.id);
+                  const n = tally.get(p.id) ?? 0;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() =>
+                        run(() =>
+                          final ? castOrganizerVote(m.id, p.id) : backend.update('matches', m.id, { motm_player_id: on ? null : p.id }),
+                        )
+                      }
+                      style={[styles.pick, styles.motmTile, (final ? mine : on) && { borderColor: C.gold, backgroundColor: C.goldSoft }]}>
+                      <Row style={{ gap: 6 }}>
+                        {on && <Ionicons name="star" size={14} color={C.gold} />}
+                        <T style={{ fontWeight: on || mine ? '800' : '600', flex: 1 }} numberOfLines={1}>
+                          {p.name}
+                        </T>
+                      </Row>
+                      {(mine || (final && n > 0)) && (
+                        <T variant="small" style={{ color: C.gold }}>
+                          {mine ? 'mon vote' : ''}
+                          {final && n > 0 ? `${mine ? ' · ' : ''}${n} voix` : ''}
+                        </T>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {final && ranked[0] && (tally.get(ranked[0].id) ?? 0) > 0 && (
+                <Button
+                  title={m.motm_player_id === ranked[0].id ? `MVP validé : ${ranked[0].name}` : `Valider le MVP : ${ranked[0].name}`}
+                  icon="star"
+                  variant={m.motm_player_id === ranked[0].id ? 'ghost' : 'gold'}
+                  onPress={() => run(() => backend.update('matches', m.id, { motm_player_id: ranked[0].id }))}
+                />
+              )}
+            </Card>
           )}
-        </Card>
-      )}
 
-      <PrivatePicks matchId={m.id} players={ranked} />
+          <PrivatePicks matchId={m.id} players={ranked} />
+        </>
+      )}
 
       {isAdmin && (
         <Button
@@ -510,6 +555,40 @@ export default function AdminMatch() {
         />
       )}
     </Screen>
+  );
+}
+
+/** Les 3 temps de l'arbitre, avec la consigne du moment. */
+function PhaseGuide({ status }: { status: string }) {
+  const steps = [
+    { k: 'a_venir', label: 'Avant', tip: "Vérifie les équipes et la durée, puis appuie sur « Coup d'envoi ». Le chrono part tout seul." },
+    {
+      k: 'en_direct',
+      label: 'Pendant',
+      tip: 'Choisis ⚽ But, 🟨 ou 🟥, puis touche le joueur. Une erreur ? La croix dans la feuille de match annule.',
+    },
+    { k: 'termine', label: 'Après', tip: "Choisis l'homme du match. C'est tout, tout est déjà enregistré !" },
+  ];
+  const cur = Math.max(
+    0,
+    steps.findIndex((x) => x.k === status),
+  );
+  return (
+    <View style={styles.guide}>
+      <Row style={{ gap: 6 }}>
+        {steps.map((x, i) => (
+          <View key={x.k} style={[styles.guideStep, i === cur && styles.guideOn, i < cur && styles.guideDone]}>
+            <Text style={[styles.guideText, i === cur && { color: C.bg }]}>
+              {i < cur ? '✓ ' : `${i + 1}. `}
+              {x.label}
+            </Text>
+          </View>
+        ))}
+      </Row>
+      <T variant="small" style={{ color: C.text, textAlign: 'center' }}>
+        {steps[cur].tip}
+      </T>
+    </View>
   );
 }
 
@@ -616,6 +695,14 @@ const PAPER = '#F3EFE6';
 const GOLD = '#D8B25A';
 
 const styles = StyleSheet.create({
+  guide: { gap: S.sm, padding: S.md, borderRadius: R.md, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  guideStep: { flex: 1, paddingVertical: 6, borderRadius: 8, alignItems: 'center', backgroundColor: C.cardAlt },
+  guideOn: { backgroundColor: C.gold },
+  guideDone: { backgroundColor: C.goldSoft },
+  guideText: { color: C.muted, fontWeight: '800', fontSize: 13 },
+  lineup: { color: C.text, fontSize: 14, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: C.card },
+  motmGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  motmTile: { width: '48.5%' },
   syncBar: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -280,12 +280,6 @@ function Dashboard() {
         <ListRow icon="create" title="Inscriptions et paiements" onPress={go('/admin/inscriptions')} />
         <ListRow icon="megaphone" title="Convocations" subtitle="Sélection Euro 2027…" onPress={go('/admin/convocations')} />
         <ListRow icon="flag" title="Arbitres et écran géant" onPress={go('/admin/arbitres')} />
-        <ListRow
-          icon="flask"
-          title="Tester le mode arbitre"
-          subtitle="Simulation, sans rien enregistrer"
-          onPress={go('/admin/test-arbitre')}
-        />
         <ListRow icon="archive" title="Historique" subtitle="Fives et compétitions passés" onPress={go('/admin/historique')} />
       </ListGroup>
 

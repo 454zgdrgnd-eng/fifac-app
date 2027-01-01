@@ -29,7 +29,9 @@ import { success } from '@/lib/haptics';
 
 /** Un pari : on choisit, on valide (définitif). Le président ferme les paris et donne la bonne réponse. */
 export default function Pari() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // next : les pronos suivants à jouer d'affilée (« Jouer les 3 pronos »), séparés par des virgules
+  const { id, next, step, total } = useLocalSearchParams<{ id: string; next?: string; step?: string; total?: string }>();
+  const queue = (next ?? '').split(',').filter(Boolean);
   const { data, loading, reload } = useLoad(() => getBet(id), [id]);
   // Joueurs proposés : ceux de la compétition, du five ou de la saison concernés
   const players = useLoad(async () => {
@@ -40,6 +42,7 @@ export default function Pari() {
   const [picks, setPicks] = useState<string[]>([]);
   const [answer, setAnswer] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
   if ((loading && !data) || !players.data) return <Loading />;
   const v = data?.view;
   if (!v) return <Empty icon="help-circle-outline" title="Prono introuvable" text="Il a peut-être été supprimé." />;
@@ -50,13 +53,26 @@ export default function Pari() {
   const admin = !!me.data?.isStaff;
   const right = new Set((bet.answer ?? []).map(label));
 
+  const chosenLabel = picks.map(label).join(', ');
+  const gain = picks.reduce((n, p) => n + pointsFor(bet, p, data.careers), 0);
+  const canPlay = !mine && open && !!me.data?.profile;
   const validate = () =>
-    confirm('Valider ton prono ?', 'Une fois validé, tu ne pourras plus le changer.', async () => {
+    confirm('Valider ton prono ?', `${chosenLabel}\nUne fois validé, tu ne pourras plus le changer.`, async () => {
       setBusy(true);
       try {
         await placeBet(bet, picks);
         success();
-        reload();
+        if (queue.length) {
+          // Prono suivant, sans repasser par la liste
+          const n = Number(step ?? 1) + 1;
+          router.replace({
+            pathname: '/jeux/pari/[id]',
+            params: { id: queue[0], next: queue.slice(1).join(','), step: String(n), total: total ?? '' },
+          });
+        } else if (step) {
+          toast('Tous tes pronos sont validés ✅', 'Rendez-vous au résultat pour tes points.');
+          router.back();
+        } else reload();
       } catch (e) {
         toast('Oups', e instanceof Error ? e.message : String(e));
       } finally {
@@ -74,8 +90,36 @@ export default function Pari() {
   };
 
   return (
-    <Screen refreshing={false} onRefresh={reload}>
-      <Stack.Screen options={{ title: tpl.label }} />
+    <Screen
+      refreshing={false}
+      onRefresh={reload}
+      footer={
+        canPlay ? (
+          <>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T variant="small" style={{ color: picks.length ? C.text : C.muted, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                {picks.length ? chosenLabel : isPlayers ? 'Touche un joueur pour le choisir' : 'Touche ta réponse'}
+              </T>
+              <T variant="small" style={{ color: C.gold, fontWeight: '900' }}>
+                {bet.pick_count > 1 ? `${picks.length}/${bet.pick_count}` : picks.length ? `+${gain} pts` : ''}
+              </T>
+            </Row>
+            <Button
+              title={queue.length ? 'Valider et prono suivant' : 'Valider mon prono'}
+              icon="checkmark-circle"
+              onPress={validate}
+              loading={busy}
+              disabled={picks.length !== bet.pick_count}
+            />
+          </>
+        ) : undefined
+      }>
+      <Stack.Screen options={{ title: step && total ? `Prono ${step} sur ${total}` : tpl.label }} />
+      {!!step && !!total && (
+        <View style={styles.progress}>
+          <View style={[styles.progressFill, { width: `${(Number(step) / Number(total)) * 100}%` }]} />
+        </View>
+      )}
       <Card gold style={{ gap: S.sm, alignItems: 'center' }}>
         <View style={styles.icon}>
           <Ionicons name={tpl.icon as IconName} size={26} color={C.bg} />
@@ -89,10 +133,12 @@ export default function Pari() {
             ? 'Résultat donné'
             : open
               ? bet.closes_at
-                ? `Pronos ouverts jusqu'au ${fmtDate(bet.closes_at, true)}`
+                ? `Ferme le ${fmtDate(bet.closes_at, true)}`
                 : 'Pronos ouverts'
               : 'Pronos fermés · résultat à venir'}
-          {` · ${v.players} prono${v.players > 1 ? 's' : ''}`}
+        </T>
+        <T variant="small" style={{ color: C.faint, textAlign: 'center' }}>
+          {v.players ? `${v.players} membre${v.players > 1 ? 's ont' : ' a'} déjà joué` : 'Sois le premier à jouer'}
         </T>
       </Card>
 
@@ -132,12 +178,15 @@ export default function Pari() {
         </>
       ) : open ? (
         <>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <SectionTitle>{isPlayers ? (bet.pick_count > 1 ? 'Tes joueurs' : 'Ton joueur') : 'Ta réponse'}</SectionTitle>
-            <T variant="small" style={{ color: picks.length === bet.pick_count ? C.gold : C.muted, fontWeight: '800' }}>
-              {picks.length} / {bet.pick_count}
-            </T>
-          </Row>
+          <SectionTitle>
+            {isPlayers
+              ? bet.pick_count > 1
+                ? `Choisis tes ${bet.pick_count} joueurs`
+                : 'Choisis ton joueur'
+              : bet.pick_count > 1
+                ? `Choisis ${bet.pick_count} réponses`
+                : 'Choisis ta réponse'}
+          </SectionTitle>
           {!me.data?.profile ? (
             <Button title="Connecte-toi pour jouer" icon="person-circle-outline" onPress={() => router.push('/profil')} />
           ) : (
@@ -150,18 +199,6 @@ export default function Pari() {
                 max={bet.pick_count}
                 pointsOf={(p) => pointsFor(bet, p, data.careers)}
               />
-              {picks.length > 0 && (
-                <T variant="small" style={{ color: C.gold, textAlign: 'center' }}>
-                  Si tout est bon : +{picks.reduce((n, p) => n + pointsFor(bet, p, data.careers), 0)} pts
-                </T>
-              )}
-              <Button
-                title="Valider mon prono (définitif)"
-                icon="lock-closed"
-                onPress={validate}
-                loading={busy}
-                disabled={picks.length !== bet.pick_count}
-              />
             </>
           )}
         </>
@@ -170,7 +207,10 @@ export default function Pari() {
       )}
 
       {/* Président */}
-      {admin && (
+      {admin && !showAdmin && (
+        <Button title="Réglages du président" icon="settings-outline" variant="ghost" onPress={() => setShowAdmin(true)} />
+      )}
+      {admin && showAdmin && (
         <>
           <SectionTitle>Président</SectionTitle>
           <Card style={{ gap: S.md }}>
@@ -300,6 +340,8 @@ function Pick({ name, id, state, pts }: { name: string; id: string | null; state
 
 const styles = StyleSheet.create({
   icon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+  progress: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: C.gold },
   pts: { fontSize: 18, fontWeight: '900' },
   pickPts: { color: C.gold, fontWeight: '900', fontSize: 14, fontVariant: ['tabular-nums'] },
 });

@@ -37,8 +37,11 @@ export function Screen({
   topInset = false,
   contentStyle,
   scrollRef,
+  footer,
 }: {
   children: ReactNode;
+  /** Barre fixe en bas de l'écran (ex. « Valider mon prono ») : toujours visible, même en faisant défiler. */
+  footer?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   topInset?: boolean;
@@ -89,6 +92,11 @@ export function Screen({
         <OfflineBanner />
         {children}
       </ScrollView>
+      {!!footer && (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, S.md) }]}>
+          <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', gap: S.sm }}>{footer}</View>
+        </View>
+      )}
     </View>
   );
 }
@@ -598,6 +606,13 @@ const styles = StyleSheet.create({
   serif: { fontFamily: Fonts.serif, fontSize: 17, lineHeight: 27 },
   card: { backgroundColor: C.glass, borderRadius: R.md, padding: S.lg, borderWidth: 1, borderColor: C.border, gap: S.sm },
   cardGold: { borderColor: C.gold, backgroundColor: C.goldCard },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
+    backgroundColor: C.bg,
+    paddingHorizontal: S.lg,
+    paddingTop: S.md,
+  },
   cardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginTop: 2 },
   cardLinkText: { color: C.gold, fontSize: 14, fontWeight: '800' },
   cardLinkArrow: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },

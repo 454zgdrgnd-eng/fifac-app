@@ -57,56 +57,82 @@ export function BetPicker({
 
   const nq = normName(q);
   const chosen = value.map((id) => players.find((p) => p.id === id)).filter(Boolean) as PlayerChoice[];
-  const list = players.filter((p) => !value.includes(p.id) && (!nq || normName(`${p.name} ${p.nick ?? ''}`).includes(nq)));
+  const full = max != null && max > 1 && value.length >= max;
+  const list = players.filter((p) => !nq || normName(`${p.name} ${p.nick ?? ''}`).includes(nq));
+  const first = (n: string) => n.split(' ')[0];
+  const rest = (n: string) => n.split(' ').slice(1).join(' ');
 
   return (
-    <View style={{ gap: S.sm }}>
-      {!!chosen.length && (
-        <View style={styles.chosen}>
-          {chosen.map((p) => (
-            <Pressable key={p.id} onPress={() => toggle(p.id)} style={styles.chip}>
-              <Face name={p.name} id={p.id} size={22} />
-              <Text style={styles.chipText} numberOfLines={1}>
-                {p.name}
-                {pointsOf ? ` · +${pointsOf(p.id)}` : ''}
-              </Text>
-              <Ionicons name="close" size={14} color={C.bg} />
-            </Pressable>
-          ))}
+    <View style={{ gap: S.md }}>
+      {/* Plusieurs joueurs à choisir (équipe de la semaine…) : les places se remplissent */}
+      {max != null && max > 1 && (
+        <View style={styles.slots}>
+          {Array.from({ length: max }, (_, i) => {
+            const p = chosen[i];
+            return p ? (
+              <Pressable key={p.id} onPress={() => toggle(p.id)} style={styles.slot} accessibilityLabel={`Retirer ${p.name}`}>
+                <View style={styles.slotRing}>
+                  <Face name={p.name} id={p.id} size={44} />
+                </View>
+                <Text style={styles.slotName} numberOfLines={1}>
+                  {first(p.name)}
+                </Text>
+              </Pressable>
+            ) : (
+              <View key={`empty-${i}`} style={styles.slot}>
+                <View style={[styles.slotRing, styles.slotEmpty]}>
+                  <Text style={styles.slotNum}>{i + 1}</Text>
+                </View>
+                <Text style={[styles.slotName, { color: C.faint }]}>—</Text>
+              </View>
+            );
+          })}
         </View>
       )}
-      <TextInput
-        value={q}
-        onChangeText={setQ}
-        placeholder="Chercher un joueur"
-        placeholderTextColor={C.faint}
-        style={styles.search}
-        autoCorrect={false}
-      />
-      <View style={styles.list}>
-        {list.slice(0, 40).map((p) => (
-          <Pressable key={p.id} onPress={() => toggle(p.id)} style={styles.row} disabled={max != null && max > 1 && value.length >= max}>
-            <Face name={p.name} id={p.id} size={34} />
-            <View style={{ flex: 1 }}>
-              <T style={{ fontWeight: '700' }} numberOfLines={1}>
-                {p.name}
-              </T>
-              {!!p.nick && (
-                <T variant="small" style={{ color: C.faint }} numberOfLines={1}>
-                  {p.nick}
-                </T>
-              )}
-            </View>
-            {!!pointsOf && <Text style={styles.pts}>+{pointsOf(p.id)} pts</Text>}
-            <Ionicons name="add-circle-outline" size={22} color={max != null && max > 1 && value.length >= max ? C.faint : C.gold} />
-          </Pressable>
-        ))}
-        {!list.length && (
-          <Row style={{ justifyContent: 'center', padding: S.md }}>
-            <T style={{ color: C.muted }}>Aucun joueur trouvé</T>
-          </Row>
-        )}
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color={C.faint} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Chercher un joueur"
+          placeholderTextColor={C.faint}
+          style={styles.search}
+          autoCorrect={false}
+        />
       </View>
+      <View style={styles.grid}>
+        {list.slice(0, 60).map((p) => {
+          const on = value.includes(p.id);
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => toggle(p.id)}
+              disabled={!on && full}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.tile, on && styles.tileOn, !on && full && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
+              {on && (
+                <View style={styles.check}>
+                  <Ionicons name="checkmark" size={14} color={C.bg} />
+                </View>
+              )}
+              <Face name={p.name} id={p.id} size={52} />
+              <Text style={[styles.tileName, on && { color: C.gold }]} numberOfLines={1}>
+                {first(p.name)}
+              </Text>
+              <Text style={styles.tileLast} numberOfLines={1}>
+                {rest(p.name) || p.nick || ' '}
+              </Text>
+              {!!pointsOf && <Text style={styles.tilePts}>+{pointsOf(p.id)} pts</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+      {!list.length && (
+        <Row style={{ justifyContent: 'center', padding: S.md }}>
+          <T style={{ color: C.muted }}>Aucun joueur trouvé</T>
+        </Row>
+      )}
     </View>
   );
 }
@@ -120,12 +146,73 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     borderRadius: R.sm,
     padding: S.md,
+    minHeight: 56,
     backgroundColor: C.card,
   },
-  optOn: { borderColor: C.gold, backgroundColor: C.goldSoft },
+  optOn: { borderColor: C.gold, borderWidth: 2, backgroundColor: C.goldSoft },
   optText: { color: C.text, fontSize: 16, flex: 1 },
   pts: { color: C.gold, fontWeight: '900', fontSize: 13, fontVariant: ['tabular-nums'] },
-  chosen: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  slots: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: S.md,
+  },
+  slot: { alignItems: 'center', gap: 4, width: 56 },
+  slotRing: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: C.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  slotEmpty: { borderStyle: 'dashed', borderColor: C.faint },
+  slotNum: { color: C.faint, fontWeight: '900', fontSize: 16 },
+  slotName: { color: C.text, fontSize: 11, fontWeight: '700' },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.sm,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: R.md,
+    paddingHorizontal: S.md,
+    backgroundColor: C.cardAlt,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  tile: {
+    width: '31.5%',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: S.md,
+    paddingHorizontal: 4,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+  },
+  tileOn: { borderColor: C.gold, borderWidth: 2, backgroundColor: C.goldSoft },
+  tileName: { color: C.text, fontWeight: '800', fontSize: 14, marginTop: 4 },
+  tileLast: { color: C.muted, fontSize: 11 },
+  tilePts: { color: C.gold, fontWeight: '900', fontSize: 12, marginTop: 2 },
+  check: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: C.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -138,16 +225,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   chipText: { color: C.bg, fontWeight: '800', fontSize: 13, flexShrink: 1 },
-  search: {
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: R.sm,
-    paddingHorizontal: S.md,
-    paddingVertical: 10,
-    color: C.text,
-    backgroundColor: C.cardAlt,
-    fontSize: 16,
-  },
+  search: { flex: 1, paddingVertical: 12, color: C.text, fontSize: 16 },
   list: { borderRadius: R.sm, borderWidth: 1, borderColor: C.border, overflow: 'hidden', backgroundColor: C.card },
   row: {
     flexDirection: 'row',

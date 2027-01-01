@@ -82,27 +82,65 @@ export default function Pronos() {
             />
           )}
           {groups.map(({ group, items }) => {
-            const left = items.filter((b) => !b.mine).length;
+            const todo = items.filter((b) => !b.mine);
+            const done = items.length - todo.length;
+            // « Jouer les 3 pronos » : on les enchaîne, sans repasser par la liste
+            const play = () =>
+              router.push({
+                pathname: '/jeux/pari/[id]',
+                params: {
+                  id: todo[0].bet.id,
+                  next: todo
+                    .slice(1)
+                    .map((b) => b.bet.id)
+                    .join(','),
+                  step: '1',
+                  total: String(todo.length),
+                },
+              });
+            const maxPts = (b: BetView) => b.bet.points * Math.max(1, b.bet.pick_count);
             return (
-              <Card
-                key={group.key}
-                gold={left > 0}
-                onPress={() => router.push({ pathname: '/jeux/paris/[group]', params: { group: group.key } })}
-                link={left ? 'Jouer' : 'Voir mes pronos'}
-                style={{ gap: S.sm }}>
+              <Card key={group.key} gold={todo.length > 0} style={{ gap: S.md }}>
                 <Row style={{ gap: S.md }}>
                   <View style={styles.betIcon}>
                     <Ionicons name={group.icon as IconName} size={20} color={C.bg} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <T style={{ fontWeight: '900' }} numberOfLines={2}>
-                      {group.title}
+                      {group.title.replace(/^Pronos · /, '')}
                     </T>
-                    <T variant="small" style={{ color: left ? C.gold : C.green }}>
-                      {items.length} prono{items.length > 1 ? 's' : ''} · {left ? `${left} à jouer` : 'tout est joué ✓'}
+                    <T variant="small" style={{ color: todo.length ? C.gold : C.green, fontWeight: '700' }}>
+                      {todo.length ? `${done}/${items.length} joués` : 'Tout est joué ✓'}
                     </T>
                   </View>
                 </Row>
+                <View style={styles.bar}>
+                  <View style={[styles.barFill, { width: `${(done / items.length) * 100}%` }]} />
+                </View>
+                {/* Chaque question : touche pour jouer (ou revoir ton prono) */}
+                <View>
+                  {items.map((b, i) => (
+                    <Pressable
+                      key={b.bet.id}
+                      onPress={() => router.push({ pathname: '/jeux/pari/[id]', params: { id: b.bet.id } })}
+                      style={({ pressed }) => [styles.q, i > 0 && styles.qLine, pressed && { opacity: 0.6 }]}>
+                      <Ionicons name={b.mine ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={b.mine ? C.green : C.gold} />
+                      <T style={{ flex: 1, fontWeight: b.mine ? '600' : '800', color: b.mine ? C.muted : C.text }} numberOfLines={2}>
+                        {b.bet.title}
+                      </T>
+                      <Text style={styles.qPts}>{b.mine ? 'Joué' : `+${maxPts(b)}`}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={C.faint} />
+                    </Pressable>
+                  ))}
+                </View>
+                {!!todo.length && (
+                  <Button title={todo.length > 1 ? `Jouer les ${todo.length} pronos` : 'Jouer ce prono'} icon="play" onPress={play} />
+                )}
+                {!!items[0]?.bet.closes_at && (
+                  <T variant="small" style={{ color: C.muted, textAlign: 'center' }}>
+                    Ferme le {fmtDate(items[0].bet.closes_at, true)}
+                  </T>
+                )}
               </Card>
             );
           })}
@@ -417,5 +455,10 @@ const styles = StyleSheet.create({
   pts: { fontSize: 20, fontWeight: '900' },
   rank: { color: C.muted, width: 24, fontWeight: '800' },
   nick: { color: C.faint, fontWeight: '600', fontSize: 12 },
+  bar: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: C.gold },
+  q: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 10 },
+  qLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  qPts: { color: C.gold, fontWeight: '900', fontSize: 13 },
   betIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
 });

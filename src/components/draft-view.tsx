@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { C, S } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { getCareersCached } from '@/lib/career';
 import { normName } from '@/lib/names';
 import type { TournamentBundle } from '@/lib/api';
 import type { Player, Team } from '@/lib/types';
@@ -26,7 +28,13 @@ export function DraftView({ b }: { b: TournamentBundle }) {
   const [tab, setTab] = useState(teams[0]?.id ?? '');
   const played = b.matches.filter((m) => m.status !== 'a_venir');
   const team = teams.find((t) => t.id === tab) ?? teams[0];
-  const ps = b.players.filter((p) => p.team_id === team.id);
+  // Poste du joueur dans l'équipe ; s'il n'a pas été précisé, celui de sa carte FIFAC
+  const careers = useLoad(getCareersCached);
+  const cardPos = (p: Player) =>
+    careers.data?.find((c) => (p.profile_id ? c.profile.id === p.profile_id : normName(c.cardName) === normName(p.name)))?.position ?? null;
+  const ps = b.players
+    .filter((p) => p.team_id === team.id)
+    .map((p) => ({ ...p, position: p.position ?? (cardPos(p) as Player['position']) }));
   return (
     <>
       {played.map((m) => (
@@ -48,7 +56,7 @@ export function DraftView({ b }: { b: TournamentBundle }) {
           if (!line.length) return null;
           return <Line key={l.pos} label={l.label} players={line} />;
         })}
-        {ps.some((p) => !p.position) && <Line label="Banc" players={ps.filter((p) => !p.position)} muted />}
+        {ps.some((p) => !p.position) && <Line label="Poste non précisé" players={ps.filter((p) => !p.position)} muted />}
         {!ps.length && (
           <T variant="small" style={{ color: C.muted }}>
             Équipe à venir

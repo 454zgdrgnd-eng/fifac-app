@@ -11,11 +11,24 @@ import { backend } from '@/lib/backend';
 import { birthdayLabel } from '@/lib/birthday';
 import { getCareersCached } from '@/lib/career';
 import type { FiveBundle } from '@/lib/fives';
-import type { FiveLeague } from '@/lib/ligue';
-import { getLeague, getMyLeagues } from '@/lib/manager';
+import { getLeague, type FiveLeague } from '@/lib/ligue';
+import { CARD_KINDS, type CardKind } from '@/lib/cards';
 import { monthLabel } from '@/lib/player-photo';
 import { daysToReprise, repriseLabel, type Treve } from '@/lib/treve';
-import type { Five, FiveRating, Goal, Match, MonthlyAward, Photo, PhotoLike, Player, Profile, Tournament, WeeklyTeam } from '@/lib/types';
+import type {
+  Bet,
+  Five,
+  FiveRating,
+  Goal,
+  Match,
+  MonthlyAward,
+  Photo,
+  PhotoLike,
+  Player,
+  Profile,
+  Tournament,
+  WeeklyTeam,
+} from '@/lib/types';
 
 import { CompIcon } from './comp-icon';
 import { Face } from './face';
@@ -265,45 +278,136 @@ export function TitleHolders() {
 
 type Item = { key: string; emoji: string; text: string; sub?: string; thumb?: string | null; go: () => void };
 
+/** Pas plus de lignes que ça : on garde les plus importantes (ordre ci-dessous). */
+const WEEK_MAX = 6;
+
 async function getWeek(): Promise<Item[]> {
   const since = new Date(Date.now() - WEEK).toISOString();
-  const [photos, likes, profiles, fives, ratings, matches, goals, players, tournaments, leagues] = await Promise.all([
-    backend.list<Photo>('photos', { order: { column: 'created_at', ascending: false }, limit: 60 }).catch(() => [] as Photo[]),
-    backend.list<PhotoLike>('photo_likes', { columns: 'photo_id,user_id' }).catch(() => [] as PhotoLike[]),
-    backend.list<Profile>('profiles').catch(() => [] as Profile[]),
-    backend.list<Five>('fives', { order: { column: 'date', ascending: false }, limit: 20 }).catch(() => [] as Five[]),
-    backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
-    backend.list<Match>('matches').catch(() => [] as Match[]),
-    backend.list<Goal>('goals').catch(() => [] as Goal[]),
-    backend.list<Player>('players', { columns: 'id,name,profile_id' }).catch(() => [] as Player[]),
-    backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
-    getMyLeagues().catch(() => null),
-  ]);
-  const [soirees, myId] = await Promise.all([
-    backend.list<FiveLeague>('five_leagues').catch(() => [] as FiveLeague[]),
-    backend.userId().catch(() => null),
-  ]);
+  const [photos, likes, profiles, fives, ratings, matches, goals, players, tournaments, soirees, myId, bets, broadcasts, cards, signups] =
+    await Promise.all([
+      backend.list<Photo>('photos', { order: { column: 'created_at', ascending: false }, limit: 60 }).catch(() => [] as Photo[]),
+      backend.list<PhotoLike>('photo_likes', { columns: 'photo_id,user_id' }).catch(() => [] as PhotoLike[]),
+      backend.list<Profile>('profiles').catch(() => [] as Profile[]),
+      backend.list<Five>('fives', { order: { column: 'date', ascending: false }, limit: 20 }).catch(() => [] as Five[]),
+      backend.list<FiveRating>('five_ratings').catch(() => [] as FiveRating[]),
+      backend.list<Match>('matches').catch(() => [] as Match[]),
+      backend.list<Goal>('goals').catch(() => [] as Goal[]),
+      backend.list<Player>('players', { columns: 'id,name,profile_id' }).catch(() => [] as Player[]),
+      backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
+      backend.list<FiveLeague>('five_leagues').catch(() => [] as FiveLeague[]),
+      backend.userId().catch(() => null),
+      backend.list<Bet>('bets', { eq: { status: 'ouvert' } }).catch(() => [] as Bet[]),
+      backend
+        .list<{ id: string; title: string; body: string; url: string | null; created_at: string; user_id: string | null }>(
+          'notifications',
+          {
+            order: { column: 'created_at', ascending: false },
+            limit: 30,
+          },
+        )
+        .then((r) => r.filter((n) => !n.user_id))
+        .catch(() => []),
+      backend
+        .list<{ id: string; kind: CardKind; player_key: string; player_name: string; revealed_at: string | null }>('card_awards', {
+          eq: { status: 'revealed' },
+        })
+        .catch(() => []),
+      backend.list<{ five_id: string }>('five_signups', { columns: 'five_id' }).catch(() => [] as { five_id: string }[]),
+    ]);
 
   const nameOf = (id: string | null | undefined) => profiles.find((p) => p.id === id)?.pseudo ?? 'Un joueur';
+  const dayOf = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long' });
+  const openProfile = (id: string) => () => router.push({ pathname: '/joueur/[id]', params: { id } });
+  // Rangé par importance : on coupe à WEEK_MAX
   const items: Item[] = [];
+  const upcoming = fives
+    .filter((f) => new Date(f.date).getTime() > Date.now() - 3 * 3600_000 && !f.archived_at)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   // ⚽ Les équipes du prochain five officiel sont faites (et la mienne, si j'y suis)
-  const soon5 = fives
-    .filter((f) => f.kind !== 'entrainement' && new Date(f.date).getTime() > Date.now() - 3 * 3600_000)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const soon5 = upcoming
+    .filter((f) => f.kind !== 'entrainement')
     .find((f) => soirees.some((l) => l.id === f.id && l.status !== 'fini' && l.teams.some((t) => t.players.length)));
   if (soon5) {
     const teams = soirees.find((l) => l.id === soon5.id)!.teams;
     const mine = myId ? teams.find((t) => t.players.some((p) => p.u === myId)) : undefined;
-    const day = new Date(soon5.date).toLocaleDateString('fr-FR', { weekday: 'long' });
     items.push({
       key: `teams-${soon5.id}`,
       emoji: '⚽',
-      text: `Les équipes du five de ${day} sont faites`,
+      text: `Les équipes de ${dayOf(soon5.date)} sont faites`,
       sub: mine ? `Tu joues chez les ${mine.name}` : `${teams.length} équipes · découvre-les`,
       go: () => router.push({ pathname: '/ligue/[id]', params: { id: soon5.id } }),
     });
   }
+
+  // 🏆 Le vainqueur de la dernière soirée FIFAC League (avec son meilleur buteur)
+  const lastNight = fives.find((f) => f.date >= since && soirees.some((l) => l.id === f.id && l.status === 'fini'));
+  if (lastNight) {
+    const night = await getLeague(lastNight.id).catch(() => null);
+    const win = night?.standings[0];
+    const team = win ? night?.league?.teams[win.team] : undefined;
+    if (team) {
+      const top = night?.scorers[0];
+      items.push({
+        key: `night-${lastNight.id}`,
+        emoji: '🏆',
+        text: `Les ${team.name} gagnent la soirée de ${dayOf(lastNight.date)}`,
+        sub: top ? `FIFAC League · ${top.name} meilleur buteur (${top.goals})` : `FIFAC League · ${win!.pts} pts`,
+        go: () => router.push({ pathname: '/ligue/[id]', params: { id: lastNight.id } }),
+      });
+    }
+  }
+
+  // 🎯 Un nouveau prono ouvert (le plus récent, pas encore fermé)
+  const prono = bets
+    .filter((x) => x.created_at >= since && (!x.closes_at || new Date(x.closes_at).getTime() > Date.now()))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (prono)
+    items.push({
+      key: `bet-${prono.id}`,
+      emoji: '🎯',
+      text: `Prono : ${prono.title}`,
+      sub: prono.closes_at ? `Ferme ${fmtDate(prono.closes_at, true)}` : 'Nouveau prono ouvert',
+      go: () => router.push({ pathname: '/jeux/pari/[id]', params: { id: prono.id } }),
+    });
+
+  // ⏳ Plus que quelques places pour le prochain five
+  const next = upcoming.find((f) => f.status === 'ouvert');
+  if (next) {
+    const left = next.capacity - signups.filter((x) => x.five_id === next.id).length;
+    if (left > 0 && left <= 3)
+      items.push({
+        key: `places-${next.id}`,
+        emoji: '⏳',
+        text: `Plus que ${left} place${left > 1 ? 's' : ''} pour le five de ${dayOf(next.date)}`,
+        sub: 'Inscris-toi avant que ce soit complet',
+        go: () => router.push(`/five/${next.id}`),
+      });
+  }
+
+  // 📣 Le dernier message du Président à tous
+  const msg = broadcasts.find((n) => n.created_at >= since);
+  if (msg)
+    items.push({
+      key: `msg-${msg.id}`,
+      emoji: '📣',
+      text: msg.title,
+      sub: msg.body || 'Message du Président',
+      go: () => (msg.url && /^\/[a-z0-9/_-]*$/.test(msg.url) ? router.push(msg.url as never) : router.push('/activite')),
+    });
+
+  // 🏆 Résultats d'une compétition terminée
+  tournaments
+    .filter((t) => t.status === 'termine' && !t.test && !!t.date && t.date >= since)
+    .forEach((t) =>
+      items.push({
+        key: `t-${t.id}`,
+        emoji: '🏆',
+        text: [t.name, t.edition].filter(Boolean).join(' · '),
+        sub: 'Les résultats sont tombés',
+        go: () => router.push(`/tournoi/${t.id}`),
+      }),
+    );
 
   // 🔥 La photo la plus aimée de la semaine
   const week = photos.filter((p) => p.created_at >= since);
@@ -322,12 +426,11 @@ async function getWeek(): Promise<Item[]> {
   const rated = fives.find((f) => f.kind !== 'entrainement' && ratings.some((r) => r.five_id === f.id) && f.date >= since);
   if (rated) {
     const best = ratings.filter((r) => r.five_id === rated.id).sort((a, b) => b.rating - a.rating)[0];
-    const day = new Date(rated.date).toLocaleDateString('fr-FR', { weekday: 'long' });
     items.push({
       key: 'best',
       emoji: '⭐',
       text: `${nameOf(best.user_id)}, ${String(best.rating).replace('.', ',')}/10`,
-      sub: `Meilleure note du five de ${day}`,
+      sub: `Meilleure note du five de ${dayOf(rated.date)}`,
       go: () => router.push(`/five/${rated.id}`),
     });
   }
@@ -348,32 +451,43 @@ async function getWeek(): Promise<Item[]> {
     });
   }
 
-  // 👋 Les nouveaux membres : une ligne par personne (on ouvre son profil). Le compte de vérification d'Apple n'apparaît pas.
-  const openProfile = (id: string) => () => router.push({ pathname: '/joueur/[id]', params: { id } });
+  // 🃏 La dernière carte donnée (révélée cette semaine)
+  const card = cards
+    .filter((c) => (c.revealed_at ?? '') >= since)
+    .sort((a, b) => (b.revealed_at ?? '').localeCompare(a.revealed_at ?? ''))[0];
+  if (card)
+    items.push({
+      key: `card-${card.id}`,
+      emoji: '🃏',
+      text: `Carte ${CARD_KINDS[card.kind]?.short ?? ''} pour ${card.player_name.split(' ')[0]}`,
+      sub: 'Va la voir dans sa fiche',
+      go: openProfile(card.player_key),
+    });
+
+  // 👋 Les nouveaux membres (le compte de vérification d'Apple n'apparaît pas)
   const fresh = profiles.filter(
     (p) => ((p as Profile & { created_at?: string }).created_at ?? '') >= since && !/review/i.test(p.pseudo ?? ''),
   );
-  fresh.slice(0, 3).forEach((p, i) =>
+  if (fresh.length)
     items.push({
-      key: `new-${p.id}`,
+      key: 'new',
       emoji: '👋',
-      text: `Bienvenue à ${p.pseudo}`,
-      sub:
-        i === 2 && fresh.length > 3
-          ? `Et ${fresh.length - 3} autre${fresh.length > 4 ? 's' : ''} nouveaux cette semaine`
-          : 'Nouveau dans la FIFAC',
-      go: openProfile(p.id),
-    }),
-  );
+      text:
+        fresh.length === 1
+          ? `Bienvenue à ${fresh[0].pseudo}`
+          : `Bienvenue à ${fresh[0].pseudo} et ${fresh.length - 1} autre${fresh.length > 2 ? 's' : ''}`,
+      sub: 'Nouveau dans la FIFAC',
+      go: openProfile(fresh[0].id),
+    });
 
-  // 🎂 Les anniversaires des 7 prochains jours : une ligne par personne
+  // 🎂 Les anniversaires des 7 prochains jours
   const soon = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(Date.now() + i * 86_400_000);
     return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
   profiles
     .filter((p) => p.birthday && soon.includes(p.birthday) && !/review/i.test(p.pseudo ?? ''))
-    .slice(0, 3)
+    .slice(0, 2)
     .forEach((p) =>
       items.push({
         key: `bday-${p.id}`,
@@ -384,36 +498,7 @@ async function getWeek(): Promise<Item[]> {
       }),
     );
 
-  // 🏆 Résultats d'une compétition terminée
-  tournaments
-    .filter((t) => t.status === 'termine' && !t.test && !!t.date && t.date >= since)
-    .forEach((t) =>
-      items.push({
-        key: `t-${t.id}`,
-        emoji: '🏆',
-        text: [t.name, t.edition].filter(Boolean).join(' · '),
-        sub: 'Les résultats sont tombés',
-        go: () => router.push(`/tournoi/${t.id}`),
-      }),
-    );
-
-  // 📰 Le Journal n'est pas repris ici : la dernière une est déjà affichée en grand « À la une »
-
-  // 🎮 Le leader de ma ligue FIFAC Manager
-  const league = leagues?.leagues.find((l) => l.status === 'en_cours');
-  if (league) {
-    const b = await getLeague(league.id).catch(() => null);
-    const lead = b?.standings[0];
-    if (lead && lead.played > 0)
-      items.push({
-        key: 'mgr',
-        emoji: '🎮',
-        text: `${lead.member.team_name} mène ${league.name}`,
-        sub: `${lead.points} pts · FIFAC Manager`,
-        go: () => router.push(`/jeux/manager/${league.id}`),
-      });
-  }
-  return items;
+  return items.slice(0, WEEK_MAX);
 }
 
 export function WeekFeed() {
@@ -434,7 +519,7 @@ export function WeekFeed() {
             <Text style={styles.emoji}>{x.emoji}</Text>
           )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.itemText} numberOfLines={1}>
+            <Text style={styles.itemText} numberOfLines={2}>
               {x.thumb ? `${x.emoji} ${x.text}` : x.text}
             </Text>
             {!!x.sub && (

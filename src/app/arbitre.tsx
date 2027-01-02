@@ -7,7 +7,7 @@ import { MatchCard } from '@/components/cards';
 import { Button, Card, DemoBanner, Empty, Loading, Row, Screen, SectionTitle, T, TeamDot } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { fmtDate, getMe, getTournamentBundle, getTournaments } from '@/lib/api';
+import { byMatchOrder, fmtDate, getMe, getTournamentBundle, getTournaments } from '@/lib/api';
 import { backend } from '@/lib/backend';
 import type { Five } from '@/lib/types';
 
@@ -55,7 +55,7 @@ export default function Arbitre() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <DemoBanner />
       {data.map((b) => {
-        const byTime = [...b.matches].sort((x, y) => (x.kickoff ?? '').localeCompare(y.kickoff ?? ''));
+        const byTime = [...b.matches].sort(byMatchOrder);
         const live = byTime.filter((m) => m.status === 'en_direct');
         const todo = byTime.filter((m) => m.status === 'a_venir');
         const done = byTime.filter((m) => m.status === 'termine');

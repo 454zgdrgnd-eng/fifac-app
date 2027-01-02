@@ -161,7 +161,6 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
 
 function Teams({ b, run }: { b: Bundle; run: Run }) {
   const [teamName, setTeamName] = useState('');
-  const [group, setGroup] = useState('Poule A');
   const [color, setColor] = useState(TEAM_COLORS[0]);
   const [openTeam, setOpenTeam] = useState<string | null>(null);
   const [pName, setPName] = useState('');
@@ -185,40 +184,55 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
       setPProfile(null);
     });
 
+  const eight = isEightVsEight(b.tournament.name);
+  const drawn = !!b.tournament.drawn_at;
   return (
     <>
-      <Card gold style={{ gap: S.md }}>
-        <T variant="label" style={{ color: C.gold }}>
-          Ajouter une équipe
-        </T>
-        <Field label="Nom" value={teamName} onChangeText={setTeamName} placeholder="Ex. Liban" />
-        <Field label="Poule (laisser vide si pas de poule)" value={group} onChangeText={setGroup} />
-        <Row style={{ flexWrap: 'wrap' }}>
-          {TEAM_COLORS.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setColor(c)}
-              style={{ padding: 3, borderRadius: R.pill, borderWidth: 2, borderColor: c === color ? C.gold : 'transparent' }}>
-              <TeamDot color={c} size={24} />
-            </Pressable>
-          ))}
-        </Row>
-        <Button
-          title="Ajouter l'équipe"
-          disabled={teamName.trim().length < 2}
-          onPress={() =>
-            run(async () => {
-              await backend.insert('teams', {
-                tournament_id: b.tournament.id,
-                name: teamName.trim(),
-                group_name: group.trim() || null,
-                color,
-              });
-              setTeamName('');
-            })
-          }
-        />
-      </Card>
+      {drawn ? (
+        <Card style={{ gap: 4 }}>
+          <T style={{ fontWeight: '800' }}>🎲 Les poules sont tirées</T>
+          <T variant="small" style={{ color: C.muted }}>
+            Plus d&apos;ajout d&apos;équipe après le tirage. Tu peux encore ajouter ou retirer des joueurs dans chaque équipe.
+          </T>
+        </Card>
+      ) : (
+        <Card gold style={{ gap: S.md }}>
+          <T variant="label" style={{ color: C.gold }}>
+            Ajouter une équipe
+          </T>
+          <T variant="small" style={{ color: C.muted }}>
+            {eight
+              ? 'Le 8 contre 8 se joue à 2 équipes (une par coach).'
+              : 'Ajoute toutes les équipes, puis fais le tirage au sort des poules dans l’onglet Matchs.'}
+          </T>
+          <Field label="Nom" value={teamName} onChangeText={setTeamName} placeholder="Ex. Liban" />
+          <Row style={{ flexWrap: 'wrap' }}>
+            {TEAM_COLORS.map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => setColor(c)}
+                style={{ padding: 3, borderRadius: R.pill, borderWidth: 2, borderColor: c === color ? C.gold : 'transparent' }}>
+                <TeamDot color={c} size={24} />
+              </Pressable>
+            ))}
+          </Row>
+          <Button
+            title="Ajouter l'équipe"
+            disabled={teamName.trim().length < 2}
+            onPress={() =>
+              run(async () => {
+                await backend.insert('teams', {
+                  tournament_id: b.tournament.id,
+                  name: teamName.trim(),
+                  group_name: null, // les poules se font par tirage au sort (onglet Matchs)
+                  color,
+                });
+                setTeamName('');
+              })
+            }
+          />
+        </Card>
+      )}
 
       {b.teams.map((t) => {
         const ps = b.players.filter((p) => p.team_id === t.id);
@@ -304,55 +318,159 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
 /* ---------------- Matchs ---------------- */
 
 function Matches({ b, run }: { b: Bundle; run: Run }) {
+  const eight = isEightVsEight(b.tournament.name);
+  const drawn = !!b.tournament.drawn_at;
+  const started = b.matches.some((m) => m.status !== 'a_venir');
+  const [manual, setManual] = useState(false);
   const [home, setHome] = useState<string | null>(null);
   const [away, setAway] = useState<string | null>(null);
-  const [stage, setStage] = useState('Poule A');
+  const [stage, setStage] = useState(eight ? 'Match' : 'Demi-finale');
   const [kickoff, setKickoff] = useState(toLocalInput(b.tournament.date));
   const teamOpts = b.teams.map((t) => ({ value: t.id, label: t.name }));
+  const pools = ['Poule A', 'Poule B'].map((g) => ({ g, teams: b.teams.filter((t) => t.group_name === g) }));
+
+  const draw = () =>
+    confirm(
+      drawn ? 'Refaire le tirage ?' : 'Tirer au sort les poules ?',
+      `${b.teams.length} équipes réparties au hasard en 2 poules. Les matchs de poule sont créés dans l'ordre, et la phase finale se créera toute seule.`,
+      () =>
+        run(async () => {
+          const n = await backend.rpcValue<number>('draw_pools', { tid: b.tournament.id });
+          toast('Poules tirées 🎲', typeof n === 'number' ? `${n} matchs de poule créés.` : undefined);
+        }),
+    );
+
+  const addManual = () =>
+    run(async () => {
+      await backend.insert('matches', {
+        tournament_id: b.tournament.id,
+        home_team_id: home,
+        away_team_id: away,
+        stage: stage.trim(),
+        kickoff: parseLocalDateTime(kickoff),
+        home_score: 0,
+        away_score: 0,
+        status: 'a_venir',
+        motm_player_id: null,
+        seq: b.matches.reduce((n, m) => Math.max(n, m.seq ?? 0), 0) + 1,
+      });
+      setHome(null);
+      setAway(null);
+    });
 
   return (
     <>
-      {b.teams.length >= 2 ? (
+      {eight ? (
+        // 8 contre 8 : un seul match entre les deux équipes (pas de poule, pas de domicile ni d'extérieur)
+        !b.matches.length && (
+          <Card gold style={{ gap: S.md }}>
+            <T variant="label" style={{ color: C.gold }}>
+              Le match
+            </T>
+            <T variant="small" style={{ color: C.muted }}>
+              {b.teams.length === 2
+                ? `${b.teams[0].name} contre ${b.teams[1].name}, en un seul match.`
+                : 'Ajoute les 2 équipes (onglet Équipes) pour créer le match.'}
+            </T>
+            <Button
+              title="Créer le match"
+              icon="football"
+              disabled={b.teams.length !== 2}
+              onPress={() =>
+                run(async () => {
+                  await backend.insert('matches', {
+                    tournament_id: b.tournament.id,
+                    home_team_id: b.teams[0].id,
+                    away_team_id: b.teams[1].id,
+                    stage: 'Match',
+                    kickoff: b.tournament.date ?? null,
+                    home_score: 0,
+                    away_score: 0,
+                    status: 'a_venir',
+                    motm_player_id: null,
+                    seq: 1,
+                  });
+                })
+              }
+            />
+          </Card>
+        )
+      ) : (
         <Card gold style={{ gap: S.md }}>
           <T variant="label" style={{ color: C.gold }}>
-            Programmer un match
+            Poules et phase finale
           </T>
           <T variant="small" style={{ color: C.muted }}>
-            Domicile
+            L&apos;appli répartit les équipes au hasard en 2 poules : chacun joue contre les équipes de sa poule. Ensuite tout le monde va
+            en phase finale en croisant les poules (le 1er d&apos;une poule contre le dernier de l&apos;autre…). S&apos;il n&apos;y a pas
+            assez d&apos;équipes, les mieux classés sont qualifiés d&apos;office et les autres jouent un barrage. Chaque tour se crée tout
+            seul dès que le précédent est fini.
           </T>
-          <Chips value={home} onChange={setHome} options={teamOpts} />
-          <T variant="small" style={{ color: C.muted }}>
-            Extérieur
-          </T>
-          <Chips value={away} onChange={setAway} options={teamOpts.filter((o) => o.value !== home)} />
-          <Field label="Étape" value={stage} onChangeText={setStage} placeholder="Poule A, Demi-finale, Finale…" />
-          <DateField label="Coup d'envoi" value={kickoff} onChangeText={setKickoff} preview={previewDateTime(kickoff)} />
-          <Button
-            title="Ajouter le match"
-            disabled={!home || !away || home === away || !stage.trim()}
-            onPress={() =>
-              run(async () => {
-                await backend.insert('matches', {
-                  tournament_id: b.tournament.id,
-                  home_team_id: home,
-                  away_team_id: away,
-                  stage: stage.trim(),
-                  kickoff: parseLocalDateTime(kickoff),
-                  home_score: 0,
-                  away_score: 0,
-                  status: 'a_venir',
-                  motm_player_id: null,
-                });
-                setHome(null);
-                setAway(null);
-              })
-            }
-          />
+          {drawn &&
+            pools.map(({ g, teams }) => (
+              <View key={g} style={{ gap: 4 }}>
+                <T style={{ fontWeight: '800' }}>{g}</T>
+                <Row style={{ flexWrap: 'wrap', gap: S.sm }}>
+                  {teams.map((t) => (
+                    <Row key={t.id} style={{ gap: 6 }}>
+                      <TeamDot color={t.color} size={12} />
+                      <T variant="small">{t.name}</T>
+                    </Row>
+                  ))}
+                </Row>
+              </View>
+            ))}
+          {!started ? (
+            <Button
+              title={drawn ? 'Refaire le tirage au sort' : 'Tirer au sort les 2 poules'}
+              icon="shuffle"
+              variant={drawn ? 'ghost' : 'gold'}
+              disabled={b.teams.length < 3}
+              onPress={draw}
+            />
+          ) : (
+            <T variant="small" style={{ color: C.gold, fontWeight: '700' }}>
+              La compétition a commencé : la phase finale se crée toute seule quand les poules sont finies.
+            </T>
+          )}
+          {b.teams.length < 3 && !drawn && (
+            <T variant="small" style={{ color: C.faint }}>
+              Il faut au moins 3 équipes.
+            </T>
+          )}
         </Card>
-      ) : (
-        <T style={{ color: C.muted }}>Ajoute au moins 2 équipes pour programmer des matchs.</T>
       )}
+
+      {/* Secours : ajouter un match à la main (match amical, correction…) */}
+      {b.teams.length >= 2 && (
+        <Pressable
+          onPress={() => setManual(!manual)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          accessibilityRole="button">
+          <Ionicons name={manual ? 'chevron-up' : 'add-circle-outline'} size={18} color={C.muted} />
+          <T variant="small" style={{ color: C.muted, fontWeight: '700' }}>
+            Ajouter un match à la main
+          </T>
+        </Pressable>
+      )}
+      {manual && (
+        <Card style={{ gap: S.md }}>
+          <T variant="small" style={{ color: C.muted }}>
+            Équipe 1
+          </T>
+          <Chips wrap value={home} onChange={setHome} options={teamOpts} />
+          <T variant="small" style={{ color: C.muted }}>
+            Équipe 2
+          </T>
+          <Chips wrap value={away} onChange={setAway} options={teamOpts.filter((o) => o.value !== home)} />
+          <Field label="Étape" value={stage} onChangeText={setStage} placeholder="Demi-finale, Finale, Match amical…" />
+          <DateField label="Coup d'envoi (facultatif)" value={kickoff} onChangeText={setKickoff} preview={previewDateTime(kickoff)} />
+          <Button title="Ajouter le match" disabled={!home || !away || home === away || !stage.trim()} onPress={addManual} />
+        </Card>
+      )}
+
       <SectionTitle>Feuilles de match</SectionTitle>
+      {!b.matches.length && <T style={{ color: C.muted }}>Pas encore de match.</T>}
       {b.matches.map((m) => (
         <MatchCard key={m.id} match={m} teams={b.teams} href={`/admin/match/${m.id}`} />
       ))}

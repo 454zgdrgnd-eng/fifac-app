@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useLoad } from '@/hooks/use-load';
-import { computeStandings, getTournamentBundle, topScorers, type TournamentBundle } from '@/lib/api';
+import { byMatchOrder, computeStandings, getTournamentBundle, topScorers, type TournamentBundle } from '@/lib/api';
 import { atHalfTime, clockRunning, fmtClock, remainingMs } from '@/lib/clock';
 import type { Match, Team } from '@/lib/types';
 
@@ -57,7 +57,7 @@ export default function Ecran() {
 
   const team = (tid: string | null | undefined) => b.teams.find((t) => t.id === tid) ?? null;
   const live = b.matches.filter((m) => m.status === 'en_direct');
-  const upcoming = b.matches.filter((m) => m.status === 'a_venir').sort((x, y) => (x.kickoff ?? '').localeCompare(y.kickoff ?? ''));
+  const upcoming = b.matches.filter((m) => m.status === 'a_venir').sort(byMatchOrder);
   const done = b.matches.filter((m) => m.status === 'termine').sort((x, y) => (y.kickoff ?? '').localeCompare(x.kickoff ?? ''));
   const groups = computeStandings(
     b.teams.filter((t) => b.matches.some((m) => m.home_team_id === t.id || m.away_team_id === t.id)),

@@ -16,6 +16,8 @@ import { RegistrationBadge } from './registration-badge';
 export function MatchStatusPill({ match }: { match: Match }) {
   if (match.status === 'en_direct') return <Pill label="En direct" color={C.live} dot />;
   if (match.status === 'termine') return <Pill label="Terminé" color={C.muted} />;
+  // Sans horaire (poules tirées au sort) : son numéro dans l'ordre des matchs
+  if (!match.kickoff) return <Pill label={match.seq ? `Match ${match.seq}` : 'À venir'} color={C.gold} />;
   return <Pill label={fmtTime(match.kickoff)} color={C.gold} />;
 }
 

@@ -39,6 +39,10 @@ export interface TournamentBundle {
   awards: Award[];
 }
 
+/** Ordre des matchs : l'heure s'il y en a une, sinon l'ordre du programme (poules tirées au sort). */
+export const byMatchOrder = (x: Match, y: Match) =>
+  (x.kickoff ?? '9999').localeCompare(y.kickoff ?? '9999') || (x.seq ?? 0) - (y.seq ?? 0);
+
 export async function getTournamentBundle(id: string): Promise<TournamentBundle | null> {
   const tournament = await getTournament(id);
   if (!tournament) return null;
@@ -54,7 +58,7 @@ export async function getTournamentBundle(id: string): Promise<TournamentBundle 
     matchIds.length ? backend.list<Goal>('goals', { in: { column: 'match_id', values: matchIds } }) : [],
     getNameResolver(),
   ]);
-  return { tournament, teams, players: withNames(rawPlayers, names), matches, goals, awards };
+  return { tournament, teams, players: withNames(rawPlayers, names), matches: [...matches].sort(byMatchOrder), goals, awards };
 }
 
 export interface MatchBundle {

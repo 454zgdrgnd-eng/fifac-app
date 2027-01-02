@@ -22,6 +22,8 @@ export interface Tournament {
   archived_at?: string | null;
   /** Sélection FIFAC (Euro 2027…) : compétition contre d'autres communautés, avec des convocations. */
   selection?: boolean | null;
+  /** Poules tirées au sort par l'appli : la phase finale se crée toute seule. */
+  drawn_at?: string | null;
   /** Places max (vide = illimité). Au-delà, les inscrits passent en liste d'attente. */
   capacity?: number | null;
 }
@@ -55,6 +57,11 @@ export interface Match {
   status: MatchStatus;
   motm_player_id: string | null; // homme du match officiel
   penalties?: string | null; // ex. « 3–1 aux tirs au but »
+  /** Ordre du match (poules tirées au sort : pas d'horaire). */
+  seq?: number | null;
+  /** Phase finale automatique : nombre d'équipes du tour (8, 4, 2) et place dans le tableau. */
+  ko_round?: number | null;
+  slot?: number | null;
   /** Chrono de l'arbitre : durée du match, départ (en cours) et temps déjà joué (pauses). */
   duration_min?: number | null;
   clock_started_at?: string | null;

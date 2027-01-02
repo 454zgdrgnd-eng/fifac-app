@@ -332,7 +332,7 @@ function Matches({ b, run }: { b: Bundle; run: Run }) {
   const draw = () =>
     confirm(
       drawn ? 'Refaire le tirage ?' : 'Tirer au sort les poules ?',
-      `${b.teams.length} équipes réparties au hasard en 2 poules. Les matchs de poule sont créés dans l'ordre, et la phase finale se créera toute seule.`,
+      `${b.teams.length} équipes réparties au hasard en 2 poules. Les matchs de poule sont créés dans l'ordre, et la phase finale se créera toute seule.${b.matches.length ? ' Les matchs déjà programmés seront remplacés.' : ''}`,
       () =>
         run(async () => {
           const n = await backend.rpcValue<number>('draw_pools', { tid: b.tournament.id });

@@ -11,6 +11,7 @@ import { backend } from '@/lib/backend';
 import { birthdayLabel } from '@/lib/birthday';
 import { getCareersCached } from '@/lib/career';
 import type { FiveBundle } from '@/lib/fives';
+import type { FiveLeague } from '@/lib/ligue';
 import { getLeague, getMyLeagues } from '@/lib/manager';
 import { monthLabel } from '@/lib/player-photo';
 import { daysToReprise, repriseLabel, type Treve } from '@/lib/treve';
@@ -278,9 +279,31 @@ async function getWeek(): Promise<Item[]> {
     backend.list<Tournament>('tournaments').catch(() => [] as Tournament[]),
     getMyLeagues().catch(() => null),
   ]);
+  const [soirees, myId] = await Promise.all([
+    backend.list<FiveLeague>('five_leagues').catch(() => [] as FiveLeague[]),
+    backend.userId().catch(() => null),
+  ]);
 
   const nameOf = (id: string | null | undefined) => profiles.find((p) => p.id === id)?.pseudo ?? 'Un joueur';
   const items: Item[] = [];
+
+  // ⚽ Les équipes du prochain five officiel sont faites (et la mienne, si j'y suis)
+  const soon5 = fives
+    .filter((f) => f.kind !== 'entrainement' && new Date(f.date).getTime() > Date.now() - 3 * 3600_000)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .find((f) => soirees.some((l) => l.id === f.id && l.status !== 'fini' && l.teams.some((t) => t.players.length)));
+  if (soon5) {
+    const teams = soirees.find((l) => l.id === soon5.id)!.teams;
+    const mine = myId ? teams.find((t) => t.players.some((p) => p.u === myId)) : undefined;
+    const day = new Date(soon5.date).toLocaleDateString('fr-FR', { weekday: 'long' });
+    items.push({
+      key: `teams-${soon5.id}`,
+      emoji: '⚽',
+      text: `Les équipes du five de ${day} sont faites`,
+      sub: mine ? `Tu joues chez les ${mine.name}` : `${teams.length} équipes · découvre-les`,
+      go: () => router.push({ pathname: '/ligue/[id]', params: { id: soon5.id } }),
+    });
+  }
 
   // 🔥 La photo la plus aimée de la semaine
   const week = photos.filter((p) => p.created_at >= since);

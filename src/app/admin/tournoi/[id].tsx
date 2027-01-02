@@ -104,6 +104,29 @@ function Settings({ b, run }: { b: Bundle; run: Run }) {
             </T>
           </View>
         </Pressable>
+        {!isEightVsEight(t.name) && (
+          <>
+            <T variant="label">Format</T>
+            <Chips<'poules' | 'journees'>
+              wrap
+              value={t.format === 'journees' ? 'journees' : 'poules'}
+              onChange={(v) =>
+                b.matches.length
+                  ? toast('Format', 'Des matchs existent déjà : change le format avant de créer les matchs.')
+                  : run(() => backend.update('tournaments', t.id, { format: v === 'journees' ? 'journees' : null }))
+              }
+              options={[
+                { value: 'poules', label: '2 poules + phase finale' },
+                { value: 'journees', label: 'Journées + tableau final' },
+              ]}
+            />
+            <T variant="small" style={{ color: C.muted }}>
+              {t.format === 'journees'
+                ? 'Une seule poule : à chaque journée, chaque équipe affronte toutes les autres. Puis demies 1er–4e et 2e–3e, et la finale.'
+                : 'Tirage au sort de 2 poules, puis phase finale croisée (1er d’une poule contre le dernier de l’autre…).'}
+            </T>
+          </>
+        )}
       </Card>
       <RefereesCard tournamentId={t.id} />
       <Card style={{ gap: S.md }}>
@@ -203,7 +226,9 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
           <T variant="small" style={{ color: C.muted }}>
             {eight
               ? 'Le 8 contre 8 se joue à 2 équipes (une par coach).'
-              : 'Ajoute toutes les équipes, puis fais le tirage au sort des poules dans l’onglet Matchs.'}
+              : b.tournament.format === 'journees'
+                ? 'Ajoute les équipes, puis crée les journées dans l’onglet Matchs.'
+                : 'Ajoute toutes les équipes, puis fais le tirage au sort des poules dans l’onglet Matchs.'}
           </T>
           <Field label="Nom" value={teamName} onChangeText={setTeamName} placeholder="Ex. Liban" />
           <Row style={{ flexWrap: 'wrap' }}>
@@ -361,7 +386,9 @@ function Matches({ b, run }: { b: Bundle; run: Run }) {
 
   return (
     <>
-      {eight ? (
+      {b.tournament.format === 'journees' && !eight ? (
+        <Journees b={b} run={run} />
+      ) : eight ? (
         // 8 contre 8 : un seul match entre les deux équipes (pas de poule, pas de domicile ni d'extérieur)
         !b.matches.length && (
           <Card gold style={{ gap: S.md }}>
@@ -476,6 +503,75 @@ function Matches({ b, run }: { b: Bundle; run: Run }) {
         <MatchCard key={m.id} match={m} teams={b.teams} href={`/admin/match/${m.id}`} />
       ))}
     </>
+  );
+}
+
+/** Par journées (Ligue des champions) : le Président ajoute chaque journée avec sa date, puis lance le tableau final. */
+function Journees({ b, run }: { b: Bundle; run: Run }) {
+  const [day, setDay] = useState(toLocalInput(b.tournament.date));
+  const days = [...new Set(b.matches.filter((m) => /^Journée \d+$/.test(m.stage)).map((m) => m.stage))];
+  const dayMatches = b.matches.filter((m) => /^Journée \d+$/.test(m.stage));
+  const allPlayed = dayMatches.length > 0 && dayMatches.every((m) => m.status === 'termine');
+  const final = !!b.tournament.final_at;
+  const n = days.length + 1;
+  return (
+    <Card gold style={{ gap: S.md }}>
+      <T variant="label" style={{ color: C.gold }}>
+        Journées et tableau final
+      </T>
+      <T variant="small" style={{ color: C.muted }}>
+        À chaque journée, chaque équipe affronte toutes les autres ({b.teams.length} équipes : {(b.teams.length * (b.teams.length - 1)) / 2}{' '}
+        matchs). Le classement s&apos;additionne. Quand tu arrêtes, demies 1er–4e et 2e–3e, puis la finale se crée toute seule.
+      </T>
+      {days.length > 0 && (
+        <T variant="small" style={{ color: C.gold, fontWeight: '700' }}>
+          {days.length} journée{days.length > 1 ? 's' : ''} créée{days.length > 1 ? 's' : ''}
+          {dayMatches.length ? ` · ${dayMatches.filter((m) => m.status === 'termine').length}/${dayMatches.length} matchs joués` : ''}
+        </T>
+      )}
+      {final ? (
+        <T style={{ fontWeight: '800' }}>🏆 Tableau final lancé : les matchs sont dans les feuilles de match.</T>
+      ) : (
+        <>
+          <DateField label={`Date de la journée ${n}`} value={day} onChangeText={setDay} preview={previewDateTime(day)} />
+          <Button
+            title={`Ajouter la journée ${n}`}
+            icon="add"
+            disabled={b.teams.length < 2 || !parseLocalDateTime(day)}
+            onPress={() =>
+              run(async () => {
+                const made = await backend.rpcValue<number>('add_matchday', { tid: b.tournament.id, day: parseLocalDateTime(day) });
+                toast(`Journée ${n} créée 📅`, typeof made === 'number' ? `${made} matchs.` : undefined);
+              })
+            }
+          />
+          {days.length > 0 && (
+            <Button
+              title="Arrêter les journées : tableau final"
+              icon="trophy-outline"
+              variant="ghost"
+              disabled={!allPlayed}
+              onPress={() =>
+                confirm(
+                  'Passer au tableau final ?',
+                  'Plus de nouvelle journée. Demies : 1er contre 4e, 2e contre 3e (au classement actuel). La finale se créera toute seule.',
+                  () =>
+                    run(async () => {
+                      await backend.rpcValue<number>('start_final_table', { tid: b.tournament.id });
+                      toast('Tableau final lancé 🏆');
+                    }),
+                )
+              }
+            />
+          )}
+          {days.length > 0 && !allPlayed && (
+            <T variant="small" style={{ color: C.faint }}>
+              Le tableau final se lance quand tous les matchs des journées sont joués.
+            </T>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

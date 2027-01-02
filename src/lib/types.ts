@@ -24,6 +24,10 @@ export interface Tournament {
   selection?: boolean | null;
   /** Poules tirées au sort par l'appli : la phase finale se crée toute seule. */
   drawn_at?: string | null;
+  /** Format : poules (tirage, par défaut) ou journées (une poule, plusieurs journées, puis tableau final). */
+  format?: 'poules' | 'journees' | null;
+  /** Journées : tableau final lancé par le Président. */
+  final_at?: string | null;
   /** Places max (vide = illimité). Au-delà, les inscrits passent en liste d'attente. */
   capacity?: number | null;
 }

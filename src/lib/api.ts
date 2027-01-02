@@ -365,7 +365,7 @@ export function computeStandings(teams: Team[], matches: Match[]): { group: stri
   groups.forEach((rows) => rows.forEach((r) => byTeam.set(r.team.id, r)));
 
   matches
-    .filter((m) => m.status === 'termine' && m.stage.toLowerCase().startsWith('poule'))
+    .filter((m) => m.status === 'termine' && /^(poule|journée)/i.test(m.stage))
     .forEach((m) => {
       const h = byTeam.get(m.home_team_id);
       const a = byTeam.get(m.away_team_id);

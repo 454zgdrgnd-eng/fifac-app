@@ -246,7 +246,8 @@ function Teams({ b, run }: { b: Bundle; run: Run }) {
                   {t.name}
                 </T>
                 <T variant="small" style={{ color: C.muted }}>
-                  {t.group_name ?? ''} · {ps.length} joueurs
+                  {drawn && t.group_name ? `${t.group_name} · ` : ''}
+                  {ps.length} joueurs
                 </T>
                 <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.gold} />
               </Row>
